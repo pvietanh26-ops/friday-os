@@ -86,8 +86,23 @@ def main() -> int:
     print(f"FRIDAY OS rebrand: {changed_hits} cho doi trong {changed_files} file")
     apply_colors()
     apply_theme()
+    copy_logos()
     apply_patches()
     return 0
+
+
+def copy_logos() -> None:
+    """Chep logo FRIDAY (friday/brand/dashboard/*.png, do make_logo.py ve) de len logo cua ban goc."""
+    import shutil
+    src = ROOT / "friday" / "brand" / "dashboard"
+    n = 0
+    for f in sorted(src.glob("*.png")):
+        dst = ROOT / "dashboard" / f.name
+        if not dst.exists() or dst.read_bytes() != f.read_bytes():
+            shutil.copyfile(f, dst)
+            n += 1
+    if n:
+        print(f"FRIDAY OS logo: chep {n} anh vao dashboard/")
 
 
 # Mau cam cua ban goc viet cung trong CSS/JS (ngoai bien mau) -> vang Trusted Mentor.

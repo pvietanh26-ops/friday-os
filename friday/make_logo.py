@@ -112,6 +112,11 @@ def main() -> None:
     tile(f, 256, pad=0.02).save(BRAND / "logo-f-tile.png")
     tile(f, 512, pad=0.02).save(ROOT / "dashboard" / "logo.png")  # ban goc can 512x512
     tile(f, 64, pad=0.02).save(ROOT / "dashboard" / "favicon.png")
+    # Ban luu de rebrand.py chep lai sau moi lan cap nhat (khong can Pillow luc cap nhat).
+    import shutil
+    (BRAND / "dashboard").mkdir(exist_ok=True)
+    for name in ("logo.png", "favicon.png", "icon-192.png", "icon-512.png"):
+        shutil.copyfile(ROOT / "dashboard" / name, BRAND / "dashboard" / name)
     print("FRIDAY OS logo: xong ->", BRAND)
 
 
