@@ -14,6 +14,7 @@ về vẫn giữ được FRIDAY.
 | `theme.css` | Bảng màu Trusted Mentor: mực tàu (tối), giấy kem (sáng), vàng `#B49060`; toàn bộ giao diện font Be Vietnam Pro. |
 | `make_logo.py` | Vẽ logo từ vòng bút lông Trusted Mentor: chữ FRIDAY (biểu tượng app cỡ lớn) và chữ F (mọi chỗ nhỏ trong app). |
 | `brand/` | Logo đã vẽ: `logo-tile.png` (FRIDAY, nền giấy kem), `logo-mark.png` (FRIDAY, nền trong), `logo-f-*.png` (chữ F). |
+| `update.sh` | Cập nhật lên bản mới của tác giả mà không xung đột (xem dưới). |
 | `tests.patch` | Các bài kiểm thử đã chỉnh cho khớp FRIDAY (đòi chữ "Friday" thay "Javis", linh vật tắt mặc định). |
 
 ## Những gì CỐ Ý không đổi
@@ -30,15 +31,19 @@ về vẫn giữ được FRIDAY.
 
 ## Lấy bản mới của tác giả về
 
+Bấm nút **Cập nhật** trong app (FRIDAY đã nối nút này với `friday/update.sh`), hoặc chạy tay:
+
 ```bash
-git fetch upstream
-git merge upstream/main          # có xung đột thì giữ bản của tác giả ở phần mã, rồi chạy bước dưới
-python3 friday/rebrand.py        # áp lại tên, màu, bảng màu, vá
-git apply --3way friday/tests.patch   # nếu các bài kiểm thử bị ghi đè
-./.venv/bin/python tests/run.py --jobs 6
+bash friday/update.sh
 ```
 
-`rebrand.py` in dòng `!! KHONG TIM THAY` khi một chỗ vá không còn trong bản mới: sửa danh sách `PATCHES`
-trong script cho khớp.
+Script lấy **nguyên** bản mới của tác giả, giữ thư mục `friday/`, chạy lại `rebrand.py`, áp `tests.patch`, rồi
+lưu thành một commit gộp. Không dùng `git merge` thường vì `rebrand.py` đổi hàng nghìn dòng mà tác giả sửa gần như
+mỗi ngày, gộp thường sẽ xung đột liên tục (đã thử 14/11/2026). Hỏng ở bất kỳ bước nào trước khi lưu thì script tự
+trả về đúng bản cũ (đã thử bằng một lỗi giả lập).
 
-Đổi logo: `python3 friday/make_logo.py` (cần Pillow; xem đầu file).
+`rebrand.py` in dòng `!! KHONG TIM THAY` khi một chỗ vá không còn trong bản mới: sửa danh sách `PATCHES` trong
+script cho khớp.
+
+Đổi logo: `python3 friday/make_logo.py` (cần Pillow; xem đầu file). Script lưu bản ảnh vào `brand/dashboard/` để
+mỗi lần cập nhật tự chép lại, không cần Pillow.
