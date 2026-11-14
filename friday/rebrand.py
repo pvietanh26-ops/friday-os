@@ -185,6 +185,18 @@ PATCHES = [
      '"background_color": "#ffffff",\n  "theme_color": "#ffffff",',
      '"background_color": "#f6f1e6",\n  "theme_color": "#fffdf8",',
      "mau man hinh khoi dong va thanh cua so cua app cai tren may"),
+    # Anh bieu tuong phat voi "max-age 1 nam, immutable": cung dia chi ?v=3 thi Chrome giu mai
+    # anh Javis cu (anh Viet Anh gap 14/11/2026 khi cai app). Doi ?v de Chrome tai anh FRIDAY.
+    ("dashboard/manifest.json",
+     '"src": "/static/icon-192.png?v=3"', '"src": "/static/icon-192.png?v=friday1"',
+     "bo nho dem anh bieu tuong 192"),
+    ("dashboard/manifest.json",
+     '"src": "/static/icon-512.png?v=3"', '"src": "/static/icon-512.png?v=friday1"',
+     "bo nho dem anh bieu tuong 512"),
+    ("dashboard/index.html",
+     '<link rel="manifest" href="/static/manifest.json?v=5">',
+     '<link rel="manifest" href="/static/manifest.json?v=friday1">',
+     "bo nho dem manifest"),
 ]
 
 
