@@ -310,6 +310,10 @@ def merge_release():
     Return (git result, safe worktree). A failed merge is aborted before the caller
     reapplies its stash. If abort fails, leave the backup untouched for manual recovery.
     """
+    # FRIDAY OS: lay ban moi bang friday/update.sh (khong xung dot, tu ap lai FRIDAY).
+    _friday = ROOT / "friday" / "update.sh"
+    if _friday.exists():
+        return run(["bash", str(_friday)]), True
     remote, branch = release_source()
     before = _head_hien_tai()
     if not before or remote.startswith("-") or branch.startswith("-"):

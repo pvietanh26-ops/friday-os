@@ -162,6 +162,16 @@ PATCHES = [
      "MCP của Friday. Hợp nếu bạn đã có gói ChatGPT.",
      "MCP của Friday. Hợp nếu đã có gói ChatGPT.",
      "rut gon cau wz.prov_gpt duoi 100 ky tu"),
+    # Nut "Cap nhat" trong app: dung friday/update.sh thay cho git merge thuong (merge thuong
+    # xung dot vi rebrand.py doi hang nghin dong). Script tu tra ve ban cu neu hong.
+    ("server/updater.py",
+     "    reapplies its stash. If abort fails, leave the backup untouched for manual recovery.\n    \"\"\"\n",
+     "    reapplies its stash. If abort fails, leave the backup untouched for manual recovery.\n    \"\"\"\n"
+     "    # FRIDAY OS: lay ban moi bang friday/update.sh (khong xung dot, tu ap lai FRIDAY).\n"
+     "    _friday = ROOT / \"friday\" / \"update.sh\"\n"
+     "    if _friday.exists():\n"
+     "        return run([\"bash\", str(_friday)]), True\n",
+     "nut Cap nhat trong app goi friday/update.sh"),
 ]
 
 
