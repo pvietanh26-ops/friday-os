@@ -1,5 +1,5 @@
 // ============================================================
-// JAVIS OS - Nhóm Code trên rail
+// FRIDAY OS - Nhóm Code trên rail
 //
 // console.js gọi window.JavisCode.render(el, id) khi vào một trang thuộc nhóm Code, và
 // window.JavisCode.roi() khi rời.
@@ -113,19 +113,19 @@
     });
   }
 
-  // Bảng màu theo tông của Javis. xterm vẽ bằng canvas nên KHÔNG đọc được biến CSS - phải
+  // Bảng màu theo tông của Friday. xterm vẽ bằng canvas nên KHÔNG đọc được biến CSS - phải
   // truyền màu vào tay, và đổi lại mỗi khi người dùng lật tông.
   function bangMau() {
     var sang = !!(window.javisTheme && window.javisTheme.isLight());
     return sang
-      ? { background: "#ffffff", foreground: "#1c1a24", cursor: "#c2410c", cursorAccent: "#ffffff",
-          selectionBackground: "rgba(232,93,31,0.22)",
+      ? { background: "#ffffff", foreground: "#1c1a24", cursor: "#8a6a38", cursorAccent: "#ffffff",
+          selectionBackground: "rgba(180, 144, 96,0.22)",
           black: "#3b3b46", red: "#c62828", green: "#15803d", yellow: "#96590a", blue: "#1d4ed8",
           magenta: "#7c3aed", cyan: "#0e7490", white: "#55505f",
           brightBlack: "#6e6878", brightRed: "#d11f1f", brightGreen: "#16a34a", brightYellow: "#b45309",
           brightBlue: "#2563eb", brightMagenta: "#9333ea", brightCyan: "#0891b2", brightWhite: "#1c1a24" }
-      : { background: "#0b0b12", foreground: "#e8e8f4", cursor: "#ff7a3c", cursorAccent: "#0b0b12",
-          selectionBackground: "rgba(255,122,60,0.28)",
+      : { background: "#0b0b12", foreground: "#e8e8f4", cursor: "#c9a46c", cursorAccent: "#0b0b12",
+          selectionBackground: "rgba(180, 144, 96,0.28)",
           black: "#2a2a38", red: "#f4565a", green: "#34d36b", yellow: "#f0c020", blue: "#5b9cff",
           magenta: "#b98cff", cyan: "#4dd6d6", white: "#c0c0da",
           brightBlack: "#5a5a72", brightRed: "#ff7b7e", brightGreen: "#6ce89a", brightYellow: "#ffd85c",
@@ -145,7 +145,7 @@
       .then(function (r) {
         // Lỗi HTTP vẫn kèm JSON hợp lệ ({"detail":"Not Found"}) nên r.json() không ném gì;
         // st.bat khi đó là undefined và màn hình báo nhầm rằng admin đã đặt JAVIS_TERMINAL=0.
-        // Hay gặp nhất khi server còn chạy code cũ chưa có route này -> phải restart Javis.
+        // Hay gặp nhất khi server còn chạy code cũ chưa có route này -> phải restart Friday.
         if (!r.ok) throw new Error(window.t("term.http_err", { status: r.status }));
         return r.json();
       })

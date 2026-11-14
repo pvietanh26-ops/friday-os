@@ -1,0 +1,333 @@
+diff --git a/tests/js/test_linh_vat.js b/tests/js/test_linh_vat.js
+index c459a1b0..45bda40e 100644
+--- a/tests/js/test_linh_vat.js
++++ b/tests/js/test_linh_vat.js
+@@ -112,9 +112,9 @@ check("tắt dấu ấn thì trả lại thẻ <img> nguyên bản", /o\.innerHT
+ // con .brand-mark, và index.html phải có sẵn ô con đó.
+ check("dấu ấn thay ruột ô .brand-mark, không thay cả khối thương hiệu",
+   /var LO_DAU_AN = "\.rail-brand \.brand-mark, \.brand \.brand-icon";/.test(pet));
+-check("index.html: .rail-brand có ô dấu ấn riêng và chữ JAVIS OS",
++check("index.html: .rail-brand có ô dấu ấn riêng và chữ FRIDAY OS",
+   /<div class="rail-brand"><span class="brand-mark">/.test(html)
+-  && /<span class="rail-brand-text">JAVIS <i>OS<\/i><\/span>/.test(html));
++  && /<span class="rail-brand-text">FRIDAY <i>OS<\/i><\/span>/.test(html));
+ check("css: thu gọn thanh bên thì giấu chữ, chỉ còn dấu ấn",
+   /\.rail\.collapsed \.rail-brand-text \{ display: none; \}/.test(railCss));
+ // Quầng sáng cam phải ở ô DẤU ẤN chứ không ở cả khối: filter của cha ăn xuống cả cây con và
+diff --git a/tests/js/test_pet_cam_xuc.js b/tests/js/test_pet_cam_xuc.js
+index d82f354a..c968d2d2 100644
+--- a/tests/js/test_pet_cam_xuc.js
++++ b/tests/js/test_pet_cam_xuc.js
+@@ -53,7 +53,7 @@ const doc = {
+ new Function("window", "document", "localStorage", "fetch", "requestAnimationFrame", "cancelAnimationFrame",
+   "performance", "CustomEvent", "FormData", "setTimeout", "clearTimeout",
+   fs.readFileSync(path.join(ROOT, "dashboard", "pet.js"), "utf8"))(
+-  win, doc, { getItem: () => null, setItem() {} }, () => Promise.reject(new Error("offline")),
++  win, doc, { getItem: (k) => (k === "javis.pet" ? "{\"enabled\":true}" : null), setItem() {} }, () => Promise.reject(new Error("offline")),
+   (cb) => { hangRaf.push(cb); return hangRaf.length; }, () => {}, { now: () => now },
+   function () {}, function () { this.append = () => {}; }, henGio, () => {});
+ const P = win.JavisPet;
+diff --git a/tests/js/test_pet_huong_liec.js b/tests/js/test_pet_huong_liec.js
+index cf1ab122..f4adb219 100644
+--- a/tests/js/test_pet_huong_liec.js
++++ b/tests/js/test_pet_huong_liec.js
+@@ -59,7 +59,7 @@ global.document = {
+   body: { appendChild() {} },
+   querySelectorAll: () => [],
+ };
+-global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
++global.localStorage = { getItem: (k) => (k === "javis.pet" ? "{\"enabled\":true}" : null), setItem() {}, removeItem() {} };
+ global.performance = { now: () => dongHo };
+ global.requestAnimationFrame = window.requestAnimationFrame;
+ global.cancelAnimationFrame = window.cancelAnimationFrame;
+diff --git a/tests/js/test_pet_mat_dang_nghi.js b/tests/js/test_pet_mat_dang_nghi.js
+index 89e37461..3bd0eaf8 100644
+--- a/tests/js/test_pet_mat_dang_nghi.js
++++ b/tests/js/test_pet_mat_dang_nghi.js
+@@ -66,7 +66,7 @@ global.document = {
+   body: { appendChild() {} },
+   querySelectorAll: () => [],
+ };
+-global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
++global.localStorage = { getItem: (k) => (k === "javis.pet" ? "{\"enabled\":true}" : null), setItem() {}, removeItem() {} };
+ global.performance = { now: () => dongHo };
+ global.requestAnimationFrame = window.requestAnimationFrame;
+ global.cancelAnimationFrame = window.cancelAnimationFrame;
+diff --git a/tests/js/test_pet_menu.js b/tests/js/test_pet_menu.js
+index 78bc8319..4be921f9 100644
+--- a/tests/js/test_pet_menu.js
++++ b/tests/js/test_pet_menu.js
+@@ -162,7 +162,7 @@ check("the module exposes JavisPetMenu", !!(PM && PM.renderSettings && PM.menuEn
+   check("picker lists the catalog features", (ph.match(/data-pm-pick=/g) || []).length === H.CATALOG.length);
+   check("a feature already on the menu says Added and cannot be picked",
+     /data-pm-pick="teams" disabled[^>]*>[\s\S]*?Đã thêm/.test(ph));
+-  check("an unavailable feature shows why and cannot be picked", /data-pm-pick="account" disabled[\s\S]*?Bản Javis này không có trang này/.test(ph));
++  check("an unavailable feature shows why and cannot be picked", /data-pm-pick="account" disabled[\s\S]*?Bản Friday này không có trang này/.test(ph));
+   check("the picker has a search box", pick.innerHTML.indexOf("data-pm-q") >= 0);
+   const pickBtn = (id) => ({ disabled: false, getAttribute: () => id });
+   pick.listeners.click[0]({ target: { closest: (s) => (s === "[data-pm-pick]" ? pickBtn("teams") : null) } });
+diff --git a/tests/js/test_pet_nghi_yen.js b/tests/js/test_pet_nghi_yen.js
+index 73f098dc..2a70529e 100644
+--- a/tests/js/test_pet_nghi_yen.js
++++ b/tests/js/test_pet_nghi_yen.js
+@@ -52,7 +52,7 @@ global.document = {
+   readyState: "complete", hidden: false, createElement: () => goc, getElementById: () => null,
+   addEventListener() {}, body: { appendChild() {} }, querySelectorAll: () => [],
+ };
+-global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
++global.localStorage = { getItem: (k) => (k === "javis.pet" ? "{\"enabled\":true}" : null), setItem() {}, removeItem() {} };
+ global.performance = { now: () => dongHo };
+ global.requestAnimationFrame = window.requestAnimationFrame;
+ global.cancelAnimationFrame = window.cancelAnimationFrame;
+diff --git a/tests/js/test_tab_model_local.js b/tests/js/test_tab_model_local.js
+index 5506fb6b..edd9da05 100644
+--- a/tests/js/test_tab_model_local.js
++++ b/tests/js/test_tab_model_local.js
+@@ -131,8 +131,8 @@ check("nói thẳng VPS chạy model local sẽ chậm",
+ // sao ngoài việc đi hỏi. Một tính năng bắt người dùng đi hỏi mới hiểu là chưa xong.
+ check("model không chat được thì NÓI RÕ lý do, không lặng lẽ bỏ nút",
+   /ol-row-note/.test(OL) && /ol\.embed_note/.test(OL) && !!VI["ol.embed_note"]);
+-check("và câu đó nói cả việc Javis chưa dùng tới loại này",
+-  /Javis chưa dùng/.test(VI["ol.embed_note"] || ""));
++check("và câu đó nói cả việc Friday chưa dùng tới loại này",
++  /Friday chưa dùng/.test(VI["ol.embed_note"] || ""));
+ // Quyết định "chat được hay không" phải do SERVER chốt: chỉ nó mới hỏi được Ollama qua
+ // /api/show. Đoán qua tên ở giao diện trượt đúng những cái phổ biến nhất (all-minilm, bge-m3).
+ check("giao diện đọc cờ của server chứ không tự đoán",
+diff --git a/tests/js/test_tasks_stats_0428.js b/tests/js/test_tasks_stats_0428.js
+index abac9ff9..60a03832 100644
+--- a/tests/js/test_tasks_stats_0428.js
++++ b/tests/js/test_tasks_stats_0428.js
+@@ -1,5 +1,5 @@
+ // Tasks page stats (0.428.0): both tabs render from GET /tasks/stats, the shared date range picker sets the period,
+-// time only (no money), the Javis logo, Javis's tab first.
++// time only (no money), the Friday logo, Friday's tab first.
+ // Run: node tests/js/test_tasks_stats_0428.js
+ "use strict";
+ const fs = require("fs");
+@@ -51,12 +51,12 @@ check("first render shows the picker and a loading line", /data-act="st-range"/.
+ setTimeout(() => {
+   check("the answer redraws the page", redraws >= 1);
+   const ai = S.html(ctx("ai")), me = S.html(ctx("me"));
+-  check("Javis tab: share, split bar with the Javis logo, time given back", /nv\.sta\.ai_share/.test(ai) && /ts-split/.test(ai) && /src="\/static\/logo\.svg"/.test(ai) && /nv\.sta\.time_back/.test(ai));
++  check("Friday tab: share, split bar with the Friday logo, time given back", /nv\.sta\.ai_share/.test(ai) && /ts-split/.test(ai) && /src="\/static\/logo\.svg"/.test(ai) && /nv\.sta\.time_back/.test(ai));
+   check("no money anywhere", !/(đ|\$|VND|money|tiền)/i.test(ai.replace(/nv\.sta\.time_how/g, "")));
+-  check("Javis tab: what, assistants (Javis Core with the logo), 24 hours, reliability, ideas",
++  check("Friday tab: what, assistants (Javis Core with the logo), 24 hours, reliability, ideas",
+     /nv\.sta\.what/.test(ai) && /Javis Core/.test(ai) && /ts-24/.test(ai) && /ts-relbar/.test(ai) && /data-act="st-give" data-id="m:y"/.test(ai));
+   check("time card can edit the minutes", /data-act="st-mins"/.test(ai));
+-  check("My tab: done, Javis says with the logo, tiles, per day, map, golden hours, habits, projects, moved",
++  check("My tab: done, Friday says with the logo, tiles, per day, map, golden hours, habits, projects, moved",
+     /nv\.sta\.me_done_in/.test(me) && /nv\.sta\.javis_says/.test(me) && /src="\/static\/logo\.svg"/.test(me) && /ts-tiles/.test(me)
+     && /nv\.sta\.per_day/.test(me) && /ts-heat/.test(me) && /nv\.sta\.gold/.test(me) && /Read/.test(me) && /Wholesale/.test(me) && /data-act="st-give" data-id="m:x"/.test(me));
+   check("the map starts on Monday (padding cells before the first day)", /ts-hc none/.test(me) || new Date(days[0].d + "T12:00:00").getDay() === 1);
+@@ -66,14 +66,14 @@ setTimeout(() => {
+   // ---- wiring in the page
+   const js = read("dashboard/tasks.js"), html = read("dashboard/index.html"), css = read("dashboard/tasks.css");
+   check("Stats closes the lists of both tabs, on desktop and phone", /data-view="stats"/.test(js) && /data-pl="stats"/.test(js));
+-  check("Javis's tab comes first and the page opens on it", js.indexOf('data-v="ai"') < js.indexOf('data-v="me"') && /var tab = "ai";/.test(js));
++  check("Friday's tab comes first and the page opens on it", js.indexOf('data-v="ai"') < js.indexOf('data-v="me"') && /var tab = "ai";/.test(js));
+   check("the picker, the stats and their CSS load with the Tasks page",
+     /"\/static\/date-range\.css\?v=\d+",\s*"\/static\/tasks\.css\?v=\d+",\s*"\/static\/date-range\.js\?v=\d+",\s*"\/static\/tasks-stats\.js\?v=\d+",\s*"\/static\/tasks\.js/.test(html));
+   check("the Chatbot page loads the shared picker CSS too", /"hoithoai": \[[\s\S]*?"\/static\/date-range\.css/.test(html));
+   check("stats classes do not clash with the Chatbot stats (ts-, not st-)", !/\.st-[a-z]/.test(css.slice(css.indexOf("Stats (0.428.0)"))));
+   check("poll pauses while the minutes form is open", /JavisTaskStats\.isEditing\(\)/.test(js));
+   const vi = JSON.parse(read("dashboard/i18n/vi.json")), en = JSON.parse(read("dashboard/i18n/en.json"));
+-  check("tab names", vi["nv.tab.ai"] === "Việc của Javis" && vi["nv.tab.me"] === "Việc của tôi" && en["nv.tab.ai"] && en["nv.tab.me"]);
++  check("tab names", vi["nv.tab.ai"] === "Việc của Friday" && vi["nv.tab.me"] === "Việc của tôi" && en["nv.tab.ai"] && en["nv.tab.me"]);
+   const keys = new Set([...(read("dashboard/tasks-stats.js") + js).matchAll(/"(nv\.sta\.[a-z0-9_]+)"/g)].map((m) => m[1]));
+   check("every stats string in both languages", [...keys].every((k) => vi[k] && en[k]), [...keys].filter((k) => !vi[k] || !en[k]).join(","));
+   check("no long dashes in them", [...keys].every((k) => !/[–—]/.test(vi[k] + en[k])));
+diff --git a/tests/js/test_the_viec_nen.js b/tests/js/test_the_viec_nen.js
+index dc2dde74..8ea59248 100644
+--- a/tests/js/test_the_viec_nen.js
++++ b/tests/js/test_the_viec_nen.js
+@@ -74,9 +74,9 @@ check("tên việc được escape", m._bubble._html.indexOf("<b>tên</b>") ===
+ check("có nút mở trang Việc bấm được", /class="viec-mo"/.test(m._bubble._html) && typeof m._nut._nghe.click === "function");
+ m = msgGia("x");
+ V.ve(m, { status: "blocked", title: "a" });
+-// 0.411.0 (owner, 30/10/2026): a paused job is Javis's to handle, so the card says "paused, Javis is on it", not "blocked".
+-check("việc tạm dừng: lớp viec-blocked + nhãn tạm dừng, Javis đang lo",
+-  m.classList.contains("viec-blocked") && m._bubble._html.indexOf("tạm dừng, Javis đang lo") !== -1);
++// 0.411.0 (owner, 30/10/2026): a paused job is Friday's to handle, so the card says "paused, Friday is on it", not "blocked".
++check("việc tạm dừng: lớp viec-blocked + nhãn tạm dừng, Friday đang lo",
++  m.classList.contains("viec-blocked") && m._bubble._html.indexOf("tạm dừng, Friday đang lo") !== -1);
+ 
+ // ---- 3. ve: dòng đã giao (giọng nói) nằm DƯỚI bong bóng, không biến bong bóng thành thẻ ----
+ m = msgGia("Ừ, để xem ngay.");
+diff --git a/tests/python/test_cai_go_goi.py b/tests/python/test_cai_go_goi.py
+index dfc67508..828f55bf 100644
+--- a/tests/python/test_cai_go_goi.py
++++ b/tests/python/test_cai_go_goi.py
+@@ -199,7 +199,7 @@ with tempfile.TemporaryDirectory() as td:
+         b = pack_install.soi(zip_goi(mf='format: javis-pack\nspec: 1\nid: "Có Dấu"\n'), "id-xau.zip")
+         check("từ chối id gói không hợp lệ", not b["ok"] and "id gói" in b["error"])
+         b = pack_install.soi(zip_goi(mf="format: khong-phai\nspec: 1\nid: x\n"), "sai-format.zip")
+-        check("từ chối tệp không phải gói Javis", not b["ok"] and "format" in b["error"])
++        check("từ chối tệp không phải gói Friday", not b["ok"] and "format" in b["error"])
+ 
+         # ─────────────── 4. Bậc code và chữ ký mã ───────────────
+         du_ma = zip_goi(pid="acme.ma", cid="acme-ma-con",
+@@ -307,7 +307,7 @@ check("CANARY: gói CÓ MÃ thì công tắc mặc định tắt (trừ khi lố
+ check("nói thẳng gói chạy mã thật, không làm mềm",
+       "store.inspect.code.title" in src_js
+       and "chạy Python thật" in _VI.get("store.inspect.code.title", "")
+-      and "máy chủ Javis" in _VI.get("store.inspect.code.title", ""))
++      and "máy chủ Friday" in _VI.get("store.inspect.code.title", ""))
+ 
+ src_c = (DASHBOARD / "console.js").read_text(encoding="utf-8")
+ check("trang Gói đăng ký trong rail", '"packs"' in src_c and "JavisPacks" in src_c)
+diff --git a/tests/python/test_engine_ngang_quyen.py b/tests/python/test_engine_ngang_quyen.py
+index 5472114a..7c1b9fb4 100644
+--- a/tests/python/test_engine_ngang_quyen.py
++++ b/tests/python/test_engine_ngang_quyen.py
+@@ -123,12 +123,12 @@ for name, text in (("system prompt (CLAUDE.md)", CLAUDE_MD),
+     # CLAUDE.md nay là tiếng Anh (0.50.0) nên canh thêm biến thể tiếng Anh của cùng nhãn.
+     check(f'{name} không còn nhãn "chat-only"', "chat-only" not in text.lower())
+ 
+-check("nhãn kiểu của provider API là 'MCP Javis', không phải 'chat'",
+-      '"MCP Javis"' in CONSOLE_JS and re.search(r'p\.kind === "cli" \? "MCP/skill" : "chat"', CONSOLE_JS) is None)
++check("nhãn kiểu của provider API là 'MCP Friday', không phải 'chat'",
++      '"MCP Friday"' in CONSOLE_JS and re.search(r'p\.kind === "cli" \? "MCP/skill" : "chat"', CONSOLE_JS) is None)
+ _vi_i18n_api = (ROOT / "dashboard" / "i18n" / "vi.json").read_text(encoding="utf-8")
+ # 0.351.0: the Main Model box gave way to the usage order (its top card is MAIN); each card still names its kind.
+-check("thẻ trong thứ tự dùng vẫn ghi kiểu MCP Javis cho provider API",
+-      '"MCP Javis"' in CONSOLE_JS and '"models.h_order"' in _vi_i18n_api)
++check("thẻ trong thứ tự dùng vẫn ghi kiểu MCP Friday cho provider API",
++      '"MCP Friday"' in CONSOLE_JS and '"models.h_order"' in _vi_i18n_api)
+ 
+ # Gemini từng bị sót khỏi MCP_PROVIDERS nên trang Kết nối báo nhầm "chưa hỗ trợ gọi công cụ"
+ # dù _api_stream_mcp đã phục vụ nó. Danh sách trên UI phải khớp danh sách thật ở server.
+diff --git a/tests/python/test_loi_go_duoc.py b/tests/python/test_loi_go_duoc.py
+index 5f66b26b..9fe4436c 100644
+--- a/tests/python/test_loi_go_duoc.py
++++ b/tests/python/test_loi_go_duoc.py
+@@ -1,11 +1,11 @@
+-"""Năng lực MẶC ĐỊNH của Javis phải gỡ được, và gỡ phải nghĩa là IM chứ không phải tự do.
++"""Năng lực MẶC ĐỊNH của Friday phải gỡ được, và gỡ phải nghĩa là IM chứ không phải tự do.
+ 
+     python tests/run.py loi_go_duoc
+ 
+ Không cần pytest, không chạm mạng, không đụng `core-off.json` thật.
+ 
+ Bối cảnh: chủ dự án chốt 2026-09-03 rằng đích đến là "bao giờ có kho thì xoá bớt, để lại đúng
+-cấu trúc mặc định của Javis, còn lại người dùng tự chọn cài thêm plugin, skill hay kết nối", và
++cấu trúc mặc định của Friday, còn lại người dùng tự chọn cài thêm plugin, skill hay kết nối", và
+ bây giờ thì "tạm thời vẫn giữ những gì có trong kho nhưng code lại để đúng cấu trúc có thể gỡ
+ được". Nên bản này làm LỚP GỠ, không di trú dữ liệu: `system/mcp-catalog.json` không bị sửa một
+ byte nào, còn danh sách đã gỡ nằm ở `STATE_DIR/core-off.json`.
+@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory() as td:
+             check("loại lạ phải bị từ chối", True)
+ 
+         # File hỏng -> coi như CHƯA GỠ GÌ. Suy biến phải nghiêng về "thấy đủ năng lực" chứ
+-        # không phải "Javis đột nhiên trống rỗng".
++        # không phải "Friday đột nhiên trống rỗng".
+         core_off.STORE.write_text("{ khong phai json", encoding="utf-8")
+         core_off._cache.update(sig=None, data={})
+         check("file hỏng thì coi như chưa gỡ gì, KHÔNG phải gỡ hết",
+@@ -131,7 +131,7 @@ with tempfile.TemporaryDirectory() as td:
+ 
+             mc = {o["id"]: o for o in mcp_store.orphans()}
+             check("orphans() nêu đúng cái lạ", set(mc) == {"c-la"})
+-            check("và nói rõ nó KHÔNG có trong kho (phải cài từ Javis Store, không phải cài lại)",
++            check("và nói rõ nó KHÔNG có trong kho (phải cài từ Friday Store, không phải cài lại)",
+                   mc["c-la"]["co_trong_kho"] is False)
+ 
+             # Gỡ composio -> kết nối theo nó thành mồ côi và phải IM.
+@@ -204,8 +204,8 @@ check("và có băng báo kết nối đang dừng vì thiếu dịch vụ", "ba
+ # Kết nối mồ côi vì khuôn đã dọn sang kho (0.55.36 dọn 16 cái) phải được chỉ ĐÚNG đường về.
+ # Câu cũ xui người dùng nâng cấp app hoặc bỏ kết nối đi. Từ nay câu đó vừa sai (nâng cấp
+ # không mọc lại khuôn nữa) vừa nguy hiểm (bỏ kết nối là vứt luôn credential đã đấu).
+-check("mồ côi vì khuôn ra kho thì chỉ sang Javis Store, không xui xoá kết nối",
+-      "Javis Store" in src_js and "data-mocoi" in src_js)
++check("mồ côi vì khuôn ra kho thì chỉ sang Friday Store, không xui xoá kết nối",
++      "Friday Store" in src_js and "data-mocoi" in src_js)
+ check("CANARY: không còn xui người dùng xoá kết nối để chữa mồ côi",
+       "cập nhật app, hoặc xoá kết nối" not in src_js)
+ check("thẻ 'Tự thêm' không có nút gỡ", 'con.id === "custom" ? ""' in src_js)
+@@ -264,7 +264,7 @@ check("và có hàm thay thế được định nghĩa thật",
+ # ============================================================
+ # Từ 0.55.31 kho hiển thị gộp: connector đi kèm app nằm cùng lưới với gói tải từ kho, đánh dấu
+ # sẵn "Đã cài trên máy". Nếu không thế thì tab Kết nối của kho trống trơn cho tới khi ai đó
+-# phát hành gói connector, mà người dùng thì chỉ muốn một chỗ để nhìn Javis nối được với gì.
++# phát hành gói connector, mà người dùng thì chỉ muốn một chỗ để nhìn Friday nối được với gì.
+ #
+ # Lỗi THẬT ở bản dựng đầu: khoá loại gõ "connector" số ít trong khi `core_off.LOAI` là
+ # "connectors" số nhiều. `da_go` trả rỗng hoàn toàn im lặng, nên MỌI connector mãi mãi hiện là
+diff --git a/tests/python/test_muc_dung_moi.py b/tests/python/test_muc_dung_moi.py
+index 3f3a71f5..586894e3 100644
+--- a/tests/python/test_muc_dung_moi.py
++++ b/tests/python/test_muc_dung_moi.py
+@@ -533,8 +533,8 @@ check("CANARY: thông báo tan sau khi hiện, không dính lại mãi",
+       'state.toast = "";' in _USAGE and 'state.nsToast = "";' in _USAGE)
+ check("số đang gõ dở trong form không bị xoá khi trang vẽ lại",
+       "function nhoForm(" in _USAGE and "state.nsForm" in _USAGE)
+-check("nói rõ chỉ đếm lượt của Javis",
+-      "usage.tk.qua_luot" in _USAGE and "lượt của Javis" in _VI.get("usage.tk.qua_luot", ""))
++check("nói rõ chỉ đếm lượt của Friday",
++      "usage.tk.qua_luot" in _USAGE and "lượt của Friday" in _VI.get("usage.tk.qua_luot", ""))
+ 
+ # Việc nền chạy bằng API key phải ghi mức dùng, không thì trần tiền không thấy chính khoản
+ # chi mà nó sinh ra để chặn.
+diff --git a/tests/python/test_voice_persona.py b/tests/python/test_voice_persona.py
+index 0864d9f4..0b88d744 100644
+--- a/tests/python/test_voice_persona.py
++++ b/tests/python/test_voice_persona.py
+@@ -40,7 +40,7 @@ for label, base in (("voice_live.SYSTEM_PROMPT", voice_live.SYSTEM_PROMPT),
+ 
+ block = voice_persona.identity_block("Người viết", "viết bài", "Viết súc tích.", "## Luật chủ dặn\n- không emoji")
+ check("identity block: name, role, Javis context",
+-      "**Người viết**" in block and "Vai trò: viết bài." in block and "Javis OS" in block)
++      "**Người viết**" in block and "Vai trò: viết bài." in block and "FRIDAY OS" in block)
+ check("identity block: never claims to be ChatGPT", "KHÔNG tự nhận là ChatGPT" in block)
+ check("identity block: explicit English identification",
+       'When asked in English "Who are you?"' in block and "I\'m Người viết" in block)
+@@ -133,7 +133,7 @@ check("fast lane conf of a plain chat is unchanged",
+ p = main._agent_chat_prompt("brain", "nguoi-viet", channel="voice", conv_sid=sid_agent)
+ check("handed-off work: partner prompt with the call channel", "cuộc gọi thoại" in p and f"web:{sid_agent}" in p)
+ check("partner chat prompt says who it is inside Javis",
+-      "cộng sự (trợ lý chuyên trách) trong Javis OS" in p and "KHÔNG tự nhận là" in p)
++      "cộng sự (trợ lý chuyên trách) trong FRIDAY OS" in p and "KHÔNG tự nhận là" in p)
+ 
+ # --- every call path reads it (code reading: these paths run engines) ---
+ src = (SERVER / "main.py").read_text(encoding="utf-8")
+diff --git a/tests/python/test_voice_persona_payload.py b/tests/python/test_voice_persona_payload.py
+index a8f394af..a161f9b5 100644
+--- a/tests/python/test_voice_persona_payload.py
++++ b/tests/python/test_voice_persona_payload.py
+@@ -28,11 +28,11 @@ prompt = voice_persona.apply(voice_live.CHATGPT_LIVE_PROMPT, name, block)
+ 
+ check("partner identity is at the very start of the voice prompt",
+       prompt.startswith("# Bạn là ai trong cuộc gọi này\n"))
+-check("agent is identified before the generic Javis instructions",
++check("agent is identified before the generic Friday instructions",
+       prompt.index("Bạn là **Milo**") < prompt.index("Bạn là Milo, một cộng sự"))
+ check("English self-identification survives prompt construction",
+       'When asked in English "Who are you?"' in prompt
+-      and "I'm Milo, an AI assistant working within Javis OS." in prompt)
++      and "I'm Milo, an AI assistant working within FRIDAY OS." in prompt)
+ check("fictional academy role survives prompt construction",
+       "ABC Company" in prompt)
+ 
+@@ -45,7 +45,7 @@ check("realtime/start sends the exact agent prompt to the provider",
+       params["prompt"].startswith(prompt + "\n\n") and params["version"] == "v3")
+ check("a second handshake preserves identity rather than falling back to ChatGPT",
+       provider.start_params("reconnect-offer")["prompt"] == params["prompt"])
+-check("ordinary Javis call keeps the normal prompt",
++check("ordinary Friday call keeps the normal prompt",
+       voice_live.ChatGPTLive(
+           app_server_getter=lambda *args, **kwargs: None
+       ).start_params("plain-offer")["prompt"].startswith(voice_live.CHATGPT_LIVE_PROMPT + "\n\n"))
+@@ -68,9 +68,9 @@ try:
+     voice_live.make_provider({}, memory_index="Unrelated main Brain context",
+                              persona=(name, block))
+     check("partner call excludes unrelated global Brain memory", seen[-1] == "")
+-    voice_live.make_provider({}, memory_index="Normal Javis memory")
+-    check("ordinary Javis call retains its global memory index",
+-          seen[-1] == "Normal Javis memory")
++    voice_live.make_provider({}, memory_index="Normal Friday memory")
++    check("ordinary Friday call retains its global memory index",
++          seen[-1] == "Normal Friday memory")
+ finally:
+     voice_live._make_provider = original_factory
+ 

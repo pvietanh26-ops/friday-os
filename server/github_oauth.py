@@ -1,4 +1,4 @@
-"""Sign in to GitHub with one button: the OAuth device flow of the "Javis OS" GitHub App (0.430.0).
+"""Sign in to GitHub with one button: the OAuth device flow of the "FRIDAY OS" GitHub App (0.430.0).
 
 Why the device flow and not the redirect flow Claude uses: every Javis runs at its own address (localhost, a VPS IP,
 a tunnel), so there is no single callback URL to register, and the repo is public, so it cannot carry a client
@@ -28,7 +28,7 @@ import httpx
 
 import localefmt
 
-# Public identifiers of the "Javis OS" GitHub App (owner, 2026-11-01). A client id is not a secret: the device flow is
+# Public identifiers of the "FRIDAY OS" GitHub App (owner, 2026-11-01). A client id is not a secret: the device flow is
 # built for apps that cannot keep one. Forks that register their own app override both through the environment.
 CLIENT_ID = "Iv23limeL0BsyXptmTz2"
 APP_SLUG = "javis-os"

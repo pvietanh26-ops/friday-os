@@ -58,11 +58,11 @@ HAT_GIONG = {
                "_(No memories yet. Javis learns a little after every conversation.)_\n"),
     },
     "javis_readme": {
-        "vi": ("# Javis\n\nLớp điều phối của Javis OS trong vault này.\n\n"
+        "vi": ("# Javis\n\nLớp điều phối của FRIDAY OS trong vault này.\n\n"
                "- `agents/` - các Agent (vai trò + skills + bộ nhớ riêng)\n"
                "- `workflows/` - quy trình nhiều agent (status active/off)\n"
                "- Skills dùng chung ở `skills/` (tự mirror sang `.claude/skills` cho Claude Code native)\n"),
-        "en": ("# Javis\n\nThe Javis OS orchestration layer of this vault.\n\n"
+        "en": ("# Javis\n\nThe FRIDAY OS orchestration layer of this vault.\n\n"
                "- `agents/` - Agents (role + skills + their own memory)\n"
                "- `workflows/` - multi-agent workflows (status active/off)\n"
                "- Shared skills live in `skills/` (mirrored to `.claude/skills` for native Claude Code)\n"),

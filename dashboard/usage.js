@@ -258,12 +258,12 @@
       + ".tg-heat{display:grid;grid-template-columns:repeat(24,1fr);gap:3px}"
       + "@media(max-width:640px){.tg-heat{grid-template-columns:repeat(12,1fr)}}"
       + ".tg-o{height:34px;border-radius:6px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px;font-size:10.5px;color:var(--text3);background:var(--surface-2);cursor:default}"
-      + ".tg-o.l1{background:rgba(253,97,0,.18)}.tg-o.l2{background:rgba(253,97,0,.38)}"
-      + ".tg-o.l3{background:rgba(253,97,0,.62);color:var(--text)}.tg-o.l4{background:rgba(253,97,0,.9);color:#fff}"
+      + ".tg-o.l1{background:rgba(180, 144, 96,.18)}.tg-o.l2{background:rgba(180, 144, 96,.38)}"
+      + ".tg-o.l3{background:rgba(180, 144, 96,.62);color:var(--text)}.tg-o.l4{background:rgba(180, 144, 96,.9);color:#fff}"
       + ".tg-thang{display:flex;align-items:center;gap:3px;font-size:11.5px;font-weight:400;color:var(--text3)}"
       + ".tg-thang i{display:inline-block;width:12px;height:12px;border-radius:3px}"
-      + ".tg-thang i.l1{background:rgba(253,97,0,.18)}.tg-thang i.l2{background:rgba(253,97,0,.38)}"
-      + ".tg-thang i.l3{background:rgba(253,97,0,.62)}.tg-thang i.l4{background:rgba(253,97,0,.9)}";
+      + ".tg-thang i.l1{background:rgba(180, 144, 96,.18)}.tg-thang i.l2{background:rgba(180, 144, 96,.38)}"
+      + ".tg-thang i.l3{background:rgba(180, 144, 96,.62)}.tg-thang i.l4{background:rgba(180, 144, 96,.9)}";
     var s = document.createElement("style"); s.textContent = css; document.head.appendChild(s);
   }
 
@@ -324,7 +324,7 @@
       .catch(function () { return state.viec || null; });
   }
 
-  // fetch KHÔNG reject với status 4xx/5xx, mà middleware đăng nhập của Javis lại trả 401 kèm
+  // fetch KHÔNG reject với status 4xx/5xx, mà middleware đăng nhập của Friday lại trả 401 kèm
   // một THÂN JSON. Nên `.then(r => r.json())` trơn sẽ resolve ngon lành với {error:...}, khối
   // .catch không bao giờ chạy, và trang vẽ ra "0 token / $0.00 / Chưa có dữ liệu" ở mọi ô -
   // trông y hệt một tháng chưa dùng gì. Phiên hết hạn mà báo là "bạn chưa tiêu đồng nào" là
@@ -644,7 +644,7 @@
     var k = t.tiet_kiem || {};
     if (!k.du_du_lieu) {
       // Hai lý do khác hẳn nhau, và gộp làm một là nói dối theo hướng làm người ta tắt chế độ
-      // tiết kiệm đi: "chưa chạy lượt nào" với "bạn đang chỉnh tay nên Javis không biết cấu
+      // tiết kiệm đi: "chưa chạy lượt nào" với "bạn đang chỉnh tay nên Friday không biết cấu
       // hình đó tốn bao nhiêu".
       if (k.khong_do_duoc) {
         // The reason is state, like "chua_luot" below, so it stays open (review 0.214.0).
@@ -705,7 +705,7 @@
   //   2. Sáng nay giờ nào đốt token. Biểu đồ theo NGÀY gộp cả ngày lại; chip "Hôm nay" chỉ ra
   //      đúng một cột.
   //   3. Giờ nào trong ngày AI dồn nhiều, giờ nào vắng: để dời việc nền sang giờ vắng.
-  // Những thứ KHÔNG lấy: "% hạn mức gói" chính thức (Javis không đọc token đăng nhập của gói,
+  // Những thứ KHÔNG lấy: "% hạn mức gói" chính thức (Friday không đọc token đăng nhập của gói,
   // nên vạch mốc là trần người dùng tự khai hoặc mức cao nhất từng chạm, và nói rõ là cái nào),
   // bảng "AI đang chạy" (gần như luôn trống, đã có dải việc nền), ô màu giờ có số trần không
   // đơn vị (ở đây số nằm trong chú thích khi rê chuột, màu có thang chú giải).

@@ -138,7 +138,7 @@
   // What the menu offers for one conversation, in order. Pure data so node can test it; conversations.js draws it and
   // runs the actions. Item: {act, icon, key (i18n), sub (second line), on (true/false = a checkable row), more (opens a
   // second view)}; {sep: true, key} is a divider with an optional small heading.
-  // What the conversation's platform lets Javis do (0.447.0, owner: "xoá, block, view profile" like Messenger's own
+  // What the conversation's platform lets Friday do (0.447.0, owner: "xoá, block, view profile" like Messenger's own
   // menu). Same table as server/conversation_actions.py `_CAN`: Messenger blocks and shows a profile, Instagram shows a
   // profile, a comment thread is deleted on Facebook or Instagram, a Zalo personal chat does all three.
   function chatKind(c) {
@@ -181,7 +181,7 @@
     var can = platformActs(x);
     if (can.indexOf("profile") >= 0) items.push({ act: "profile", icon: "circle-user", key: "ht.rm_profile" });
     if (can.indexOf("block") >= 0 && !(x.metadata && x.metadata.blocked)) items.push({ act: "block", icon: "ban", key: "ht.rm_block" });
-    // Delete is always there: where the platform allows it the chat (or the comment) goes there too, else only in Javis.
+    // Delete is always there: where the platform allows it the chat (or the comment) goes there too, else only in Friday.
     var k = chatKind(x);
     items.push({ act: "delete", icon: "trash-2", key: "ht.rm_delete", danger: true,
                  sub: tt(k === "fb_comment" || k === "ig_comment" ? "ht.rm_delete_sub_cmt" : k === "threads_comment" ? "ht.rm_delete_sub_th" :

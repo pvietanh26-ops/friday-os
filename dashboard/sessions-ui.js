@@ -1,5 +1,5 @@
 // ============================================================
-// Javis - Sidebar "Lịch sử hội thoại" TRONG chat workspace (cột trái khi phóng to chat).
+// Friday - Sidebar "Lịch sử hội thoại" TRONG chat workspace (cột trái khi phóng to chat).
 // chat-zoom.js tạo khung <aside id="chatSide"> và gọi window.JavisChatSide.mount/refresh;
 // module này render nội dung: + Hội thoại mới, tìm kiếm, danh sách nhóm theo thời gian,
 // đổi tên/xoá, highlight phiên đang mở. Mở phiên qua window.JavisSessions (app.js).
@@ -23,7 +23,7 @@
   function brain() { try { return (window.JavisSessions && window.JavisSessions.brain()) || "brain"; } catch (e) { return "brain"; } }
   function currentId() { try { return (window.JavisSessions && window.JavisSessions.current()) || null; } catch (e) { return null; } }
 
-  // 0.491.0: unread chats. The server marks a chat unread when Javis answered after the owner last looked at it; the
+  // 0.491.0: unread chats. The server marks a chat unread when Friday answered after the owner last looked at it; the
   // chat open on a visible screen counts as read, so its row never shows the dot and the server is told.
   function chatOnScreen() {
     if (document.visibilityState && document.visibilityState !== "visible") return false;
@@ -356,7 +356,7 @@
   //
   // Chip nói về project CỦA LƯỢT CHAT, không phải bộ lọc cột trái. Hai thứ đó khác nhau và
   // server bơm hướng dẫn theo cái thứ nhất (`sessions.project_id`): mở lại một cuộc cũ thuộc
-  // project A trong khi cột trái đang lọc project B thì Javis vẫn nhận hướng dẫn của A. Chip
+  // project A trong khi cột trái đang lọc project B thì Friday vẫn nhận hướng dẫn của A. Chip
   // mà đọc bộ lọc là nó nói dối đúng vào lúc người dùng cần tin nó nhất.
 
   var PROJ_INSTR_MAX = 4000;       // gương của PROJECT_INSTRUCTIONS_MAX (server/sessions.py)
@@ -676,7 +676,7 @@
   // Dùng lại đúng vỏ ngăn kéo của project (đầu khung, tab, thân) chứ không dựng khung thứ
   // hai: hai danh sách này trông giống nhau, hành xử giống nhau, chỉ khác nguồn dữ liệu.
   //
-  // Danh sách của cuộc trộn HAI nguồn: phần Javis tự dò ra từ tin nhắn (`manual: false`,
+  // Danh sách của cuộc trộn HAI nguồn: phần Friday tự dò ra từ tin nhắn (`manual: false`,
   // không gỡ/ghim được vì nó không phải một bản ghi) và phần người dùng TỰ GẮN (`manual:
   // true`, có id nên đủ nút như bên project). Server lo phần trộn; ở đây chỉ chia nhóm.
   var cuocTS = null;      // {files, links, dangTai, loi} của cuộc đang xem
@@ -731,8 +731,8 @@
     // Hướng dẫn chỉ có ở project. Trợ lý đã có system prompt riêng trong trình sửa của nó,
     // bày thêm một ô hướng dẫn ở đây là hai chỗ nói cùng một việc.
     if (pdLaCuoc() || pdLaAgent()) return [tabDocs];
-    // 2026-11-13: what Javis learnt about the project while working in it. Right after the instructions: both are
-    // context that rides on every turn, one written by the owner and one mostly by Javis.
+    // 2026-11-13: what Friday learnt about the project while working in it. Right after the instructions: both are
+    // context that rides on every turn, one written by the owner and one mostly by Friday.
     var tabLearned = { k: "learned", ico: "brain", nhan: pdT("proj.tab_learned"), n: (p.notes || []).length };
     return [{ k: "instr", ico: "scroll-text", nhan: pdT("proj.tab_instr"), n: 0 }, tabLearned, tabDocs];
   }
@@ -1076,8 +1076,8 @@
   }
 
   // ── Tab "Đã học" (2026-11-13) ────────────────────────────────────────────────
-  // What Javis learnt about the project while working in it: short notes (a fact, a settled decision, a term).
-  // Javis writes most of them itself (tool javis_project); here the owner reads, edits, removes and adds. A note the
+  // What Friday learnt about the project while working in it: short notes (a fact, a settled decision, a term).
+  // Friday writes most of them itself (tool javis_project); here the owner reads, edits, removes and adds. A note the
   // owner writes or edits becomes theirs: listed first and never dropped to make room.
   var NOTE_KINDS = ["fact", "decision", "term"];
   // Whole dictionary keys, never a key built from a prefix: a key the source does not spell out cannot be checked
@@ -1202,7 +1202,7 @@
     await reloadNotes();
   }
 
-  /** One line saying what an attached file or link holds. Javis writes it when it attaches or reads the document;
+  /** One line saying what an attached file or link holds. Friday writes it when it attaches or reads the document;
    *  the owner can write or fix it here. Empty removes it. A project and an assistant keep one; a plain chat does not. */
   async function editAssetDescription(m, isFile) {
     var text = prompt(pdT("proj.desc_q"), m.description || "");
@@ -1243,7 +1243,7 @@
   }
 
   function hangMuc(o) {
-    // Hàng TỰ DÒ (chỉ có ở chế độ cuộc): Javis suy ra từ tin nhắn chứ không phải một bản ghi,
+    // Hàng TỰ DÒ (chỉ có ở chế độ cuộc): Friday suy ra từ tin nhắn chứ không phải một bản ghi,
     // nên không có id để gỡ hay ghim. Vẫn mở ra đọc được - đó mới là việc chính của nó.
     if (o.tuDong) {
       return '<div class="pd-row' + (o.mat ? " mat" : "") + '" data-path="' + esc(o.duong || "") + '">' +
@@ -1328,14 +1328,14 @@
 
   /** Files, folders and links in ONE list (owner 13/11/2026: "gom File & Link vào 1 chỗ để tiết kiệm diện tích ... chỉ
    *  cần có biểu tượng riêng để phân biệt file, link, folder"). Pinned rows first, then the rest, files before links
-   *  inside each group; in a chat, what Javis spotted in the messages comes last. */
+   *  inside each group; in a chat, what Friday spotted in the messages comes last. */
   function dsFileHtml(p) {
     var fs = p.files || [], ls = p.links || [];
     var laCuoc = pdLaCuoc();
     // A one-line description (what the document holds) reaches the prompt of a project and of an assistant, so only
     // there can it be written. A plain chat keeps none.
     var descOk = pdCheDo === "project" || pdCheDo === "agent";
-    // Chế độ cuộc: thứ người dùng GẮN TAY (có id) đứng trên, thứ Javis tự dò ra đứng dưới.
+    // Chế độ cuộc: thứ người dùng GẮN TAY (có id) đứng trên, thứ Friday tự dò ra đứng dưới.
     var tay = function (x) { return !laCuoc || x.manual; };
     var veFile = function (f) {
       // Ở chế độ cuộc, file đã dời/đổi tên vẫn ở lại danh sách - chỉ mờ đi và nói rõ. Im lặng
@@ -1345,7 +1345,7 @@
       return hangMuc({ id: f.id, kind: "file", ten: f.label || f.name || f.path,
                        sub: con ? (laCuoc ? (f.brain_path || f.path) : f.path) : pdT("cts.file_gone"),
                        // Chép đường dẫn TRONG BRAIN (brain_path), không phải đường dẫn tuyệt
-                       // đối trên máy chủ: đó mới là chuỗi mọi nơi khác của Javis nhận vào.
+                       // đối trên máy chủ: đó mới là chuỗi mọi nơi khác của Friday nhận vào.
                        sao: f.brain_path || f.path,
                        // A folder: its own icon, a pin that loads its file list, and NO "delete from the brain"
                        // button: one tap here must never remove a whole folder from disk.
@@ -1565,7 +1565,7 @@
     var box = pdEl && pdEl.querySelector(".pd-results");
     if (!box || !p) return;
     var theoDuong = {};
-    // Chỉ file GẮN TAY mới đối chiếu được: file Javis tự dò ra không có id nên không gỡ được,
+    // Chỉ file GẮN TAY mới đối chiếu được: file Friday tự dò ra không có id nên không gỡ được,
     // và người dùng vẫn có quyền gắn tay chính nó để ghim hoặc giữ lại.
     (p.files || []).forEach(function (f) { if (f.id) theoDuong[f.path] = f; });
     box.querySelectorAll(".pd-res").forEach(function (r) {
@@ -2171,7 +2171,7 @@
       // xuống giữa danh sách thì không còn thấy cái nhãn ấy nữa. Vạch màu bên trái và dấu ghim
       // luôn hiện đi theo từng hàng, đúng khuôn danh sách trợ lý / quy trình của trang Cộng sự
       // (chủ dự án chốt 16/09 sau khi dùng bản 0.59.20).
-      // Red dot for a chat Javis answered after the owner last looked. The chat open on screen is being read right now.
+      // Red dot for a chat Friday answered after the owner last looked. The chat open on screen is being read right now.
       // Project tag: only in the owner's own list (an agent's history has no projects) and only when the list is not
       // already filtered to that very project, where every row would repeat the same name.
       var pid = (!kenhLoc && s.project_id && s.project_id !== curProject()) ? String(s.project_id) : "";
@@ -2707,7 +2707,7 @@
     if (sid) clearDot(sid);
   });
   // Chip phải tự sống KHÔNG phụ thuộc cột trái: refresh() thoát sớm khi chưa mount sidebar,
-  // mà chip còn đứng ở màn Javis nơi cột đó chưa bao giờ mount. Đổi phiên là đổi project có
+  // mà chip còn đứng ở màn Friday nơi cột đó chưa bao giờ mount. Đổi phiên là đổi project có
   // hiệu lực, nên bỏ cache rồi vẽ lại.
   window.addEventListener("javis:sessions-changed", function () {
     quenPhienProj();

@@ -40,7 +40,7 @@ for label, base in (("voice_live.SYSTEM_PROMPT", voice_live.SYSTEM_PROMPT),
 
 block = voice_persona.identity_block("Người viết", "viết bài", "Viết súc tích.", "## Luật chủ dặn\n- không emoji")
 check("identity block: name, role, Javis context",
-      "**Người viết**" in block and "Vai trò: viết bài." in block and "Javis OS" in block)
+      "**Người viết**" in block and "Vai trò: viết bài." in block and "FRIDAY OS" in block)
 check("identity block: never claims to be ChatGPT", "KHÔNG tự nhận là ChatGPT" in block)
 check("identity block: explicit English identification",
       'When asked in English "Who are you?"' in block and "I\'m Người viết" in block)
@@ -133,7 +133,7 @@ check("fast lane conf of a plain chat is unchanged",
 p = main._agent_chat_prompt("brain", "nguoi-viet", channel="voice", conv_sid=sid_agent)
 check("handed-off work: partner prompt with the call channel", "cuộc gọi thoại" in p and f"web:{sid_agent}" in p)
 check("partner chat prompt says who it is inside Javis",
-      "cộng sự (trợ lý chuyên trách) trong Javis OS" in p and "KHÔNG tự nhận là" in p)
+      "cộng sự (trợ lý chuyên trách) trong FRIDAY OS" in p and "KHÔNG tự nhận là" in p)
 
 # --- every call path reads it (code reading: these paths run engines) ---
 src = (SERVER / "main.py").read_text(encoding="utf-8")

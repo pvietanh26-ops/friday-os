@@ -1,4 +1,4 @@
-"""Autonomous task queue and dispatcher for Javis OS.
+"""Autonomous task queue and dispatcher for FRIDAY OS.
 
 This module treats Kanban as an agent runtime, not a manual Trello board:
 

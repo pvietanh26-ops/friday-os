@@ -1,6 +1,6 @@
 /* tasks.js - the Tasks page ("Nhiệm vụ", 0.422.0). Spec: docs/dev/2026-10-nhiem-vu-spec.md.
  *
- * One page replaces the old Kanban and Recurring work pages. Phase 1 draws the "Javis does" tab from data
+ * One page replaces the old Kanban and Recurring work pages. Phase 1 draws the "Friday does" tab from data
  * the server already keeps: Kanban jobs, reminders, loops and page watches, plus incidents for the
  * "Run errors" list. Everything is merged in the browser by pure functions (`model`, tested under node);
  * `mount(el)` fetches, draws and wires the actions.
@@ -210,7 +210,7 @@
       return ka < kb ? -1 : ka > kb ? 1 : 0;
     });
   }
-  // How a Javis job is scheduled on the server from the repeat picker (pure): a cron where cron can say it,
+  // How a Friday job is scheduled on the server from the repeat picker (pure): a cron where cron can say it,
   // otherwise a fixed step (repeat_min) from a start time. rule = {unit: min|hour|day|week|month|year, n, days}.
   function javisSchedule(rule, date, time) {
     var hm = String(time || "08:00").split(":"), h = Number(hm[0]) || 0, m = Number(hm[1]) || 0;
@@ -503,7 +503,7 @@
   var LISTS_ME = [["all", "list", "nv.l.all", "c-all"], ["today", "sun", "nv.l.today", "c-today"], ["week", "calendar", "nv.l.week", "c-week"],
     ["over", "clock-alert", "nv.l.over", "c-over"], ["nodate", "inbox", "nv.l.nodate", "c-nodate"], ["rep", "repeat", "nv.l.rep", "c-rep"],
     ["habit", "flame", "nv.l.habit", "c-habit"], ["done", "circle-check", "nv.l.done", "c-done"]];
-  var COLORS = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#3b82f6", "#8b5cf6", "#ec4899", "#64748b"];
+  var COLORS = ["#ef4444", "#b49060", "#eab308", "#22c55e", "#14b8a6", "#3b82f6", "#8b5cf6", "#ec4899", "#64748b"];
   var PAGE = 6;
   var LS = "javis.nv.";
   function lsGet(k, d) { try { var v = localStorage.getItem(LS + k); return v == null ? d : v; } catch (e) { return d; } }
@@ -583,7 +583,7 @@
     applyHidden();
     render();
   }
-  // The model of the open tab: the "Mine" lists or the "Javis does" lists.
+  // The model of the open tab: the "Mine" lists or the "Friday does" lists.
   function M() { return S.tab === "me" ? S.me : S.ai; }
   function today() { return S.ai.today; }
   // Items removed with "undo" still pending stay hidden until the server confirms.
@@ -850,7 +850,7 @@
   }
   // An overdue task needs no extra buttons (owner, 2026-11-04: as few as possible): the tick already means done; Move and
   // Delete are icons left of the star, which keeps the rightmost column on every row. My tab has no "..." menu: everything
-  // it held (edit, give to Javis, move to another brain, delete) is in the task's details, one tap on the row.
+  // it held (edit, give to Friday, move to another brain, delete) is in the task's details, one tap on the row.
   // Every open task of mine (owner, 2026-11-04): Move and Delete as icons, left of the star. A repeat moves or skips only
   // this time and deletes the whole repeat; a missed one also offers Skip.
   // An appointment (owner, 2026-11-05): Move and Delete like a task; a repeating one also Skip this time (Move and Skip
@@ -1100,8 +1100,8 @@
     var nMe = S.me.items.filter(function (i) { return !FIN[i.st] && !i.over && (i.date === today() || !i.date); }).length;
     var nAi = S.ai.items.filter(function (i) { return !FIN[i.st]; }).length;
     return '<div class="nv-tabs" role="tablist">'
-      // 2026-11-04 (owner): short labels "Của Javis" / "Của tôi"; mine has no icon, only its count.
-      // 0.428.0: Javis's tasks first (owner: opening the page shows what Javis is doing), then mine.
+      // 2026-11-04 (owner): short labels "Của Friday" / "Của tôi"; mine has no icon, only its count.
+      // 0.428.0: Friday's tasks first (owner: opening the page shows what Friday is doing), then mine.
       + '<button type="button" role="tab" data-act="tab" data-v="ai" aria-selected="' + (S.tab === "ai") + '" class="' + (S.tab === "ai" ? "on" : "") + '">' + avatar(CORE, 18) + "<span>" + esc(tw("nv.tab.ai_s")) + '</span><span class="nv-n">' + nAi + "</span></button>"
       + '<button type="button" role="tab" data-act="tab" data-v="me" aria-selected="' + (S.tab === "me") + '" class="' + (S.tab === "me" ? "on" : "") + '">' + "<span>" + esc(tw("nv.tab.me_s")) + '</span><span class="nv-n">' + nMe + "</span></button></div>";
   }
@@ -1357,7 +1357,7 @@
     return out;
   }
   function menuButtons(it) {
-    // The drawer of my task already has "Give to Javis" next to Done.
+    // The drawer of my task already has "Give to Friday" next to Done.
     return menuDefs(it).filter(function (m) { return !(it.src === "mine" && m[0] === "tojavis"); }).map(function (m) { return '<button type="button" class="nv-btn sm' + (m[0] === "del" ? " ghost danger" : "") + '" data-act="m-' + m[0] + '" data-id="' + esc(it.id) + '">' + ic(m[1]) + esc(tw(m[2])) + "</button>"; }).join("");
   }
 
@@ -1464,7 +1464,7 @@
     h += '<div class="nv-dpt"><label>' + ic("clock") + '<select class="nv-inp" data-dp="time"' + (d.date ? "" : " disabled") + ">" + times + '</select></label><input type="time" class="nv-inp" data-dp="other" aria-label="' + esc(tw("nv.dp.other")) + '" title="' + esc(tw("nv.dp.other")) + '"' + (d.date ? "" : " disabled") + "></div>";
     return h + '<div class="nv-acts two"><button type="button" class="nv-btn ghost" data-act="dp-clear">' + esc(tw("nv.dp.clear")) + '</button><button type="button" class="nv-btn pri" data-act="dp-ok">' + esc(tw("nv.dp.ok")) + "</button></div>";
   }
-  // Repeat picker: "Every [n] [unit]", weekday circles for weeks. Minutes and hours only for Javis jobs.
+  // Repeat picker: "Every [n] [unit]", weekday circles for weeks. Minutes and hours only for Friday jobs.
   function repPickerHtml(sh) {
     var r = sh.r, units = sh.javis ? ["min", "hour", "day", "week", "month", "year"] : ["day", "week", "month", "year"];
     var h = '<div class="nv-rp"><span>' + esc(tw("nv.rp.every")) + '</span><input type="number" class="nv-inp nv-rpn" min="1" max="365" value="' + (r.n || 1) + '" data-rp="n" aria-label="' + esc(tw("nv.rp.n")) + '"><select class="nv-inp" data-rp="unit" aria-label="' + esc(tw("nv.rp.unit")) + '">'
@@ -1476,7 +1476,7 @@
   }
 
   // ---------- habits: list head, mascot, checkbox, streak card (0.424.0) ----------
-  // The mascot is Javis's own star (dashboard/pet.js): all feeling sits in the eyes, no mouth.
+  // The mascot is Friday's own star (dashboard/pet.js): all feeling sits in the eyes, no mouth.
   var PET_STAR = "M145 81 Q160 59.4 175 81 L177.9 85.1 Q195.8 110.7 225.8 119.9 L230.6 121.3 Q255.7 128.9 239.8 149.8 L236.8 153.8 Q217.9 178.8 218.5 210.1 L218.6 215.1 Q219.1 241.4 194.3 232.8 L189.6 231.1 Q160 220.8 130.4 231.1 L125.7 232.8 Q100.9 241.4 101.4 215.1 L101.5 210.1 Q102.1 178.8 83.2 153.8 L80.2 149.8 Q64.3 128.9 89.4 121.3 L94.2 119.9 Q124.2 110.7 142.1 85.1 Z";
   var PET_EYES = {
     neutral: '<ellipse rx="7.2" ry="17.5"/>', curious: '<ellipse cy="-2" rx="8.4" ry="21"/>', excited: '<ellipse cy="-1" rx="9.2" ry="22.5"/>',
@@ -1487,7 +1487,7 @@
     love: '<path d="M0 11 C-15 0 -13 -13 -5.5 -13 C-2 -13 0 -10 0 -7.5 C0 -10 2 -13 5.5 -13 C13 -13 15 0 0 11 Z"/>',
     gang: ['<path class="pl" d="M-8 -9 L6 0 L-8 9"/>', '<path class="pl" d="M8 -9 L-6 0 L8 9"/>']
   };
-  // Javis's own star, small and still (owner, 2026-11-04: "Javis" in the add form shows the star, not an avatar).
+  // Friday's own star, small and still (owner, 2026-11-04: "Friday" in the add form shows the star, not an avatar).
   function jmini() {
     return '<svg class="nv-jmini" viewBox="56 50 208 200" aria-hidden="true"><path d="' + PET_STAR + '" fill="#fd6100"/><g fill="#201e1e"><ellipse cx="145" cy="156" rx="9" ry="20"/><ellipse cx="175" cy="156" rx="9" ry="20"/></g></svg>';
   }
@@ -1542,7 +1542,7 @@
     return habitHead() + (H.length ? H.map(habitRow).join("") : '<div class="nv-empty">' + esc(tw("nv.h.empty")) + "</div>");
   }
   // The streak card under a habit's details: big number, three tiles, a month calendar (rest days thread the chain),
-  // the reminder choice, and what Javis has learned about it.
+  // the reminder choice, and what Friday has learned about it.
   function streakCard(t) {
     var k = habitCalc(t, today()); if (!k) return "";
     var td = today(), off = S.stkOff || 0, base = new Date(td + "T12:00:00"); base.setDate(1); base.setMonth(base.getMonth() + off);
@@ -1590,7 +1590,7 @@
       + (anyJ ? '<div class="nv-stk-leg"><i class="jv"></i>' + esc(tw("nv.h.by_javis")) + "</div>" : "")
       + '<div class="nv-stk-rem">' + remind + "</div></div>";
   }
-  // When "Javis reminds on its own" nudges today: an hour after the usual time (or the set time), earlier while frozen.
+  // When "Friday reminds on its own" nudges today: an hour after the usual time (or the set time), earlier while frozen.
   function autoAt(t, k) {
     var base = usualTime(t) || t.time || t.habit.at || "21:00", m = Number(base.slice(0, 2)) * 60 + Number(base.slice(3, 5));
     m = k && k.frozen ? Math.max(6 * 60, m - 30) : Math.min(23 * 60, m + 30);
@@ -1706,7 +1706,7 @@
         location: f.loc || "", repeat: f.rule && f.rule.unit !== "min" && f.rule.unit !== "hour" ? f.rule : null, tags: f.tags || [],
         prep: f.prep ? (f.prepT || tw("nv.ap.prep_default")) : "" });
       if (r && r.ok !== false && f.prep) {
-        // "Ask Javis to prepare": a reminder that does the job 30 minutes before the start.
+        // "Ask Friday to prepare": a reminder that does the job 30 minutes before the start.
         var at = fromMin(toMin(f.time) - 30);
         await createReminder((f.prepT || tw("nv.ap.prep_default")) + " (" + txt + ", " + f.date + " " + f.time + ")", "do", f.date, at, null);
       }
@@ -2030,7 +2030,7 @@
     if (r.src === "loop") return postForm("/loops/toggle", { brain: b, slug: r.ref });
     return postJSON("/watch/action", { id: r.ref, action: on ? "resume" : "pause", brain: b });
   }
-  // "Give to Javis": a dated task becomes a reminder that does the job, an undated one a Kanban job; mine goes away.
+  // "Give to Friday": a dated task becomes a reminder that does the job, an undated one a Kanban job; mine goes away.
   async function giveToJavis(it) {
     var t = it.raw; S.sheet = null; S.sel = null;
     var r = t.date || t.repeat ? await createReminder(t.title + (t.notes ? "\n" + t.notes : ""), "do", t.date, t.time, t.repeat)
@@ -2043,7 +2043,7 @@
       Promise.all([cancel, mine({ __url: "/my-tasks/restore", task: del.task })]).then(load).then(render);
     });
   }
-  // "Do it myself": the Javis job becomes my task (same title and date), the Javis job is cancelled after the undo window.
+  // "Do it myself": the Friday job becomes my task (same title and date), the Friday job is cancelled after the undo window.
   async function takeFromJavis(it) {
     S.sheet = null; S.sel = null;
     var raw = it.raw || {}, ts = it.src === "reminder" ? stamp(raw.due_at) : { date: it.date, time: it.time };
@@ -2071,7 +2071,7 @@
     return '<svg class="nv-pring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" class="rb"/><circle cx="12" cy="12" r="9" class="rf" transform="rotate(-90 12 12)" stroke-dasharray="'
       + C.toFixed(2) + '" stroke-dashoffset="' + (C * (1 - from)).toFixed(2) + '" data-to="' + (C * (1 - pct)).toFixed(2) + '" data-pct="' + pct + '"/></svg>';
   }
-  // The four tiles (clean days, priorities, today, habits) and Javis's line for the open list.
+  // The four tiles (clean days, priorities, today, habits) and Friday's line for the open list.
   function pulseHtml(v) {
     var p = pulse(), n = p.today.length, pct = n ? p.todayDone / n : 0;
     var tile = function (k, cls, icon, val, label, aria) {
@@ -2287,7 +2287,7 @@
     if (calm()) return;
     var c = document.createElement("canvas"), dpr = window.devicePixelRatio || 1;
     c.className = "nv-confetti"; document.body.appendChild(c);
-    var W = c.width = innerWidth * dpr, H = c.height = innerHeight * dpr, ctx = c.getContext("2d"), P = [], cols = ["#f97316", "#eab308", "#22c55e", "#3b82f6", "#ec4899", "#fd6100"];
+    var W = c.width = innerWidth * dpr, H = c.height = innerHeight * dpr, ctx = c.getContext("2d"), P = [], cols = ["#b49060", "#eab308", "#22c55e", "#3b82f6", "#ec4899", "#fd6100"];
     for (var i = 0; i < 150; i++) P.push({ x: W / 2 + (Math.random() - 0.5) * W * 0.25, y: H * 0.38, vx: (Math.random() - 0.5) * 17 * dpr, vy: (-Math.random() * 15 - 5) * dpr, s: (5 + Math.random() * 5) * dpr, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.35, c: cols[i % cols.length] });
     var t0 = performance.now();
     (function f(t) {
@@ -2494,10 +2494,10 @@
 
   async function mount(el) {
     if (S) unmount();
-    var tab = "ai";   // 0.428.0: the page always opens on Javis's tasks; each tab still remembers its list
+    var tab = "ai";   // 0.428.0: the page always opens on Friday's tasks; each tab still remembers its list
     S = { root: el, tab: tab, view: lsGet("view." + tab, "today"), q: "", sel: null, layer: null, sheet: null, form: null, hidden: {}, showDone: false,
       hmsgHide: lsGet("hmsgx", "") === isoOf(new Date()), pmsgHide: lsGet("pmsgx", "") === isoOf(new Date()), moreWho: lsGet("moreWho", "") === "1", moreProj: lsGet("moreProj", "") === "1", phone: { screen: "home" }, agents: null, ai: null, me: null, my: null, subOpen: {} };
-    var legacy = lsGet("view", "");   // the old Scheduled link sets "rep" for the Javis tab
+    var legacy = lsGet("view", "");   // the old Scheduled link sets "rep" for the Friday tab
     if (legacy) { try { localStorage.removeItem(LS + "view"); } catch (e2) { /* ignore */ } if (legacy === "rep") { S.tab = "ai"; S.view = "rep"; } }
     el.classList.add("nv-root");
     el.innerHTML = '<div class="nv-desk"><nav class="nv-side" aria-label="' + esc(tw("nv.title")) + '"></nav><section class="nv-main"><div class="nv-top"></div>'
@@ -2547,7 +2547,7 @@
     S = null;
   }
 
-  // Javis opens a Kanban job on screen (ui-actions.js, action open_task): Javis tab, details of that job.
+  // Friday opens a Kanban job on screen (ui-actions.js, action open_task): Friday tab, details of that job.
   async function show(ref) {
     if (!S || !S.ai) return false;
     var id = "k:" + String(ref || "").replace(/^k:/, "");

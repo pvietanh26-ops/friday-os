@@ -3,7 +3,7 @@
    0.65.22 (chủ dự án chốt 01/10): bỏ công tắc "Tập trung" và bỏ luật phải gọi tên. Rào chỉ còn
    bật ở đường Live (app.js đặt enabled theo đường gọi): im IDLE_MS thì ngắt nhà cung cấp cho đỡ
    tốn hạn mức, rồi CÂU NÓI THẬT đầu tiên (wakes) là nối lại. Đường Cơ bản không có gì để ngắt nên
-   nghe suốt cuộc gọi. Không dùng Groq: chữ "Javis" trình duyệt hay chép thành "David", bắt buộc gọi
+   nghe suốt cuộc gọi. Không dùng Groq: chữ "Friday" trình duyệt hay chép thành "David", bắt buộc gọi
    tên là đúng khâu từng làm cuộc gọi không nối lại được. */
 (function (root) {
   "use strict";

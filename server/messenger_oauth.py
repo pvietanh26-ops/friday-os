@@ -13,7 +13,7 @@ standard Facebook Login redirect flow on the owner's OWN Meta app:
      hands each ticked Page to `messenger_setup.connect`, which derives the non-expiring Page
      token, registers the webhook and subscribes the Page, exactly as the wizard did.
 
-Why the owner's own app and not one shared "Javis OS" app: every Javis runs at its own address,
+Why the owner's own app and not one shared "FRIDAY OS" app: every Javis runs at its own address,
 Meta wants each redirect URI registered in advance, its webhook takes one callback URL per app,
 and the repo is public so it cannot carry an app secret. A shared app needs a central relay;
 this flow needs nothing outside the owner's Javis.
@@ -225,12 +225,12 @@ def forget(state: str) -> None:
         _pending.pop(str(state or ""), None)
 
 
-def privacy_html(brand: str = "Javis OS", pages=()) -> str:
+def privacy_html(brand: str = "FRIDAY OS", pages=()) -> str:
     """A plain privacy policy page Meta accepts as the app's Privacy Policy URL and User data deletion
     instructions URL, served by this Javis itself so the owner can switch the app to Live. Both
     languages on one page: Meta's reviewers and the Page's customers may read either."""
     import html as h
-    b = h.escape(str(brand or "Javis OS"))
+    b = h.escape(str(brand or "FRIDAY OS"))
     names = ", ".join(h.escape(str(n)) for n in pages if str(n or "").strip())
     on_vi = f" của {names}" if names else ""
     on_en = f" of {names}" if names else ""

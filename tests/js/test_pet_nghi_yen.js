@@ -52,7 +52,7 @@ global.document = {
   readyState: "complete", hidden: false, createElement: () => goc, getElementById: () => null,
   addEventListener() {}, body: { appendChild() {} }, querySelectorAll: () => [],
 };
-global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+global.localStorage = { getItem: (k) => (k === "javis.pet" ? "{\"enabled\":true}" : null), setItem() {}, removeItem() {} };
 global.performance = { now: () => dongHo };
 global.requestAnimationFrame = window.requestAnimationFrame;
 global.cancelAnimationFrame = window.cancelAnimationFrame;

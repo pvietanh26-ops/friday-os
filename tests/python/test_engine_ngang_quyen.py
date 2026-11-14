@@ -123,12 +123,12 @@ for name, text in (("system prompt (CLAUDE.md)", CLAUDE_MD),
     # CLAUDE.md nay là tiếng Anh (0.50.0) nên canh thêm biến thể tiếng Anh của cùng nhãn.
     check(f'{name} không còn nhãn "chat-only"', "chat-only" not in text.lower())
 
-check("nhãn kiểu của provider API là 'MCP Javis', không phải 'chat'",
-      '"MCP Javis"' in CONSOLE_JS and re.search(r'p\.kind === "cli" \? "MCP/skill" : "chat"', CONSOLE_JS) is None)
+check("nhãn kiểu của provider API là 'MCP Friday', không phải 'chat'",
+      '"MCP Friday"' in CONSOLE_JS and re.search(r'p\.kind === "cli" \? "MCP/skill" : "chat"', CONSOLE_JS) is None)
 _vi_i18n_api = (ROOT / "dashboard" / "i18n" / "vi.json").read_text(encoding="utf-8")
 # 0.351.0: the Main Model box gave way to the usage order (its top card is MAIN); each card still names its kind.
-check("thẻ trong thứ tự dùng vẫn ghi kiểu MCP Javis cho provider API",
-      '"MCP Javis"' in CONSOLE_JS and '"models.h_order"' in _vi_i18n_api)
+check("thẻ trong thứ tự dùng vẫn ghi kiểu MCP Friday cho provider API",
+      '"MCP Friday"' in CONSOLE_JS and '"models.h_order"' in _vi_i18n_api)
 
 # Gemini từng bị sót khỏi MCP_PROVIDERS nên trang Kết nối báo nhầm "chưa hỗ trợ gọi công cụ"
 # dù _api_stream_mcp đã phục vụ nó. Danh sách trên UI phải khớp danh sách thật ở server.

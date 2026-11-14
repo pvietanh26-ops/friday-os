@@ -1,7 +1,7 @@
 /* Cookies page, once "Kho đăng nhập" / Login vault (0.251.0; renamed and given a file upload in 0.261.0).
  *
  * The owner signs in on their own browser, exports that site's cookies and pastes them here. The server
- * (server/login_vault.py) encrypts them; Javis then opens pages behind that sign-in (tool javis_login) and
+ * (server/login_vault.py) encrypts them; Friday then opens pages behind that sign-in (tool javis_login) and
  * page watches can use it. This page adds, checks, updates, switches off and deletes sign-ins. It never
  * receives a cookie back from the server: the list carries names, domains and status only. A cookie file
  * (Cookie-Editor JSON, cookies.txt) is read in the browser and goes in as the same text a paste would.

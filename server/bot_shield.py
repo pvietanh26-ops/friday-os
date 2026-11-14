@@ -1,6 +1,6 @@
 """Keeps a Javis whose address leaked out of search results and away from AI crawlers.
 
-Owner request 2026-11-09: block indexing and block AI bots from reaching Javis OS when the admin link leaks out. A
+Owner request 2026-11-09: block indexing and block AI bots from reaching FRIDAY OS when the admin link leaks out. A
 dashboard reachable from the Internet (VPS, Cloudflare Tunnel, Tailscale Funnel) does get found: its domain shows up in
 certificate transparency logs, a link pasted into a group chat gets crawled, and device search engines (Shodan, Censys)
 scan every address. The login gate already keeps the data behind a password; this module keeps the address itself out
@@ -112,7 +112,7 @@ MACHINE_EXACT = frozenset({
 FORWARD_HEADERS = ("x-forwarded-for", "x-real-ip", "forwarded", "cf-connecting-ip")
 
 _OFF = ("0", "false", "no", "off")
-_BLOCK_BODY = b"Javis OS is private. Automated access is not allowed.\n"
+_BLOCK_BODY = b"FRIDAY OS is private. Automated access is not allowed.\n"
 
 
 def block_enabled() -> bool:
@@ -148,7 +148,7 @@ def exempt(path: str) -> bool:
 def robots_txt() -> str:
     """The /robots.txt body. Built from the lists above so robots.txt and the 403 never disagree."""
     lines = [
-        "# Javis OS is a private dashboard. Nothing here may be indexed or used to train or feed AI.",
+        "# FRIDAY OS is a private dashboard. Nothing here may be indexed or used to train or feed AI.",
         "",
         "# AI crawlers and assistants: fetch nothing.",
     ]

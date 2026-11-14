@@ -1,0 +1,107 @@
+/* FRIDAY OS - nhan dien VIET ANH - Trusted Mentor.
+   Muc tau (toi), giay kem (sang), vang #B49060 lam mau nhan; tim phu cua ban goc doi sang xanh muc.
+   rebrand.py chen file nay vao cuoi dashboard/style.css nen no de len bang mau goc. */
+
+/* ---------- Tong toi: muc tau ---------- */
+:root {
+  --bg: #111816;
+  --bg2: #18211f;
+  --bg3: #212c29;
+  --border: #33403c;
+  --accent: #c9a46c;
+  --accent2: #6f9189;
+  --text: #f4efe4;
+  --text2: #d2c9b7;
+  --text3: #a69e8d;
+  --text-hi: #fffaf0;
+  --accent-ink: #d9b47e;
+  --accent2-ink: #a9c7bf;
+  --accent-solid: #b49060;
+  --accent2-solid: #3f5a54;
+  --on-accent: #141a18;
+  --surface-1: rgba(244, 236, 220, 0.025);
+  --surface-2: rgba(244, 236, 220, 0.05);
+  --surface-3: rgba(244, 236, 220, 0.085);
+  --hairline: rgba(244, 236, 220, 0.09);
+  --accent-wash: rgba(201, 164, 108, 0.08);
+  --accent-wash-2: rgba(201, 164, 108, 0.14);
+  --accent-line: rgba(201, 164, 108, 0.34);
+  --accent-ring: 0 0 18px rgba(201, 164, 108, 0.18);
+  --accent2-wash: rgba(111, 145, 137, 0.12);
+  --accent2-wash-2: rgba(111, 145, 137, 0.2);
+  --accent2-line: rgba(111, 145, 137, 0.42);
+  --field-bg: rgba(17, 24, 22, 0.85);
+  --panel-bg: rgba(17, 23, 21, 0.8);
+  --panel-solid: rgba(14, 19, 18, 0.97);
+  --code-bg: #0d1312;
+  --code-ink: #e6dcc6;
+  --brain-glass: rgba(14, 20, 19, 0.55);
+  --brain-glass-brd: rgba(201, 164, 108, 0.34);
+  --brain-ink: #eadcc0;
+  --brain-ink2: #9c937f;
+  --brain-ink-hot: #d9b47e;
+  --rail-bg: rgba(14, 20, 18, 0.78);
+  --glass: rgba(22, 30, 28, 0.58);
+  /* Khoang nao: quang vang am va xanh muc thay cho quang tim */
+  --brain-bg: radial-gradient(ellipse 55% 55% at 50% 48%,
+    rgba(201, 164, 108, 0.14) 0%, rgba(63, 90, 84, 0.10) 32%,
+    rgba(17, 24, 22, 0.04) 55%, #0a0f0e 78%);
+  --brain-vignette: radial-gradient(ellipse 70% 70% at 50% 46%,
+    transparent 45%, rgba(8, 12, 11, 0.55) 100%);
+}
+
+/* ---------- Tong sang: giay kem ---------- */
+:root[data-theme="light"] {
+  --bg: #f6f1e6;
+  --bg2: #fffdf8;
+  --bg3: #efe8da;
+  --border: #e0d6c2;
+  --accent: #b49060;
+  --accent2: #2f3d3c;
+  --text: #1f2a28;
+  --text2: #47504d;
+  --text3: #69706b;
+  --text-hi: #0f1716;
+  --accent-ink: #7a5a2c;
+  --accent2-ink: #2f3d3c;
+  --accent-solid: #8a6a38;
+  --accent2-solid: #2f3d3c;
+  --on-accent: #ffffff;
+  --surface-1: rgba(47, 61, 60, 0.03);
+  --surface-2: rgba(47, 61, 60, 0.055);
+  --surface-3: rgba(47, 61, 60, 0.09);
+  --hairline: rgba(47, 61, 60, 0.12);
+  --accent-wash: rgba(180, 144, 96, 0.09);
+  --accent-wash-2: rgba(180, 144, 96, 0.16);
+  --accent-line: rgba(180, 144, 96, 0.42);
+  --accent-ring: 0 0 0 3px rgba(180, 144, 96, 0.16);
+  --accent2-wash: rgba(47, 61, 60, 0.07);
+  --accent2-wash-2: rgba(47, 61, 60, 0.13);
+  --accent2-line: rgba(47, 61, 60, 0.3);
+  --field-bg: #fffdf8;
+  --panel-bg: rgba(255, 253, 248, 0.92);
+  --panel-solid: #fffdf8;
+  --code-bg: #f1ebdf;
+  --code-ink: #2f3d3c;
+  --rail-bg: rgba(255, 252, 245, 0.85);
+  --glass: rgba(255, 252, 245, 0.74);
+  --brain-bg: radial-gradient(ellipse 58% 54% at 50% 43%,
+      rgba(180, 144, 96, 0.14) 0%, rgba(180, 144, 96, 0.06) 30%,
+      rgba(47, 61, 60, 0.04) 52%, rgba(255, 255, 255, 0) 72%),
+    linear-gradient(176deg, #fffdf8 0%, #f8f3e9 46%, #efe8da 100%);
+}
+
+/* Toan bo giao dien dung Be Vietnam Pro (anh Viet Anh chot 14/11/2026). Ban goc da dat
+   --font = Be Vietnam Pro; o day khoa lai ca --font-chat, --font-ui va cac cho ban goc dung
+   font khac (chu thuong hieu Montserrat, hinh minh hoa GitHub). Khoi code van giu font
+   monospace de can thang hang; chu "G" cua bieu tuong Google giu Arial vi la dau hieu cua Google. */
+:root {
+  --font: 'Be Vietnam Pro', 'Segoe UI', Arial, sans-serif;
+  --font-chat: var(--font);
+  --font-ui: var(--font);
+}
+.brand-text, .rail-brand-text, .sn-gh {
+  font-family: var(--font);
+}
+.brand-text, .rail-brand-text { letter-spacing: 0.14em; font-weight: 600; }
+.rail-brand-text i { color: var(--accent-ink); font-style: normal; }

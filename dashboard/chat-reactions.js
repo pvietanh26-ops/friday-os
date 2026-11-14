@@ -340,7 +340,7 @@
       });
     }
     // Phone (0.216.0, owner): swipe a message to the left to quote it, like Zalo. It presses the message's own Quote
-    // button, so the quote is exactly what that button takes (the whole message, Javis's original markdown).
+    // button, so the quote is exactly what that button takes (the whole message, Friday's original markdown).
     var SW = typeof window !== "undefined" && window.JavisMsgSwipe;
     if (SW) {
       SW.bind(root, {

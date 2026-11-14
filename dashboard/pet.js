@@ -1,6 +1,6 @@
 /* pet.js - LINH VẬT của Javis: một khuôn mặt nhỏ nép ở mép màn hình, lấp ló nửa người.
 
-   Đây KHÔNG phải đồ trang trí. Nó là "sự hiện diện" của Javis ở mọi trang: nhìn theo con trỏ,
+   Đây KHÔNG phải đồ trang trí. Nó là "sự hiện diện" của Friday ở mọi trang: nhìn theo con trỏ,
    chớp mắt, và đổi biểu cảm theo đúng trạng thái thật của lượt trả lời (nghe / nghĩ / nói /
    lỗi). Trạng thái không tự bịa: app.js gọi JavisPet.setState() ngay trong setOrbState(), tức
    là pet và chữ trên orb luôn nói cùng một điều.
@@ -142,8 +142,8 @@
   // dùng màu có sẵn, để bấm lại ô tự chọn là ra đúng màu lần trước chứ không về một màu lạ.
   // Mặc định là LINH VẬT CHÍNH THỨC: ngôi sao màu cam, trùng logo (chủ dự án chốt 24/09, 0.64.47).
   // `image`: the owner's own picture (a name from the /avatars store, "" = the drawn face). `favicon`: also use that
-  // picture as the browser tab icon, so several Javis open side by side tell apart at a glance (owner, 2026-11-07).
-  var MAC_DINH = { enabled: true, shape: "star", palette: "cam", side: "right", pos: 0.62, size: 72, eye: "den", eyeSize: 1, color: "#fd6100", eyeColor: "#2a62b0", image: "", favicon: true };
+  // picture as the browser tab icon, so several Friday open side by side tell apart at a glance (owner, 2026-11-07).
+  var MAC_DINH = { enabled: false, shape: "star", palette: "cam", side: "right", pos: 0.62, size: 72, eye: "den", eyeSize: 1, color: "#fd6100", eyeColor: "#2a62b0", image: "", favicon: true };
   // Same name rule as server/avatar_upload.py: 20 hex characters of a content hash plus the real image type.
   var ANH_TEN = /^[0-9a-f]{20}\.(png|jpg|webp|gif)$/;
   function anhHopLe(v) { return typeof v === "string" && ANH_TEN.test(v); }
@@ -450,7 +450,7 @@
     el.dataset.out = "0";
     el.dataset.menu = "0";
     el.innerHTML =
-      '<button type="button" class="pet-body" aria-label="Javis">' +
+      '<button type="button" class="pet-body" aria-label="Friday">' +
         '<svg viewBox="0 0 320 320" aria-hidden="true">' +
           '<defs><clipPath id="javisPetClip"><path class="pet-clip"></path></clipPath></defs>' +
           '<g class="pet-rig">' +
@@ -534,7 +534,7 @@
     pFace.setAttribute("d", d);
     pRing.setAttribute("d", d);
     // Own picture: it fills the shape and the drawn eyes step aside (eyes painted over a photo look like stickers).
-    // The orbit ring and the body moves (hop, squish, shake) still show what Javis is doing.
+    // The orbit ring and the body moves (hop, squish, shake) still show what Friday is doing.
     if (pClip) pClip.setAttribute("d", d);
     if (pPhoto) {
       pPhoto.setAttribute("href", cfg.image ? "/avatars/" + cfg.image : "");
@@ -1294,7 +1294,7 @@
   }
   // ---- OWN PICTURE (mascot page only, opts.image) ----
   // Upload goes through the same store as partner avatars (JavisAvatar.uploadImage: cropped square, 256px, EXIF
-  // dropped in the browser). The drawn face stays underneath, so "Use the Javis face" brings it straight back.
+  // dropped in the browser). The drawn face stays underneath, so "Use the Friday face" brings it straight back.
   // The tab-icon switch shows only while a picture is in use: with none there is nothing to put on the tab.
   function anhHtml(v) {
     var coAnh = !!v.image;
@@ -1303,7 +1303,7 @@
       '<div class="aa-upload pet-upload"><button type="button" class="gcard-btn ghost" data-pet-upload>' +
       (typeof window.ic === "function" ? window.ic("image") : "") + " " +
       esc(t(coAnh ? "settings.pet_image_change" : "settings.pet_image_upload", "Upload a picture")) + '</button>' +
-      (coAnh ? '<button type="button" class="gcard-btn ghost" data-pet-unimg>' + esc(t("settings.pet_image_remove", "Use the Javis face")) + '</button>' : "") +
+      (coAnh ? '<button type="button" class="gcard-btn ghost" data-pet-unimg>' + esc(t("settings.pet_image_remove", "Use the Friday face")) + '</button>' : "") +
       '<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-pet-file hidden></div>' +
       '<div class="aa-upload-msg pet-upload-msg" role="status" aria-live="polite"></div>';
     if (coAnh) {
@@ -1428,7 +1428,7 @@
   // Bật linh vật thì chỗ logo hiện chính khuôn mặt ấy, để cả app nói cùng một nhân dạng.
   // TẮT linh vật, HOẶC người dùng đã tải logo riêng lên, thì trả lại thẻ <img src="/brand-logo">
   // nguyên bản: logo của người ta thì người ta quyết, một con vật không được đè lên.
-  // Chỉ thay RUỘT của ô dấu ấn, không thay cả khối thương hiệu: chữ "JAVIS OS" nằm cạnh đó
+  // Chỉ thay RUỘT của ô dấu ấn, không thay cả khối thương hiệu: chữ "FRIDAY OS" nằm cạnh đó
   // trong cùng khối, thay cả khối là mỗi lần đổi hình dáng hay bảng màu lại xoá mất chữ.
   var LO_DAU_AN = ".rail-brand .brand-mark, .brand .brand-icon";
   var _logoRieng = false;      // người dùng đã tải logo riêng lên chưa

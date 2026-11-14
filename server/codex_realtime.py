@@ -95,7 +95,7 @@ class AppServer:
                 return
             self._spawn()
             await self.request("initialize", {
-                "clientInfo": {"name": "javis_os", "title": "Javis OS", "version": "1.0"},
+                "clientInfo": {"name": "javis_os", "title": "FRIDAY OS", "version": "1.0"},
                 "capabilities": {"experimentalApi": True},
             }, timeout=INIT_TIMEOUT)
             self._write({"method": "initialized", "params": {}})
