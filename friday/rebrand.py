@@ -172,6 +172,19 @@ PATCHES = [
      "    if _friday.exists():\n"
      "        return run([\"bash\", str(_friday)]), True\n",
      "nut Cap nhat trong app goi friday/update.sh"),
+    # Mau thanh cua so (app cai bang Chrome, dien thoai) khop nen dau trang (--bg2) cua FRIDAY.
+    ("dashboard/theme.js",
+     'm.setAttribute("content", light ? "#ffffff" : "#181822");',
+     'm.setAttribute("content", light ? "#fffdf8" : "#18211f");',
+     "mau thanh cua so theo bang mau FRIDAY"),
+    ("dashboard/index.html",
+     '<meta name="theme-color" content="#ffffff">',
+     '<meta name="theme-color" content="#fffdf8">',
+     "mau thanh cua so luc mo app"),
+    ("dashboard/manifest.json",
+     '"background_color": "#ffffff",\n  "theme_color": "#ffffff",',
+     '"background_color": "#f6f1e6",\n  "theme_color": "#fffdf8",',
+     "mau man hinh khoi dong va thanh cua so cua app cai tren may"),
 ]
 
 

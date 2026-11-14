@@ -80,7 +80,7 @@
       m.setAttribute("name", "theme-color");
       document.head.appendChild(m);
     }
-    m.setAttribute("content", light ? "#ffffff" : "#181822");
+    m.setAttribute("content", light ? "#fffdf8" : "#18211f");
   }
 
   function syncButton(light) {

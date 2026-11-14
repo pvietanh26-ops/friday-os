@@ -89,7 +89,7 @@ const at = (h, m) => new Date(2026, 9, 4, h, m || 0).getTime();
   check("default schedule is 06:00 to 18:00", JSON.stringify(b.T.schedule()) === '{"light":"06:00","dark":"18:00"}');
   b.T.setMode("light");
   check("manual light turns light", b.light() && b.store["javis.theme"] === "light");
-  check("browser bar colour follows the tone", b.meta.attrs.content === "#ffffff");
+  check("browser bar colour follows the tone", b.meta.attrs.content === "#fffdf8");
   b.T.setMode("bogus");
   check("unknown mode falls back to Auto", b.store["javis.theme"] === "auto" && b.light());
 }
