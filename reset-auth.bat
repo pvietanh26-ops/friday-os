@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Reset dang nhap Javis
+title Reset dang nhap Friday
 cd /d "%~dp0"
 echo ==========================================
 echo   RESET DANG NHAP JAVIS

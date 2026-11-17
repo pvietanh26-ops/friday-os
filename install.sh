@@ -70,18 +70,18 @@ pick_run_user() {
     esac
   fi
   if [ "$want" != root ] && ! command -v runuser >/dev/null 2>&1; then
-    warn "'runuser' is missing, so this install cannot hand Javis to a regular account."; want=root
+    warn "'runuser' is missing, so this install cannot hand Friday to a regular account."; want=root
   fi
   if [ "$want" != root ] && ! id -u "$want" >/dev/null 2>&1; then
     if command -v useradd >/dev/null 2>&1; then
-      log "Creating the account '$want' to run Javis (not root)..."
+      log "Creating the account '$want' to run Friday (not root)..."
       useradd --create-home --shell /bin/bash "$want"
     else
       warn "'useradd' is missing, so the account '$want' cannot be created."; want=root
     fi
   fi
   if [ "$want" = root ]; then
-    warn "Javis will run as root. Claude Code refuses Full access under root, so Claude chats fail unless"
+    warn "Friday will run as root. Claude Code refuses Full access under root, so Claude chats fail unless"
     warn "IS_SANDBOX=1 is in .env. Only add it on a machine dedicated to Javis: it gives the AI the whole machine."
     return 0
   fi
@@ -108,7 +108,7 @@ pick_run_user() {
     exec bash "$dest/install.sh" "$@"
   fi
   own "$APP_DIR"
-  ok "Javis will run as the regular account '$RUN_AS' (home $RUN_HOME), not as root"
+  ok "Friday will run as the regular account '$RUN_AS' (home $RUN_HOME), not as root"
 }
 pick_run_user "$@"
 
@@ -319,7 +319,7 @@ if [ -t 0 ]; then
   if [ -n "${VP:-}" ]; then
     if grep -q '^OBSIDIAN_VAULT_PATH=' .env; then sed -i.bak "s|^OBSIDIAN_VAULT_PATH=.*|OBSIDIAN_VAULT_PATH=$VP|" .env && rm -f .env.bak; else echo "OBSIDIAN_VAULT_PATH=$VP" >> .env; fi
     if [ -n "$RUN_AS" ] && [ -e "$VP" ] && ! as_user test -w "$VP"; then
-      warn "The account '$RUN_AS' cannot write to $VP. Give it access (chown -R $RUN_AS: \"$VP\") or Javis cannot use that vault."
+      warn "The account '$RUN_AS' cannot write to $VP. Give it access (chown -R $RUN_AS: \"$VP\") or Friday cannot use that vault."
     fi
   fi
 fi
@@ -377,7 +377,7 @@ else
   ADMIN_PW=""
   if [ -t 0 ]; then
     echo ""
-    log "Javis admin account (required: the AI brain runs with full rights on this machine):"
+    log "Friday admin account (required: the AI brain runs with full rights on this machine):"
     read -rp "  Username [admin]: " AU || true
     [ -n "${AU:-}" ] && ADMIN_USER="$AU"
     while :; do
@@ -501,7 +501,7 @@ else
 fi
 
 echo ""
-ok "Javis OS is up at: http://127.0.0.1:$PORT"
+ok "FRIDAY OS is up at: http://127.0.0.1:$PORT"
 if [ -n "$RUN_AS" ]; then log "Installed in $APP_DIR, running as the regular account '$RUN_AS' (not root). Update later with: $APP_DIR/update.sh"; fi
 log "Remote access (SSH tunnel): ssh -L $PORT:localhost:$PORT $(whoami)@<vps-ip>"
 

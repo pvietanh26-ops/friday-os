@@ -85,7 +85,7 @@ else
     TARGET="gui/$(id -u)/${JAVIS_LAUNCHD_LABEL:-com.javis.os}"
     echo "==> launchd ($TARGET) detected → kickstart -k..."
     launchctl kickstart -k "$TARGET"
-    echo "==> Asked launchd to restart Javis. Logs: server/javis.log"
+    echo "==> Asked launchd to restart Friday. Logs: server/javis.log"
   else
     # Mac / Linux không systemd: kill tiến trình đang giữ cổng rồi chạy lại nền (như install.sh)
     PORT="${JAVIS_PORT:-7777}"

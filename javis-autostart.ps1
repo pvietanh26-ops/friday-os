@@ -22,7 +22,7 @@ switch ($Action.ToLower()) {
   "install" {
     $vbs = Join-Path $Root "start-javis.vbs"
     if (-not (Test-Path $vbs)) {
-      Write-Host "Khong thay start-javis.vbs canh script nay - dat javis-autostart.ps1 o goc thu muc Javis."
+      Write-Host "Khong thay start-javis.vbs canh script nay - dat javis-autostart.ps1 o goc thu muc Friday."
       exit 1
     }
     # Cung chuoi voi _autostart_command() trong server/main.py, de dashboard bao "Bat" chu khong bao "duong dan cu".
@@ -37,7 +37,7 @@ switch ($Action.ToLower()) {
       }
     } catch { }
     if (Test-Path $Lnk) { Remove-Item $Lnk -Force }
-    Write-Host "Da bat tu khoi dong cung Windows: dang nhap may la Javis tu chay va tu mo dashboard."
+    Write-Host "Da bat tu khoi dong cung Windows: dang nhap may la Friday tu chay va tu mo dashboard."
     Write-Host "Tat: javis-autostart.bat uninstall (hoac nut trong dashboard, trang Cai dat)."
   }
   "uninstall" {

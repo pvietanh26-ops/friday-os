@@ -85,11 +85,49 @@ def main() -> int:
             changed_hits += hits
     print(f"FRIDAY OS rebrand: {changed_hits} cho doi trong {changed_files} file")
     apply_server_messages()
+    apply_scripts()
     apply_colors()
     apply_theme()
     copy_logos()
     apply_patches()
     return 0
+
+
+# Script cai dat / bat tat o thu muc goc (Windows .bat .ps1 .vbs, Mac/Linux .sh .command): chi doi
+# chu tren DONG IN RA MAN HINH (echo, title, Write-Host, ok/warn/err...), bo qua dong chu thich.
+# Ten file (javis-autostart.bat, start-javis.vbs, javis.log, "JAVIS OS.lnk"), bien JAVIS_* va ten
+# dich vu (com.javis.os, JavisOS) giu nguyen vi Windows/launchd tim theo dung ten do.
+# Doc/ghi bang bytes de giu nguyen xuong dong CRLF cua file Windows (17/11/2026).
+SCRIPT_GLOBS = ["*.bat", "*.ps1", "*.vbs", "*.sh", "*.command"]
+_SCRIPT_COMMENT = re.compile(r"^\s*(?:REM\b|rem\b|::|#|')")
+_SCRIPT_SHOW = re.compile(
+    r"\b(?:echo|title|Write-Host|Write-Warning|Line|Ok|Warn|Err|Step|Say|MsgBox|Popup|log|ok|warn|err|printf)\b")
+_SCRIPT_RULES = [
+    (re.compile(r"\bJAVIS OS\b(?!\.(?:lnk|bat|command))"), "FRIDAY OS"),
+    (re.compile(r"\bJavis OS\b(?!\.(?:lnk|bat|command))"), "FRIDAY OS"),
+    (SAFE_JAVIS, "Friday"),
+]
+
+
+def apply_scripts() -> None:
+    hits = files = 0
+    for p in sorted({q for g in SCRIPT_GLOBS for q in ROOT.glob(g)}):
+        try:
+            text = p.read_bytes().decode("utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        out = []
+        for line in text.splitlines(keepends=True):
+            if not _SCRIPT_COMMENT.match(line) and _SCRIPT_SHOW.search(line):
+                for pat, rep in _SCRIPT_RULES:
+                    line, n = pat.subn(rep, line)
+                    hits += n
+            out.append(line)
+        new = "".join(out)
+        if new != text:
+            p.write_bytes(new.encode("utf-8"))
+            files += 1
+    print(f"FRIDAY OS script cai dat: {hits} cho doi trong {files} file")
 
 
 MSG_FUNCS = {"chu", "_chu"}   # localefmt.chu("tieng Viet", "English") va ban rut gon _chu(...)

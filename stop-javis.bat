@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
-title Dung Javis OS
-echo Dang tim va tat Javis OS...
+title Dung FRIDAY OS
+echo Dang tim va tat FRIDAY OS...
 REM Logic giet nam trong stop-javis.ps1 (giet theo dung python cua venv + chu port 7777).
 REM KHONG dung timeout o day: chay an qua VBS se loi "Input redirection is not supported".
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0stop-javis.ps1"
