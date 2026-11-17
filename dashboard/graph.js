@@ -26,8 +26,8 @@ function graphTw(khoa, bien) {
 // giấy ngà - bê nguyên bảng rực sang nền trắng thì chấm nào cũng nhợt như nhau.
 const CAT_COLORS_DARK = ["#8b93ff", "#3fdc9a", "#f0a24a", "#ff7a9c", "#4aa8ff", "#b98cff",
   "#f0c853", "#5ad1c4", "#e07ad1", "#7ed957", "#ff9f6b", "#9fb0cf"];
-const CAT_COLORS_LIGHT = ["#4a52c9", "#0f8f63", "#b46a10", "#c93b62", "#1668c4", "#7340c9",
-  "#96760a", "#0e8b81", "#a83c95", "#3e8f22", "#c9551f", "#5a688a"];
+const CAT_COLORS_LIGHT = ["#4a52c9", "#0d7a54", "#9b5b0e", "#bf385d", "#1668c4", "#7340c9",
+  "#846809", "#0c786f", "#a83c95", "#357a1d", "#b14b1b", "#5a688a"];
 
 // Bảng đang dùng + các màu phụ thuộc tông của lớp vẽ. Đổi tông thì hoán bảng rồi
 // vẽ lại; không rebuild đồ thị nên vị trí node và trạng thái hover giữ nguyên.

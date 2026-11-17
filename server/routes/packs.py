@@ -176,8 +176,8 @@ def _pack_brain(pid: str) -> str:
 
 
 def _tu_choi():
-    return JSONResponse({"ok": False, "error": localefmt.chu("Cần đăng nhập vào Javis để quản lý gói.",
-                                                         "Sign in to Javis to manage packs.")},
+    return JSONResponse({"ok": False, "error": localefmt.chu("Cần đăng nhập vào Friday để quản lý gói.",
+                                                         "Sign in to Friday to manage packs.")},
                         status_code=401)
 
 

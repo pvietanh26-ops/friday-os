@@ -102,8 +102,8 @@ def notify(updates: List[dict]) -> Optional[dict]:
     if n > MAX_LINES:
         lines.append(localefmt.chu(f"- và {n - MAX_LINES} gói khác", f"- and {n - MAX_LINES} more"))
     body = "\n".join(lines) + "\n\n" + localefmt.chu(
-        "Bấm để mở Javis Store và cập nhật. Javis không tự cập nhật: mỗi bản mới vẫn qua màn hình xác nhận.",
-        "Press to open the Javis Store and update. Javis never updates on its own: each new version still goes "
+        "Bấm để mở Friday Store và cập nhật. Friday không tự cập nhật: mỗi bản mới vẫn qua màn hình xác nhận.",
+        "Press to open the Friday Store and update. Friday never updates on its own: each new version still goes "
         "through the confirm screen.")
     # 0.403.0: an update is an "info" notice of the group "update"; Javis Core's rules decide if it rings.
     import notify_policy

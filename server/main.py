@@ -2200,9 +2200,9 @@ async def auth_disable(request: Request, password: str = Form(""), code: str = F
     if cfgmod.require_login() or not _direct_local_request(request):
         return JSONResponse({"ok": False, "error": localefmt.chu(
             "Không tắt được đăng nhập trên máy mở ra ngoài (VPS, Docker, tunnel). Chỉ tắt được khi "
-            "mở dashboard ngay trên máy cá nhân chạy Javis.",
+            "mở dashboard ngay trên máy cá nhân chạy Friday.",
             "Login cannot be turned off on a server reachable from outside (VPS, Docker, tunnel). "
-            "It can only be turned off from the personal machine running Javis.")}, status_code=403)
+            "It can only be turned off from the personal machine running Friday.")}, status_code=403)
     ip = request.client.host if request.client else "?"
     if _login_locked(ip):
         return JSONResponse({"ok": False, "error": localefmt.chu("Quá nhiều lần sai - thử lại sau ít phút.", "Too many failed attempts - try again in a few minutes.")}, status_code=429)
@@ -2672,8 +2672,8 @@ def _side_work_paused() -> str:
         return ""
     if not st.get("paused"):
         return ""
-    return localefmt.chu("hạn mức 5 giờ của gói đã dùng {pct}%, việc Javis tự làm nghỉ tới lúc hạn mức mở lại",
-                         "the plan's 5-hour allowance is {pct}% used, Javis's own background work waits for the reset",
+    return localefmt.chu("hạn mức 5 giờ của gói đã dùng {pct}%, việc Friday tự làm nghỉ tới lúc hạn mức mở lại",
+                         "the plan's 5-hour allowance is {pct}% used, Friday's own background work waits for the reset",
                          pct=st.get("pct") or 0)
 
 
@@ -2691,9 +2691,9 @@ def _scorecard_changed(ch: dict) -> None:
            "probe_failed": localefmt.chu("model nhẹ hơn không làm được việc này",
                                          "the lighter model could not do this job")}.get(ch.get("why"), "")
     text = localefmt.chu(
-        "Việc nền \"{ten}\" chuyển từ {cu} sang {moi}: {ly_do}. Muốn quay lại thì nhắn Javis \"hoàn lại thay đổi "
+        "Việc nền \"{ten}\" chuyển từ {cu} sang {moi}: {ly_do}. Muốn quay lại thì nhắn Friday \"hoàn lại thay đổi "
         "model số {ma}\".",
-        "Background job \"{ten}\" moved from {cu} to {moi}: {ly_do}. To go back, tell Javis \"undo model change "
+        "Background job \"{ten}\" moved from {cu} to {moi}: {ly_do}. To go back, tell Friday \"undo model change "
         "{ma}\".",
         ten=ch.get("label") or ch.get("job") or "", cu=ch.get("from_model") or "mặc định",
         moi=ch.get("to_model") or "mặc định", ly_do=why, ma=ch.get("id") or "")
@@ -2777,9 +2777,9 @@ def _knob_changed(ch: dict) -> None:
     if ch.get("actor") == "owner":
         return                      # the owner just asked for it in chat: no need to tell them again
     text = localefmt.chu(
-        "Javis Core vừa chỉnh \"{ten}\" từ {cu} sang {moi}: {ly_do}. Muốn quay lại thì nhắn Javis \"hoàn lại thay "
+        "Javis Core vừa chỉnh \"{ten}\" từ {cu} sang {moi}: {ly_do}. Muốn quay lại thì nhắn Friday \"hoàn lại thay "
         "đổi {ma}\".",
-        "Javis Core changed \"{ten_en}\" from {cu} to {moi}: {ly_do}. To go back, tell Javis \"undo change {ma}\".",
+        "Javis Core changed \"{ten_en}\" from {cu} to {moi}: {ly_do}. To go back, tell Friday \"undo change {ma}\".",
         ten=ch.get("title_vi") or ch.get("knob") or "", ten_en=ch.get("title_en") or ch.get("knob") or "",
         cu=ch.get("old"), moi=ch.get("new"), ly_do=ch.get("why") or "", ma=ch.get("id") or "")
     _improve_notice(text, f"knob:{ch.get('id')}")
@@ -2795,10 +2795,10 @@ def _pins_changed(ch: dict) -> None:
     if not ch.get("added"):
         return
     text = localefmt.chu(
-        "Javis ghim sẵn công cụ hay dùng của brain {brain}{bot}: {tools}. Từ giờ các công cụ này được gọi thẳng, bớt "
-        "một vòng tìm mỗi lần dùng. Không muốn thì nhắn Javis \"đừng ghim công cụ nữa\".",
-        "Javis pinned the tools brain {brain}{bot_en} uses most: {tools}. They are now called directly, one search "
-        "round fewer each time. To stop, tell Javis \"stop pinning tools\".",
+        "Friday ghim sẵn công cụ hay dùng của brain {brain}{bot}: {tools}. Từ giờ các công cụ này được gọi thẳng, bớt "
+        "một vòng tìm mỗi lần dùng. Không muốn thì nhắn Friday \"đừng ghim công cụ nữa\".",
+        "Friday pinned the tools brain {brain}{bot_en} uses most: {tools}. They are now called directly, one search "
+        "round fewer each time. To stop, tell Friday \"stop pinning tools\".",
         brain=ch.get("brain") or "", bot=" (chatbot)" if ch.get("bot") else "",
         bot_en=" (chatbot)" if ch.get("bot") else "", tools=", ".join(ch.get("added") or []))
     _improve_notice(text, f"pins:{ch.get('key')}:{','.join(ch.get('added') or [])}")
@@ -2860,10 +2860,10 @@ def _auto_background_notice(provider: str, picks: dict, before: str) -> str:
     light = picks.get("light") or picks.get("mid") or ""
     mid = picks.get("mid") or before or ""
     return localefmt.chu(
-        "Model việc nền đang ở chế độ Tự động ({nha}). Việc Javis tự làm (tự học, gợi ý câu tiếp) chạy bằng "
+        "Model việc nền đang ở chế độ Tự động ({nha}). Việc Friday tự làm (tự học, gợi ý câu tiếp) chạy bằng "
         "{nhe}; việc bạn giao chạy nền (nhắc hẹn, loop, Kanban) chạy bằng {giua}. Mục đích là đỡ tốn hạn mức. "
         "Muốn dùng model khác thì đổi ở trang Models, khối Model việc nền.",
-        "The background model is on Automatic ({nha}). Javis's own work (self-learning, next-message suggestions) "
+        "The background model is on Automatic ({nha}). Friday's own work (self-learning, next-message suggestions) "
         "runs on {nhe}; the jobs you hand over (reminders, loops, Kanban) run on {giua}. This saves plan allowance. "
         "To use another model, change it on the Models page, Background model block.",
         nha=label, nhe=light or (before or label), giua=mid or label)
@@ -3378,9 +3378,9 @@ async def _resonance_push_card(conv_sid, brain_root, decision) -> bool:
     key = f"turn:{decision.message_ref}"
     if _resonance_reported(g, key):
         return False
-    text = (localefmt.chu("Javis đã lập mục tiêu từ việc này.", "Javis set a goal from this request.")
+    text = (localefmt.chu("Friday đã lập mục tiêu từ việc này.", "Friday set a goal from this request.")
             if decision.kind == "create_goal" else
-            localefmt.chu("Javis đã cập nhật cách hiểu mục tiêu.", "Javis updated its understanding of the goal."))
+            localefmt.chu("Friday đã cập nhật cách hiểu mục tiêu.", "Friday updated its understanding of the goal."))
     return await push_to_chat(conv_sid, text, card=resonance.goal_block(g.id, g.revision, report=key))
 
 
@@ -3847,9 +3847,9 @@ def _note_signin_lost(provider: str, account: str = None, now: float = None) -> 
     try:
         name = _route_name(prov)
         inbox.add(localefmt.chu(
-            f"{name} mất đăng nhập. Javis đang chạy bằng model khác đã kết nối (nếu có). "
+            f"{name} mất đăng nhập. Friday đang chạy bằng model khác đã kết nối (nếu có). "
             f"Vào trang Models đăng nhập lại {name} để dùng lại model này.",
-            f"{name} lost its sign-in. Javis is running on another connected model (if there is one). "
+            f"{name} lost its sign-in. Friday is running on another connected model (if there is one). "
             f"Sign in to {name} again on the Models page to use this model again."),
             kind="system", dedup=f"signed-out:{prov}:{time.strftime('%Y-%m-%d', time.localtime(now))}")
     except Exception as e:  # noqa: BLE001 - a missed notice never fails the turn
@@ -7034,29 +7034,29 @@ async def connect_add(request: Request):
             request.headers.get("x-forwarded-host", ""))
         if not web_security.host_kieu_local(host_thay):
             return {"ok": False, "can_force": True, "error": localefmt.chu(
-                    "Kết nối này chạy OAuth trên CHÍNH MÁY cài Javis (Google sẽ chuyển về "
-                    "localhost:8000), mà bạn đang mở Javis qua domain public - đăng nhập Google "
+                    "Kết nối này chạy OAuth trên CHÍNH MÁY cài Friday (Google sẽ chuyển về "
+                    "localhost:8000), mà bạn đang mở Friday qua domain public - đăng nhập Google "
                     "sẽ đứt giữa chừng với lỗi không kết nối được. Trên VPS hãy dùng thẻ Lịch "
                     "và Gmail riêng (hai thẻ đó đăng nhập ngay trong dashboard). Nếu máy chạy "
-                    "Javis có màn hình và bạn sẽ bấm đồng ý trên đó, bấm Kết nối lần nữa.",
-                    "This connection runs OAuth on the SAME MACHINE Javis is installed on (Google "
-                    "redirects back to localhost:8000), but you are opening Javis through a public "
+                    "Friday có màn hình và bạn sẽ bấm đồng ý trên đó, bấm Kết nối lần nữa.",
+                    "This connection runs OAuth on the SAME MACHINE Friday is installed on (Google "
+                    "redirects back to localhost:8000), but you are opening Friday through a public "
                     "domain, so the Google sign-in will break halfway with a connection error. On a "
                     "VPS, use the separate Calendar and Gmail cards (those two sign in right inside "
-                    "the dashboard). If the machine running Javis has a screen and you will click "
+                    "the dashboard). If the machine running Friday has a screen and you will click "
                     "Allow there, click Connect again.")}
         if _deploy_mode() == "docker":
             # Issue #855: Javis in Docker on the same computer. Google sends the browser back to localhost:8000 on that
             # computer, which reaches the sign-in listener only when the container publishes port 8000
             # (docker-compose.google.yml). Javis cannot see the host's port mapping from inside, so it says it once.
             return {"ok": False, "can_force": True, "error": localefmt.chu(
-                    "Javis đang chạy trong Docker. Sau khi bấm đồng ý, Google chuyển trình duyệt về "
+                    "Friday đang chạy trong Docker. Sau khi bấm đồng ý, Google chuyển trình duyệt về "
                     "localhost:8000 trên máy bạn, nên container phải mở cổng 8000 (chỉ cho chính máy này). "
                     "Làm một lần trong thư mục Javis: docker compose -f docker-compose.yml -f "
                     "docker-compose.google.yml up -d. Đã làm rồi thì bấm Kết nối lần nữa.",
-                    "Javis is running in Docker. After you click Allow, Google sends the browser back to "
+                    "Friday is running in Docker. After you click Allow, Google sends the browser back to "
                     "localhost:8000 on your computer, so the container must publish port 8000 (to this "
-                    "computer only). Do it once in the Javis folder: docker compose -f docker-compose.yml -f "
+                    "computer only). Do it once in the Friday folder: docker compose -f docker-compose.yml -f "
                     "docker-compose.google.yml up -d. If you already did, click Connect again.")}
     # Dùng lại key OAuth client của connection khác (vd Gmail dùng lại key đã tạo cho
     # Calendar) - copy server-side, secrets không bao giờ về browser.
@@ -7235,10 +7235,10 @@ async def connect_relogin(request: Request):
     connect_health.forget(cid)
     return {"ok": True, "cleared": done,
             "message": (localefmt.chu(
-                "Đã xoá đăng nhập Google cũ. Nhờ Javis làm một việc bất kỳ với nguồn này, "
-                "trình duyệt trên máy chạy Javis sẽ mở để bạn cấp lại quyền.",
-                "The old Google sign-in was removed. Ask Javis to do anything with this source and "
-                "the browser on the machine running Javis will open so you can grant access again.")
+                "Đã xoá đăng nhập Google cũ. Nhờ Friday làm một việc bất kỳ với nguồn này, "
+                "trình duyệt trên máy chạy Friday sẽ mở để bạn cấp lại quyền.",
+                "The old Google sign-in was removed. Ask Friday to do anything with this source and "
+                "the browser on the machine running Friday will open so you can grant access again.")
                         if done else
                         localefmt.chu("Kết nối này không tự giữ token riêng, hoặc chưa từng đăng nhập.",
                                       "This connection keeps no token of its own, or was never signed in."))}
@@ -7375,8 +7375,8 @@ async def connect_oauth_callback(state: str = Query(""), code: str = Query(""), 
         except Exception as e:
             print(f"[oauth label] {e}")
         html = ("<html><body style='font-family:sans-serif;background:#111;color:#eee;text-align:center;padding-top:80px'>"
-                + localefmt.chu("<h2>✓ Đã kết nối thành công</h2><p>Đóng tab này và quay lại Javis, bấm Làm mới ở trang Kết nối.</p>",
-                                "<h2>✓ Connected successfully</h2><p>Close this tab, go back to Javis and click Refresh on the Connections page.</p>")
+                + localefmt.chu("<h2>✓ Đã kết nối thành công</h2><p>Đóng tab này và quay lại Friday, bấm Làm mới ở trang Kết nối.</p>",
+                                "<h2>✓ Connected successfully</h2><p>Close this tab, go back to Friday and click Refresh on the Connections page.</p>")
                 + "</body></html>")
     else:
         html = (f"<html><body style='font-family:sans-serif;background:#111;color:#eee;text-align:center;padding-top:80px'>"
@@ -9712,7 +9712,7 @@ async def brain_export_start(brain: str = Form("brain")):
     (brain_export.kept_out); the disk must keep brain_export.KEEP_FREE free."""
     root = _managed_brain_dir(brain)
     if root is None:
-        return JSONResponse({"ok": False, "error": localefmt.chu("Chỉ xuất được bộ não Javis quản lý", "Only brains Javis manages can be exported")},
+        return JSONResponse({"ok": False, "error": localefmt.chu("Chỉ xuất được bộ não Friday quản lý", "Only brains Friday manages can be exported")},
                             status_code=404)
     job = await asyncio.to_thread(brain_export.export_start, root, _brain_io_dir("brain-export"),
                                   _brain_zip_name(root), _app_version())
@@ -11447,8 +11447,8 @@ async def files_open_local(request: Request, path: str = Form(...), brain: str =
     live in local_open.py."""
     if not _local_open_here(request):
         return JSONResponse({"error": localefmt.chu(
-            "Link này chỉ mở được khi bạn dùng Javis ngay trên máy đang chạy nó.",
-            "This link only opens when you use Javis on the computer that runs it.")}, status_code=403)
+            "Link này chỉ mở được khi bạn dùng Friday ngay trên máy đang chạy nó.",
+            "This link only opens when you use Friday on the computer that runs it.")}, status_code=403)
     roots = [Path.home()]
     try:
         roots.append(Path(_brain_root(brain)))
@@ -13026,8 +13026,8 @@ async def usage_ngan_sach(gia_goi_thang_usd: str = Form(""), ngan_sach_thang_usd
             "and cannot reach your phone."))
     if m["ngan_sach_thang_usd"] > 0 and not m.get("tu_phanh"):
         canh_bao.append(localefmt.chu(
-            "Tự phanh đang tắt, nên chạm trần Javis chỉ nhắc chứ không dừng tiêu tiền.",
-            "Auto-brake is off, so when the cap is hit Javis only reminds you and does not stop spending."))
+            "Tự phanh đang tắt, nên chạm trần Friday chỉ nhắc chứ không dừng tiêu tiền.",
+            "Auto-brake is off, so when the cap is hit Friday only reminds you and does not stop spending."))
 
     await _kiem_ngan_sach(nhac=False)     # đặt lại phanh ngay, đừng đợi vòng lặp nền
     return {"ok": True, "gia_goi_thang_usd": m["gia_goi_thang_usd"],
@@ -14953,7 +14953,7 @@ async def _bo_vao_hom_thu(owner_chat, text, *, kind="answer", label="", source="
         # opening Javis, where login is checked again.
         title, body = item["title"], item["body"][:200]
         if (cfgmod.read_settings().get("push") or {}).get("preview") == "hidden":
-            title, body = "Javis", localefmt.chu("Bạn có tin mới trong Javis.", "You have a new message in Javis.")
+            title, body = "Javis", localefmt.chu("Bạn có tin mới trong Friday.", "You have a new message in Friday.")
         # KHÔNG await: mỗi đăng ký chết là một request chờ tới 15 giây, mà việc rung chuông
         # không được phép giữ chân cái đã xong. Hòm thư đã ghi rồi - push chỉ là chuông cửa.
         # Giữ tham chiếu tới task, không thì bộ dọn rác có thể nuốt nó giữa chừng.
@@ -17718,11 +17718,11 @@ async def do_update():
             _write_update_state({"phase": "idle"})   # nhả claim
             return JSONResponse({"ok": False, "self_built": True, "current": cur, "latest": latest,
                 "error": localefmt.chu(
-                    f"Javis này chạy bằng image tự đóng gói, không phải image chính thức, nên kéo lại hay Redeploy "
+                    f"Friday này chạy bằng image tự đóng gói, không phải image chính thức, nên kéo lại hay Redeploy "
                     f"vẫn ra đúng bản cũ. Đổi sang image chính thức một lần (dữ liệu, brain và đăng nhập giữ nguyên): "
                     f"trong file compose, sửa dòng image: thành {deploy_info.OFFICIAL_IMAGE}:latest rồi chạy lệnh dưới. "
                     f"Từ đó nút cập nhật dùng được. Tự build từ mã nguồn thì cập nhật bằng ./update.sh. Hướng dẫn đầy đủ: DEPLOY.md, mục Cập nhật.",
-                    f"This Javis runs a self-built image, not the official one, so pulling or Redeploying brings back "
+                    f"This Friday runs a self-built image, not the official one, so pulling or Redeploying brings back "
                     f"the same old version. Switch to the official image once (data, brains and logins are kept): in "
                     f"the compose file, change the image: line to {deploy_info.OFFICIAL_IMAGE}:latest, then run the "
                     f"command below. After that the Update button works. Building from source? Update with ./update.sh. "
@@ -18608,9 +18608,9 @@ async def push_test():
     """Gửi thử một thông báo. Không có nút này thì người dùng bật quyền xong vẫn không biết
     nó có chạy thật hay không, mà lần "thật" đầu tiên có khi phải đợi tới sáng hôm sau."""
     ok, don, chi_tiet = await webpush.gui_het(
-        "Javis", localefmt.chu("Thông báo đẩy đã chạy. Từ giờ có kết quả là Javis báo ngay cả khi bạn "
+        "Javis", localefmt.chu("Thông báo đẩy đã chạy. Từ giờ có kết quả là Friday báo ngay cả khi bạn "
                                "không mở dashboard.",
-                               "Push notifications work. From now on Javis tells you as soon as there "
+                               "Push notifications work. From now on Friday tells you as soon as there "
                                "is a result, even when the dashboard is closed."),
         "/?mo_thu=test", tag="javis-test")
     # Trả CHI TIẾT theo từng thiết bị, không chỉ một con số. Bản đầu trả ok=true khi có BẤT KỲ
@@ -20302,9 +20302,9 @@ async def _chat_socket(ws):
                                "dup": False, "rejected": True})
         if payload.get("message") and sid and not _CHAT_RUNTIME.get_job(sid):
             await send_client({"type": "error", "session_id": sid, "content": localefmt.chu(
-                f"Máy chủ gặp lỗi khi nhận tin này ({type(exc).__name__}), Javis chưa chạy nó. Gửi lại sau ít phút, "
+                f"Máy chủ gặp lỗi khi nhận tin này ({type(exc).__name__}), Friday chưa chạy nó. Gửi lại sau ít phút, "
                 "nếu vẫn lỗi thì báo nhà phát triển kèm nhật ký máy chủ.",
-                f"The server hit an error taking this message ({type(exc).__name__}), Javis did not run it. Send it "
+                f"The server hit an error taking this message ({type(exc).__name__}), Friday did not run it. Send it "
                 "again in a few minutes, and report it with the server log if it keeps failing.")})
             await send_client({"type": "turn_done", "session_id": sid})
 
@@ -20525,7 +20525,7 @@ async def _chat_socket(ws):
 
             await ws.send_text(json.dumps({
                 "type": "status",
-                "content": localefmt.chu("Javis đang suy nghĩ...", "Javis is thinking...")
+                "content": localefmt.chu("Friday đang suy nghĩ...", "Friday is thinking...")
             }))
 
             if _persona and _persona[0] == "agent":
@@ -20738,8 +20738,8 @@ async def _chat_socket(ws):
                              "threshold": compaction.SUBSCRIPTION_THREAD_MAX_TOKENS})
                         await ws.send_text(json.dumps({
                             "type": "tool_call", "tool": "javis_nen_mach",
-                            "content": localefmt.chu("⚙ Mạch hội thoại đã dài, Javis mở mạch mới.",
-                                                     "⚙ The conversation thread got long, Javis started a new one.")}))
+                            "content": localefmt.chu("⚙ Mạch hội thoại đã dài, Friday mở mạch mới.",
+                                                     "⚙ The conversation thread got long, Friday started a new one.")}))
                     kcli.session_id = _k_mach or None
                     # Mạch mới thì mồi lại bằng transcript đã lưu, y như Codex/Gemini: không có
                     # bước này là mở mạch mới = mất sạch ngữ cảnh cuộc đang nói dở.
@@ -20935,10 +20935,10 @@ async def _chat_socket(ws):
                         "content": localefmt.chu(
                             "⚙ Mạch hội thoại đã dài "
                             f"({_codex_ctx:,} token mỗi lượt), "
-                            "Javis mở mạch mới và mang theo tóm tắt.",
+                            "Friday mở mạch mới và mang theo tóm tắt.",
                             "⚙ The conversation thread got long "
                             f"({_codex_ctx:,} tokens per turn), "
-                            "Javis started a new one and carried a summary over."),
+                            "Friday started a new one and carried a summary over."),
                     }))
                 ccli.session_id = stored_codex_thread or None
                 if not ccli.is_available():
@@ -21043,8 +21043,8 @@ async def _chat_socket(ws):
                         await ws.send_text(json.dumps({
                             "type": "system",
                             "content": localefmt.chu(
-                                "Phiên Codex cũ không còn trên máy - Javis đang khôi phục ngữ cảnh từ lịch sử đã lưu.",
-                                "The old Codex session is no longer on this machine - Javis is restoring "
+                                "Phiên Codex cũ không còn trên máy - Friday đang khôi phục ngữ cảnh từ lịch sử đã lưu.",
+                                "The old Codex session is no longer on this machine - Friday is restoring "
                                 "the context from saved history.")
                         }))
                         ccli.session_id = None
@@ -21458,10 +21458,10 @@ async def _chat_socket(ws):
                         "content": localefmt.chu(
                             "⚙ Mạch hội thoại đã dài "
                             f"({int(_row0.get('last_input_tokens') or 0):,} token mỗi lượt), "
-                            "Javis mở mạch mới.",
+                            "Friday mở mạch mới.",
                             "⚙ The conversation thread got long "
                             f"({int(_row0.get('last_input_tokens') or 0):,} tokens per turn), "
-                            "Javis started a new one."),
+                            "Friday started a new one."),
                     }))
                 # Stable prompt (0.445.0, #975): plain chats only. An agent DM keeps its own prompt, which has
                 # its own clock and session lines.
@@ -21589,8 +21589,8 @@ async def _chat_socket(ws):
                     await ws.send_text(json.dumps({
                         "type": "system",
                         "content": localefmt.chu(
-                            "Phiên Claude cũ không còn trên máy - Javis đang khôi phục ngữ cảnh từ lịch sử đã lưu.",
-                            "The old Claude session is no longer on this machine - Javis is restoring "
+                            "Phiên Claude cũ không còn trên máy - Friday đang khôi phục ngữ cảnh từ lịch sử đã lưu.",
+                            "The old Claude session is no longer on this machine - Friday is restoring "
                             "the context from saved history.")
                     }))
                     cli.session_id = None
@@ -22025,8 +22025,8 @@ async def _chat_socket(ws):
 
             async def _giu_cau_goc():
                 await send_raw({"type": "status", "session_id": conv_sid,
-                                "content": localefmt.chu("Javis đang kiểm tra lại câu vừa nghe...",
-                                                         "Javis is double-checking what it just heard...")})
+                                "content": localefmt.chu("Friday đang kiểm tra lại câu vừa nghe...",
+                                                         "Friday is double-checking what it just heard...")})
                 # Kho phiên và bong bóng giữ câu gốc; chỉ lời gửi bộ não chính kèm ghi chú để
                 # nó tự hiểu từ nghe nhầm mà không giải thích ra (voice_brain.GHI_CHU_CAU_NGHE).
                 await run_turn(conv_sid, original_message + "\n\n" + voice_brain.GHI_CHU_CAU_NGHE,
@@ -22084,8 +22084,8 @@ async def _chat_socket(ws):
                 pass
             try:
                 brain_obj = await voice_brain.get_brain(conv_sid, conf)
-                await send_raw({"type": "status", "content": localefmt.chu("Javis đang trả lời nhanh...",
-                                                                           "Javis is answering quickly..."),
+                await send_raw({"type": "status", "content": localefmt.chu("Friday đang trả lời nhanh...",
+                                                                           "Friday is answering quickly..."),
                                 "session_id": conv_sid})
                 # Đang có việc nền thì dặn bộ não giọng (V3): kết quả tự hiện, đừng bịa, đừng giao lại.
                 _dan = [x for x in (voice_brain.pending_note(conv_sid),
@@ -25276,12 +25276,12 @@ async def runtime_preset_set(level: str = Form(...)):
             continue
         canh_bao.append(
             localefmt.chu(
-                f"Chưa có bảng hạn mức sẵn cho '{prov}', nên Javis biên soạn ngữ cảnh theo trần "
+                f"Chưa có bảng hạn mức sẵn cho '{prov}', nên Friday biên soạn ngữ cảnh theo trần "
                 "mặc định (context_runtime.api_context). Vẫn tiết kiệm được ngay; sau lần đầu "
-                "nhà cung cấp báo vượt hạn mức, Javis dùng đúng con số thật của họ.",
-                f"There is no built-in limit table for '{prov}' yet, so Javis builds the context "
+                "nhà cung cấp báo vượt hạn mức, Friday dùng đúng con số thật của họ.",
+                f"There is no built-in limit table for '{prov}' yet, so Friday builds the context "
                 "under the default ceiling (context_runtime.api_context). It still saves right "
-                "away; the first time the provider reports a limit hit, Javis uses their real "
+                "away; the first time the provider reports a limit hit, Friday uses their real "
                 "numbers."))
 
     da_bat, da_tat = [], []
@@ -28022,9 +28022,9 @@ def _tg_agent_list_text(rows, head="") -> str:
     lines = [f"• {r['name']}" + (f" ({r['slug']})" if _agent_name_key(r["name"]) != _agent_name_key(r["slug"]) else "")
              for r in rows[:30]]
     return ((head + "\n\n") if head else "") + "\n".join(lines) + "\n\n" + localefmt.chu(
-        "Gõ @<tên> <câu hỏi> để hỏi một câu, hoặc /agent <tên> để cộng sự đó trả lời cả chat (/agent off để về Javis).",
+        "Gõ @<tên> <câu hỏi> để hỏi một câu, hoặc /agent <tên> để cộng sự đó trả lời cả chat (/agent off để về Friday).",
         "Type @<name> <question> to ask once, or /agent <name> to let that partner answer the whole chat "
-        "(/agent off to go back to Javis).")
+        "(/agent off to go back to Friday).")
 
 
 def _tg_agent_pinned(chat, root, rows):
@@ -28039,8 +28039,8 @@ def _tg_agent_pinned(chat, root, rows):
     _TG_AGENT_MAP.pop(str(chat), None)
     _tg_save_agent_map()
     return None, localefmt.chu(
-        f"(Cộng sự '{pin.get('slug')}' đã chọn không còn trong brain này, Javis trả lời lại từ đây.)",
-        f"(The partner '{pin.get('slug')}' picked earlier is not in this brain any more, Javis answers from here.)")
+        f"(Cộng sự '{pin.get('slug')}' đã chọn không còn trong brain này, Friday trả lời lại từ đây.)",
+        f"(The partner '{pin.get('slug')}' picked earlier is not in this brain any more, Friday answers from here.)")
 
 
 def _tg_agent_route(chat, text, bot_username="") -> dict:
@@ -28140,15 +28140,15 @@ async def _tg_owner_command(cmd, arg, chat=None, meta=None):
             had = _TG_AGENT_MAP.pop(chat_key, None)
             if had:
                 _tg_save_agent_map()
-            return {"reply": localefmt.chu("Javis trả lời chat này như thường.",
-                                           "Javis answers this chat as usual.")}
+            return {"reply": localefmt.chu("Friday trả lời chat này như thường.",
+                                           "Friday answers this chat as usual.")}
         if not rows:
             return {"reply": localefmt.chu("Brain này chưa có cộng sự nào (tạo ở trang Cộng sự trên dashboard).",
                                            "This brain has no partner yet (create one on the Partners page).")}
         if not a:
             cur, notice = _tg_agent_pinned(chat_key, root, rows)
             head = (localefmt.chu(f"Đang trả lời chat này: {cur['name']}.", f"Answering this chat: {cur['name']}.")
-                    if cur else localefmt.chu("Đang trả lời chat này: Javis.", "Answering this chat: Javis."))
+                    if cur else localefmt.chu("Đang trả lời chat này: Friday.", "Answering this chat: Friday."))
             return {"reply": _tg_agent_list_text(rows, "\n".join(x for x in (notice, head) if x))}
         hits = _tg_agent_find(rows, a)
         if len(hits) != 1:
@@ -28161,8 +28161,8 @@ async def _tg_owner_command(cmd, arg, chat=None, meta=None):
         _tg_save_agent_map()
         name = hits[0]["name"]
         return {"reply": localefmt.chu(
-            f"🤝 Từ giờ {name} trả lời chat này. Gõ @javis <câu hỏi> để hỏi Javis một câu, /agent off để về Javis.",
-            f"🤝 {name} answers this chat from now on. Type @javis <question> to ask Javis once, /agent off to go back.")}
+            f"🤝 Từ giờ {name} trả lời chat này. Gõ @javis <câu hỏi> để hỏi Friday một câu, /agent off để về Friday.",
+            f"🤝 {name} answers this chat from now on. Type @javis <question> to ask Friday once, /agent off to go back.")}
     res = await _tg_command(cmd, arg, chat, meta)
     if cmd in ("reset", "new", "clear"):
         # The chat's agent conversations live in their own sessions (`_agent_sess_key`): /reset
@@ -28177,14 +28177,14 @@ async def _tg_owner_command(cmd, arg, chat=None, meta=None):
             _tg_quen_sid(s)
     elif cmd in ("agents", "help", "menu", "start") and isinstance(res, dict) and "reply" in res:
         res["reply"] += "\n\n" + localefmt.chu(
-            "/agent <tên> - chọn cộng sự trả lời chat này (/agent off: về Javis) · @<tên> <câu hỏi> - hỏi cộng sự một câu",
-            "/agent <name> - pick the partner that answers this chat (/agent off: back to Javis) · "
+            "/agent <tên> - chọn cộng sự trả lời chat này (/agent off: về Friday) · @<tên> <câu hỏi> - hỏi cộng sự một câu",
+            "/agent <name> - pick the partner that answers this chat (/agent off: back to Friday) · "
             "@<name> <question> - ask a partner once")
     elif cmd == "status" and isinstance(res, dict) and "reply" in res:
         pin = _TG_AGENT_MAP.get(chat_key)
         if pin:
-            res["reply"] += "\n" + localefmt.chu(f"Cộng sự: {pin.get('slug')} (/agent off để về Javis)",
-                                                 f"Partner: {pin.get('slug')} (/agent off to go back to Javis)")
+            res["reply"] += "\n" + localefmt.chu(f"Cộng sự: {pin.get('slug')} (/agent off để về Friday)",
+                                                 f"Partner: {pin.get('slug')} (/agent off to go back to Friday)")
     return res
 
 
@@ -28674,9 +28674,9 @@ async def channels_webhook_info(request: Request, channel: str = ""):
         # WeChat takes http on port 80 as well as https, so plain http is a warning in words, not a refusal.
         return {"ok": True, "webhook_url": url, "verify_token": _wc_webhook_token(), "https": True,
                 "warning": "" if url.startswith("https://") else localefmt.chu(
-                    "WeChat chỉ gọi được địa chỉ công khai ở cổng 443 (https) hoặc 80. Mở Javis bằng tên miền "
+                    "WeChat chỉ gọi được địa chỉ công khai ở cổng 443 (https) hoặc 80. Mở Friday bằng tên miền "
                     "HTTPS rồi mở lại form này để lấy đúng địa chỉ.",
-                    "WeChat can only call a public address on port 443 (https) or 80. Open Javis through its "
+                    "WeChat can only call a public address on port 443 (https) or 80. Open Friday through its "
                     "HTTPS domain, then reopen this form to get the right address.")}
     if kenh != "messenger":
         return JSONResponse({"ok": False, "error": localefmt.chu("Kênh này không dùng webhook",
@@ -28853,9 +28853,9 @@ async def messenger_oauth_callback(state: str = Query(""), code: str = Query("")
     res = await messenger_oauth.callback(state, code, error, error_description)
     if res.get("ok"):
         title = localefmt.chu("✓ Đã đăng nhập Facebook", "✓ Signed in with Facebook")
-        body = localefmt.chu(f"Tìm thấy {len(res['pages'])} Fanpage. Quay lại tab Javis để chọn Trang muốn nối, "
+        body = localefmt.chu(f"Tìm thấy {len(res['pages'])} Fanpage. Quay lại tab Friday để chọn Trang muốn nối, "
                              "tab này tự đóng.",
-                             f"Found {len(res['pages'])} Page(s). Go back to the Javis tab to pick the Pages to "
+                             f"Found {len(res['pages'])} Page(s). Go back to the Friday tab to pick the Pages to "
                              "connect, this tab closes by itself.")
     else:
         title = localefmt.chu("⚠ Chưa đăng nhập được", "⚠ Sign-in did not finish")
@@ -29185,8 +29185,8 @@ async def threads_oauth_callback(state: str = Query(""), code: str = Query(""), 
             threads_oauth._set(state, status="saved", account_id=aid)
     if res.get("ok"):
         title = localefmt.chu("✓ Đã nối Threads", "✓ Threads connected")
-        body = localefmt.chu(f"Đã nối @{res['account'].get('username', '')}. Quay lại tab Javis, tab này tự đóng.",
-                             f"@{res['account'].get('username', '')} is connected. Go back to the Javis tab, "
+        body = localefmt.chu(f"Đã nối @{res['account'].get('username', '')}. Quay lại tab Friday, tab này tự đóng.",
+                             f"@{res['account'].get('username', '')} is connected. Go back to the Friday tab, "
                              "this tab closes by itself.")
     else:
         title = localefmt.chu("⚠ Chưa nối được Threads", "⚠ Threads did not connect")
@@ -29366,8 +29366,8 @@ async def zalo_oa_oauth_callback(state: str = Query(""), code: str = Query(""), 
     res = await zalo_oa_oauth.callback(state, code, oa_id, error, error_description)
     if res.get("ok"):
         title = localefmt.chu("✓ Đã cấp quyền Zalo OA", "✓ Zalo OA access granted")
-        body = localefmt.chu(f"OA {res.get('oa_name') or res.get('oa_id')}. Quay lại tab Javis, tab này tự đóng.",
-                             f"OA {res.get('oa_name') or res.get('oa_id')}. Go back to the Javis tab, this tab "
+        body = localefmt.chu(f"OA {res.get('oa_name') or res.get('oa_id')}. Quay lại tab Friday, tab này tự đóng.",
+                             f"OA {res.get('oa_name') or res.get('oa_id')}. Go back to the Friday tab, this tab "
                              "closes by itself.")
     else:
         title = localefmt.chu("⚠ Chưa cấp quyền được", "⚠ Access was not granted")
@@ -32296,8 +32296,8 @@ async def teams_import(file: UploadFile = File(...), brain: str = Form("brain"),
                             status_code=400)
     pv = team_bundle.preview(data)
     if not pv.get("ok"):
-        return JSONResponse({"ok": False, "error": localefmt.chu("Đây không phải file team của Javis",
-                                                                 "This is not a Javis team file")}, status_code=400)
+        return JSONResponse({"ok": False, "error": localefmt.chu("Đây không phải file team của Friday",
+                                                                 "This is not a Friday team file")}, status_code=400)
     if preview in ("1", "true"):
         return pv
     ops = team_api.current()

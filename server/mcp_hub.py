@@ -2925,7 +2925,7 @@ async def validate_connection(conn_id):
                             + ". Press Sign in again and tick every permission box."
                             " If Google shows no permission boxes when you sign in again, that is"
                             " normal: permissions already granted are passed straight through. To"
-                            " tick them again from scratch, remove Javis at"
+                            " tick them again from scratch, remove Friday at"
                             " https://myaccount.google.com/permissions and then Connect again.")}
         except Exception as e:
             print(f"[hub scope] {e}", file=sys.stderr)

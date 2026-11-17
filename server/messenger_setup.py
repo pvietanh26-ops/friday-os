@@ -362,8 +362,8 @@ async def repair(client, page_id: str, page_token: str, app_id: str, app_secret:
         if not r.get("ok"):
             notes.append(r.get("error", ""))
     else:
-        notes.append(localefmt.chu("Mở Javis bằng địa chỉ HTTPS rồi bấm lại, Meta chỉ gửi tin tới HTTPS.",
-                                   "Open Javis over its HTTPS address and try again, Meta only calls HTTPS."))
+        notes.append(localefmt.chu("Mở Friday bằng địa chỉ HTTPS rồi bấm lại, Meta chỉ gửi tin tới HTTPS.",
+                                   "Open Friday over its HTTPS address and try again, Meta only calls HTTPS."))
     s = await subscribe_page(client, page_id, page_token)
     if not s.get("ok"):
         notes.append(s.get("error", ""))
@@ -387,8 +387,8 @@ async def connect(page_id: str, app_id: str, app_secret: str, token: str, webhoo
                                                                     "The token is too short, copy the whole EAA... string.")}
     if not str(webhook_url or "").startswith("https://"):
         return {"ok": False, "step": "https", "error": localefmt.chu(
-            "Javis cần địa chỉ HTTPS (Cài đặt, Truy cập từ xa) và bạn phải mở Javis bằng địa chỉ đó.",
-            "Javis needs an HTTPS address (Settings, Remote access) and you must open Javis through it.")}
+            "Friday cần địa chỉ HTTPS (Cài đặt, Truy cập từ xa) và bạn phải mở Friday bằng địa chỉ đó.",
+            "Friday needs an HTTPS address (Settings, Remote access) and you must open Friday through it.")}
     own = client is None
     client = client or httpx.AsyncClient(timeout=25)
     try:

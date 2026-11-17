@@ -522,8 +522,8 @@ def _launch_systemd_worker(a):
             f"&& sudo systemctl restart {service_name}. Để nút Cập nhật chạy được: sudo loginctl enable-linger {user}.",
             f" Update by hand: cd {ROOT} && git pull --ff-only && .venv/bin/python -m pip install -r requirements.txt "
             f"&& sudo systemctl restart {service_name}. To make the Update button work: sudo loginctl enable-linger {user}.")
-    reason = _chu("Không chạy được updater độc lập; Javis vẫn được giữ nguyên. ",
-                  "Could not start an independent updater; Javis has been left running. ")
+    reason = _chu("Không chạy được updater độc lập; Friday vẫn được giữ nguyên. ",
+                  "Could not start an independent updater; Friday has been left running. ")
     if error:
         reason += error[:400]
     reason += hint
@@ -619,8 +619,8 @@ def main():
         # Merge đã hủy hoặc fetch thất bại; xác nhận server cũ thật sự lên lại.
         start_server(mode, a.port)
         them = "" if poll_health(a.port, 60) else _chu(
-            " Server cũ CŨNG chưa lên lại - mở Javis bằng tay để chạy tiếp.",
-            " The old server has NOT come back up either - start Javis by hand to continue.")
+            " Server cũ CŨNG chưa lên lại - mở Friday bằng tay để chạy tiếp.",
+            " The old server has NOT come back up either - start Friday by hand to continue.")
         ly_do = chan_doan_pull_hong(git_error, merge_aborted=tree_safe)
         log("Chẩn đoán: " + (ly_do or "(không nhận ra nguyên nhân quen thuộc)"))
         tho = (git_error or _chu("Không hợp nhất được bản phát hành", "Could not merge the release")).strip()
@@ -757,7 +757,7 @@ def main():
             return 1
         us.write_state({"phase": "done", "result": "rolled_back",
                         "error": _chu("Bản mới lỗi, đã tự quay về bản cũ.",
-                                      "The new version failed, so Javis rolled back to the old one."),
+                                      "The new version failed, so Friday rolled back to the old one."),
                         "finished_at": _now()})
         return 0
 

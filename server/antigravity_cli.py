@@ -342,14 +342,14 @@ def _cau_bao_het_gio(loi: str, giay: float) -> str:
         vi_luot, en_luot = "Lượt này chạy quá lâu", "This turn ran too long"
     return localefmt.chu(
         vi_luot + " nên Antigravity CLI tự dừng. Đây là trần thời gian "
-        "Javis đặt cho một lượt, không phải lỗi của Google hay cấu hình của bạn. Các bước đã chạy xong "
+        "Friday đặt cho một lượt, không phải lỗi của Google hay cấu hình của bạn. Các bước đã chạy xong "
         "vẫn giữ kết quả.\n\n"
         "Nhắn \"làm tiếp\" để làm nốt phần còn lại, hoặc giao việc dài như vậy thành việc nền ở trang "
         "Việc. Trần này đến từ biến môi trường JAVIS_AGY_TIMEOUT (tính bằng giây): xoá biến đó hoặc đặt "
         "bằng 0 để bỏ trần.\n\n"
         "_Nguyên văn:_ " + (loi or "")[:400],
         en_luot + ", so Antigravity CLI stopped it. That is the time "
-        "cap Javis sets for one turn, not a Google error or your configuration. Steps that finished keep "
+        "cap Friday sets for one turn, not a Google error or your configuration. Steps that finished keep "
         "their results.\n\n"
         "Send \"continue\" to finish the rest, or give a job this long to the background queue on the "
         "Work page. The cap comes from the environment variable JAVIS_AGY_TIMEOUT (in seconds): remove it "
@@ -975,8 +975,8 @@ def javis_off() -> bool:
 
 def _off_status() -> dict:
     return {"connected": False, "method": "", "email": "", "javis_off": True,
-            "error": localefmt.chu("Đã ngắt khỏi Javis. Bấm Kết nối lại để dùng tiếp.",
-                                   "Disconnected from Javis. Tap Connect again to use it.")}
+            "error": localefmt.chu("Đã ngắt khỏi Friday. Bấm Kết nối lại để dùng tiếp.",
+                                   "Disconnected from Friday. Tap Connect again to use it.")}
 
 
 def logout_argv() -> Optional[list]:
@@ -1147,17 +1147,17 @@ def login_huong_dan() -> dict:
         "cai": lenh_cai(),
         "dang_nhap": "agy",
         "ghi_chu": localefmt.chu(
-            "Dùng trang Terminal (nhóm Năng lực) NGAY TRONG Javis - nó mở shell bằng đúng user "
-            "đang chạy Javis, đăng nhập ở đó là Javis nhận liền. (SSH bằng user khác, "
-            "vd root, đăng nhập xong Javis vẫn không thấy - đây là lý do hay gặp nhất "
+            "Dùng trang Terminal (nhóm Năng lực) NGAY TRONG Friday - nó mở shell bằng đúng user "
+            "đang chạy Friday, đăng nhập ở đó là Friday nhận liền. (SSH bằng user khác, "
+            "vd root, đăng nhập xong Friday vẫn không thấy - đây là lý do hay gặp nhất "
             "của cảnh 'cài rồi mà không nhận'.) Gõ `agy`: nó in ra một đường link. Mở "
             "link đó trên máy của bạn, đăng nhập Google xong trình duyệt nhảy sang một "
             "địa chỉ localhost báo không mở được - đó là bước ĐÚNG, copy nguyên địa "
             "chỉ trên thanh URL rồi dán ngược vào terminal và Enter. Chỉ phải làm một "
             "lần.",
-            "Use the Terminal page RIGHT IN Javis - it opens a shell as the same user "
-            "running Javis, so signing in there is picked up right away. (Signing in over SSH as another user, "
-            "e.g. root, still leaves Javis unable to see it - the most common reason "
+            "Use the Terminal page RIGHT IN Friday - it opens a shell as the same user "
+            "running Friday, so signing in there is picked up right away. (Signing in over SSH as another user, "
+            "e.g. root, still leaves Friday unable to see it - the most common reason "
             "for 'installed but not recognized'.) Type `agy`: it prints a link. Open "
             "that link on your own machine; after the Google sign-in the browser jumps to a "
             "localhost address that fails to load - that is the CORRECT step, copy the whole "
@@ -1166,10 +1166,10 @@ def login_huong_dan() -> dict:
         "cuu_ho": localefmt.chu(
             "Nếu terminal không hiện chỗ dán (bản `agy` cũ): mở thêm một phiên terminal "
             "rồi chạy curl \"<địa chỉ localhost vừa copy>\" - cổng đó đang mở ngay "
-            "trên máy chạy Javis nên mã về đúng chỗ.",
+            "trên máy chạy Friday nên mã về đúng chỗ.",
             "If the terminal shows no place to paste (older `agy`): open another terminal session "
             "and run curl \"<the localhost address you copied>\" - that port is open right "
-            "on the machine running Javis, so the code lands in the right place."),
+            "on the machine running Friday, so the code lands in the right place."),
     }
 
 
@@ -1639,12 +1639,12 @@ class AntigravityCLI:
                 yield {"type": "error",
                        "content": localefmt.chu(
                            f"Không ghi được file ngữ cảnh cho Antigravity CLI "
-                           f"({type(e).__name__}: {e}). Prompt của Javis dài hơn trần "
+                           f"({type(e).__name__}: {e}). Prompt của Friday dài hơn trần "
                            f"dòng lệnh của hệ điều hành nên phải đi qua file. Kiểm tra "
                            f"quyền ghi của thư mục state, hoặc đổi bộ não khác ở trang "
                            f"Models.",
                            f"Could not write the context file for Antigravity CLI "
-                           f"({type(e).__name__}: {e}). Javis's prompt is longer than the operating "
+                           f"({type(e).__name__}: {e}). Friday's prompt is longer than the operating "
                            f"system's command-line limit, so it must go through a file. Check "
                            f"write permission on the state folder, or switch to another brain on the "
                            f"Models page.")}
@@ -1885,10 +1885,10 @@ class AntigravityCLI:
                 return [{"type": "error",
                          "content": localefmt.chu(
                              "Antigravity CLI chưa đăng nhập. Mở terminal trên máy chạy "
-                             "Javis, gõ `agy` rồi làm theo hướng dẫn (qua SSH thì nó in "
+                             "Friday, gõ `agy` rồi làm theo hướng dẫn (qua SSH thì nó in "
                              "ra một link để mở trên máy bạn).",
                              "Antigravity CLI is not signed in. Open a terminal on the machine running "
-                             "Javis, type `agy` and follow the steps (over SSH it prints "
+                             "Friday, type `agy` and follow the steps (over SSH it prints "
                              "a link to open on your own machine).")}]
             if not loi:
                 loi = localefmt.chu(f"Antigravity CLI thoát với mã {ev.get('_exit')}.",
@@ -1961,9 +1961,9 @@ class AntigravityCLI:
             if _la_loi_chua_dang_nhap(tin):
                 return [{"type": "error",
                          "content": localefmt.chu("Antigravity CLI chưa đăng nhập. Gõ `agy` một lần trên máy "
-                                                  "chạy Javis.",
+                                                  "chạy Friday.",
                                                   "Antigravity CLI is not signed in. Type `agy` once on the machine "
-                                                  "running Javis.")}]
+                                                  "running Friday.")}]
             if str(ev.get("severity") or "error") == "warning":
                 return []
             return [{"type": "error", "content": tin[:1500]}]
@@ -2090,9 +2090,9 @@ def kiem_tra_nhanh(timeout: float = 60.0) -> dict:
         if _la_loi_chua_dang_nhap(_ra) or "select login method" in _ra.lower():
             return {"ok": False,
                     "error": localefmt.chu("Chưa đăng nhập - CLI đang đứng ở màn chọn cách đăng nhập. Mở "
-                                           "terminal trên máy chạy Javis, gõ `agy` rồi làm theo hướng dẫn.",
+                                           "terminal trên máy chạy Friday, gõ `agy` rồi làm theo hướng dẫn.",
                                            "Not signed in - the CLI is waiting at the sign-in method menu. Open a "
-                                           "terminal on the machine running Javis, type `agy` and follow the steps.")}
+                                           "terminal on the machine running Friday, type `agy` and follow the steps.")}
         return {"ok": False, "error": localefmt.chu("Antigravity CLI không trả lời kịp.",
                                                     "Antigravity CLI did not answer in time.")}
     except Exception as e:
@@ -2101,8 +2101,8 @@ def kiem_tra_nhanh(timeout: float = 60.0) -> dict:
     if r.returncode != 0:
         loi = (r.stderr or out or "").strip()
         if _la_loi_chua_dang_nhap(loi):
-            return {"ok": False, "error": localefmt.chu("Chưa đăng nhập. Gõ `agy` một lần trên máy chạy Javis.",
-                                                        "Not signed in. Type `agy` once on the machine running Javis.")}
+            return {"ok": False, "error": localefmt.chu("Chưa đăng nhập. Gõ `agy` một lần trên máy chạy Friday.",
+                                                        "Not signed in. Type `agy` once on the machine running Friday.")}
         return {"ok": False, "error": loi[:400] or localefmt.chu(f"Thoát mã {r.returncode}",
                                                                  f"Exit code {r.returncode}")}
     if not out:

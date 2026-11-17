@@ -25,6 +25,37 @@ server/metrics_cache.json
 server/stt_models.json
 server/stt_gate/
 server/settings.json
+# FRIDAY OS: file trang thai may chu ban goc chua chan (tranh lo du lieu khi day len GitHub)
+server/account_rest.json
+server/agent_notify.json
+server/avatars/
+server/cache/
+server/codex_instr_threads.json
+server/connect_smoke.json
+server/customer_profile_cwd/
+server/github_stars.json
+server/github_work.db*
+server/incident_cwd/
+server/incidents.json
+server/javis_core.json
+server/job_marks.sqlite3*
+server/learned_mirror.json
+server/news_read.json
+server/next_prompt_cwd/
+server/plan_limits.json
+server/scorecard.sqlite3*
+server/sdk-update.json
+server/tg_sid.json
+server/tool-pins.json
+server/tool_result_sizes.jsonl
+server/tool_results.sqlite3*
+server/webhook_events.sqlite3*
+server/zalo-personal-self-ids.json
+server/loop_beat.json
+# FRIDAY OS: trang Phong dieu hanh rieng cua anh Viet Anh, khong dua len kho chung
+friday/ceo.css
+friday/brand/dashboard/friday-ceo.js
+dashboard/friday-ceo.js
 server/plugins.json
 server/plugins/
 server/plugin-data/

@@ -84,6 +84,7 @@ def main() -> int:
             changed_files += 1
             changed_hits += hits
     print(f"FRIDAY OS rebrand: {changed_hits} cho doi trong {changed_files} file")
+    apply_server_messages()
     apply_colors()
     apply_theme()
     copy_logos()
@@ -91,12 +92,75 @@ def main() -> int:
     return 0
 
 
+MSG_FUNCS = {"chu", "_chu"}   # localefmt.chu("tieng Viet", "English") va ban rut gon _chu(...)
+
+
+def _rebrand_msg_calls(src: str) -> tuple[str, int]:
+    """Doi "Javis" -> "Friday" CHI trong chuoi la tham so cua chu(...)/_chu(...): do la cau may
+    chu hien cho nguoi dung ("Javis dang suy nghi...", loi, huong dan). Duong dan, khoa du lieu,
+    ten doi tac nam ngoai cac loi goi nay nen khong bi dong toi; ben trong van giu luat SAFE_JAVIS
+    (khong doi "Javis/...", "Javis Core", "Javis:")."""
+    import io
+    import tokenize
+    try:
+        toks = list(tokenize.generate_tokens(io.StringIO(src).readline))
+    except (tokenize.TokenError, SyntaxError, IndentationError):
+        return src, 0
+    lines = src.splitlines(keepends=True)
+    starts = [0]
+    for ln in lines:
+        starts.append(starts[-1] + len(ln))
+    edits = []
+    depth = 0          # do sau ngoac ke tu "(" cua chu(...); 0 = khong o trong loi goi nao
+    i = 0
+    str_types = {tokenize.STRING} | ({tokenize.FSTRING_MIDDLE} if hasattr(tokenize, "FSTRING_MIDDLE") else set())
+    while i < len(toks):
+        t = toks[i]
+        if depth == 0:
+            if (t.type == tokenize.NAME and t.string in MSG_FUNCS and i + 1 < len(toks)
+                    and toks[i + 1].type == tokenize.OP and toks[i + 1].string == "("):
+                depth = 1
+                i += 2
+                continue
+        else:
+            if t.type == tokenize.OP and t.string in "([{":
+                depth += 1
+            elif t.type == tokenize.OP and t.string in ")]}":
+                depth -= 1
+            elif t.type in str_types and "Javis" in t.string:
+                new = SAFE_JAVIS.sub("Friday", t.string)
+                if new != t.string:
+                    a = starts[t.start[0] - 1] + t.start[1]
+                    b = starts[t.end[0] - 1] + t.end[1]
+                    edits.append((a, b, new))
+        i += 1
+    for a, b, new in sorted(edits, reverse=True):
+        src = src[:a] + new + src[b:]
+    return src, len(edits)
+
+
+def apply_server_messages() -> None:
+    base = ROOT / "server"
+    total = 0
+    for p in base.rglob("*.py"):
+        rel = p.relative_to(base).parts
+        if p.name in SKIP_FILES or any(x in ("cache", "__pycache__") for x in rel[:-1]):
+            continue
+        text = p.read_text(encoding="utf-8")
+        new, n = _rebrand_msg_calls(text)
+        if new != text:
+            p.write_text(new, encoding="utf-8")
+            total += n
+    if total:
+        print(f"FRIDAY OS server messages: doi {total} cau hien cho nguoi dung")
+
+
 def copy_logos() -> None:
     """Chep logo FRIDAY (friday/brand/dashboard/*.png, do make_logo.py ve) de len logo cua ban goc."""
     import shutil
     src = ROOT / "friday" / "brand" / "dashboard"
     n = 0
-    for f in sorted(src.glob("*.png")):
+    for f in sorted([*src.glob("*.png"), *src.glob("*.js")]):  # .js: man chao friday-welcome.js
         dst = ROOT / "dashboard" / f.name
         if not dst.exists() or dst.read_bytes() != f.read_bytes():
             shutil.copyfile(f, dst)
@@ -145,6 +209,70 @@ def apply_colors() -> None:
 # Va nho dung cho: (file, chuoi cu, chuoi moi, ly do). Ban goc doi dong nay thi script bao
 # "KHONG TIM THAY" de nguoi cap nhat sua lai, khong am tham bo qua.
 PATCHES = [
+    # Giay phep MIT: giu nguyen dong cua tac gia goc, them dong cho phan FRIDAY OS (anh chon cach 1, 15/11/2026).
+    ("LICENSE",
+     "Copyright (c) 2026 Nguyễn Minh Quý (blogminhquy)\n",
+     "Copyright (c) 2026 Nguyễn Minh Quý (blogminhquy)\n"
+     "Copyright (c) 2026 Phạm Việt Anh (FRIDAY OS)\n",
+     "them dong ban quyen FRIDAY OS, giu dong tac gia goc"),
+    # Ban sang: nen giay kem FRIDAY dam hon nen nga goc nen 7/12 mau nhom do thi nao chi con 3,6-4,4:1.
+    # Lam dam cung sac de moi mau >= 4,7:1 tren #f6f1e6 (15/11/2026).
+    ("dashboard/graph.js",
+     'const CAT_COLORS_LIGHT = ["#4a52c9", "#0f8f63", "#b46a10", "#c93b62", "#1668c4", "#7340c9",\n'
+     '  "#96760a", "#0e8b81", "#a83c95", "#3e8f22", "#c9551f", "#5a688a"];',
+     'const CAT_COLORS_LIGHT = ["#4a52c9", "#0d7a54", "#9b5b0e", "#bf385d", "#1668c4", "#7340c9",\n'
+     '  "#846809", "#0c786f", "#a83c95", "#357a1d", "#b14b1b", "#5a688a"];',
+     "lam dam bang mau nhom do thi nao o ban sang"),
+    # Dien thoai: bo khoa thu phong (WCAG 1.4.4); o nhap >= 16px trong theme.css de iPhone khong tu phong.
+    ("dashboard/index.html",
+     'content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover',
+     'content="width=device-width, initial-scale=1.0, viewport-fit=cover',
+     "cho phep phong to tren dien thoai"),
+    # Man chao khung chat trong (friday/brand/dashboard/friday-welcome.js).
+    ("dashboard/index.html",
+     '  <script defer src="/static/vendor/alpinejs-3.14.1.min.js?v=1"></script>\n</body>',
+     '  <script defer src="/static/vendor/alpinejs-3.14.1.min.js?v=1"></script>\n  <script src="/static/friday-welcome.js?v=1"></script>\n</body>',
+     "nap man chao FRIDAY"),
+    # Thanh ben: bam ten nhom la toi trang chinh cua nhom, nhieu nhom mo cung luc (anh chon cach 3, 15/11/2026).
+    ("dashboard/console.js",
+     '      isOpen(label) { return this.openGroup === label; },\n      toggleGroup(label) { this.openGroup = (this.openGroup === label) ? null : label; },   // 1 nhóm mở 1 lúc; bấm lại để đóng\n',
+     '      // FRIDAY OS (15/11/2026): mo nhieu nhom cung luc va nho qua localStorage; bam ten nhom dang dong\n      // thi mo nhom VA di toi trang dau cua nhom (1 lan bam la toi). Bam nhom dang mo thi dong lai.\n      openList: (() => { try { const v = JSON.parse(localStorage.getItem("friday.rail.open") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } })(),\n      _saveOpen() { try { localStorage.setItem("friday.rail.open", JSON.stringify(this.openList)); } catch (e) {} },\n      isOpen(label) { return this.openGroup === label || this.openList.includes(label); },\n      toggleGroup(label) {\n        if (this.isOpen(label)) {\n          this.openList = this.openList.filter(l => l !== label);\n          if (this.openGroup === label) this.openGroup = null;\n        } else {\n          const labels = this.groups.map(x => x.label);\n          this.openList = this.openList.filter(l => labels.includes(l));   // bo nhan cu (ma i18n chua dich, doi ngon ngu)\n          const keep = labels.includes(this.openGroup) && !this.openList.includes(this.openGroup) ? [this.openGroup] : [];\n          this.openList = this.openList.concat(keep, [label]);\n          const g = this.groups.find(x => x.label === label);\n          const first = g && g.items.find(it => !it.launch);\n          if (first && !g.items.some(it => it.id === this.active)) this.go(first.id);\n        }\n        this._saveOpen();\n      },\n',
+     'thanh ben: mo nhieu nhom, bam ten nhom la toi trang'),
+    ("dashboard/console.js",
+     '        const gl = groupLabelOf(id); if (gl) this.openGroup = gl;   // giữ nhóm chứa mục vừa mở luôn bung ra\n',
+     '        const gl = groupLabelOf(id); if (gl) this.openGroup = gl;   // giữ nhóm chứa mục vừa mở luôn bung ra\n        if (gl && !this.openList.includes(gl)) { this.openList = this.openList.concat([gl]); this._saveOpen(); }   // FRIDAY: khong tu dong nhom khac\n',
+     'thanh ben: di toi trang khong dong nhom khac'),
+    # Ghi cong dung: ban goc ghi "by Javis Foundation", qua buoc doi ten thanh "by Friday Foundation" la sai tac gia.
+    ("dashboard/index.html",
+     'rel="noopener">by Friday Foundation</a>',
+     'rel="noopener">dựa trên JavisOS</a>',
+     "ghi cong tac gia goc o chan thanh ben"),
+    # O nhap: Friday xung "em", cau goi y khong dung "toi" nua.
+    ("dashboard/i18n/vi.json",
+     '"bar.input_ph": "Bạn muốn tôi làm điều gì?",',
+     '"bar.input_ph": "Bạn cần Friday làm gì?",',
+     "cau goi y o nhap"),
+    ("dashboard/i18n/en.json",
+     '"bar.input_ph": "What would you like me to do?",',
+     '"bar.input_ph": "What should Friday do?",',
+     "cau goi y o nhap (en)"),
+    ("dashboard/index.html",
+     'placeholder="Bạn muốn tôi làm điều gì?" data-i18n-ph="bar.input_ph"',
+     'placeholder="Bạn cần Friday làm gì?" data-i18n-ph="bar.input_ph"',
+     "cau goi y o nhap (html)"),
+    ("dashboard/i18n/vi.json",
+     '"mchat.input_ph_short": "Bạn muốn tôi làm điều gì?",',
+     '"mchat.input_ph_short": "Bạn cần Friday làm gì?",',
+     "cau goi y o nhap tren dien thoai"),
+    ("dashboard/i18n/en.json",
+     '"mchat.input_ph_short": "What would you like me to do?",',
+     '"mchat.input_ph_short": "What should Friday do?",',
+     "cau goi y o nhap tren dien thoai (en)"),
+    # Chan file trang thai chua co trong .gitignore ban goc (anh chon dua len GitHub rieng tu, 16/11/2026).
+    (".gitignore",
+     "server/settings.json\n",
+     "server/settings.json\n" + '# FRIDAY OS: file trang thai may chu ban goc chua chan (tranh lo du lieu khi day len GitHub)\nserver/account_rest.json\nserver/agent_notify.json\nserver/avatars/\nserver/cache/\nserver/codex_instr_threads.json\nserver/connect_smoke.json\nserver/customer_profile_cwd/\nserver/github_stars.json\nserver/github_work.db*\nserver/incident_cwd/\nserver/incidents.json\nserver/javis_core.json\nserver/job_marks.sqlite3*\nserver/learned_mirror.json\nserver/news_read.json\nserver/next_prompt_cwd/\nserver/plan_limits.json\nserver/scorecard.sqlite3*\nserver/sdk-update.json\nserver/tg_sid.json\nserver/tool-pins.json\nserver/tool_result_sizes.jsonl\nserver/tool_results.sqlite3*\nserver/webhook_events.sqlite3*\nserver/zalo-personal-self-ids.json\nserver/loop_beat.json\n# FRIDAY OS: trang Phong dieu hanh rieng cua anh Viet Anh, khong dua len kho chung\nfriday/ceo.css\nfriday/brand/dashboard/friday-ceo.js\ndashboard/friday-ceo.js\n',
+     "chan file trang thai khi day len GitHub"),
     ("dashboard/pet.js",
      'var MAC_DINH = { enabled: true, shape: "star"',
      'var MAC_DINH = { enabled: false, shape: "star"',
@@ -195,7 +323,7 @@ PATCHES = [
      "bo nho dem anh bieu tuong 512"),
     ("dashboard/index.html",
      '<link rel="manifest" href="/static/manifest.json?v=5">',
-     '<link rel="manifest" href="/static/manifest.json?v=friday1">',
+     '<link rel="manifest" href="/static/manifest.json?v=105">',   # so (test doi so >= 3), cao hon ban goc de bo dem cu
      "bo nho dem manifest"),
 ]
 

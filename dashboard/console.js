@@ -9396,8 +9396,26 @@
       i18nTick: 0,
       get groups() { void this.i18nTick; return railGroups(); },
       get meta() { void this.i18nTick; return VIEW_META[this.active] || VIEW_META.home; },
-      isOpen(label) { return this.openGroup === label; },
-      toggleGroup(label) { this.openGroup = (this.openGroup === label) ? null : label; },   // 1 nhóm mở 1 lúc; bấm lại để đóng
+      // FRIDAY OS (15/11/2026): mo nhieu nhom cung luc va nho qua localStorage; bam ten nhom dang dong
+      // thi mo nhom VA di toi trang dau cua nhom (1 lan bam la toi). Bam nhom dang mo thi dong lai.
+      openList: (() => { try { const v = JSON.parse(localStorage.getItem("friday.rail.open") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } })(),
+      _saveOpen() { try { localStorage.setItem("friday.rail.open", JSON.stringify(this.openList)); } catch (e) {} },
+      isOpen(label) { return this.openGroup === label || this.openList.includes(label); },
+      toggleGroup(label) {
+        if (this.isOpen(label)) {
+          this.openList = this.openList.filter(l => l !== label);
+          if (this.openGroup === label) this.openGroup = null;
+        } else {
+          const labels = this.groups.map(x => x.label);
+          this.openList = this.openList.filter(l => labels.includes(l));   // bo nhan cu (ma i18n chua dich, doi ngon ngu)
+          const keep = labels.includes(this.openGroup) && !this.openList.includes(this.openGroup) ? [this.openGroup] : [];
+          this.openList = this.openList.concat(keep, [label]);
+          const g = this.groups.find(x => x.label === label);
+          const first = g && g.items.find(it => !it.launch);
+          if (first && !g.items.some(it => it.id === this.active)) this.go(first.id);
+        }
+        this._saveOpen();
+      },
       toggleCollapsed() {   // thu/mở sidebar: thu → chỉ còn icon; mở → đầy chữ. Nhớ lựa chọn qua localStorage.
         this.collapsed = !this.collapsed;
         try { localStorage.setItem("javis_rail_collapsed", this.collapsed ? "1" : "0"); } catch (e) {}
@@ -9406,6 +9424,7 @@
         const item = RAIL_ITEMS.find(i => i.id === id);
         if (item && item.launch) { item.launch(); recomputeGraph(); return; }  // launcher: không đổi view
         const gl = groupLabelOf(id); if (gl) this.openGroup = gl;   // giữ nhóm chứa mục vừa mở luôn bung ra
+        if (gl && !this.openList.includes(gl)) { this.openList = this.openList.concat([gl]); this._saveOpen(); }   // FRIDAY: khong tu dong nhom khac
         navigateTo(id);
       },
     });

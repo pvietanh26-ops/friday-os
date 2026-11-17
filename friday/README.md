@@ -3,6 +3,10 @@
 Hệ điều hành AI riêng của anh Việt Anh, tách từ **Javis OS** (tác giả Nguyễn Minh Quý, giấy phép MIT; giữ
 nguyên file `LICENSE` ghi tên tác giả gốc như giấy phép yêu cầu).
 
+**Giấy phép:** cả FRIDAY OS dùng giấy phép MIT, ai cũng được dùng, sửa, chia sẻ, kể cả dùng để kinh doanh, chỉ cần
+giữ nguyên file `LICENSE`. File đó có hai dòng bản quyền: dòng của tác giả gốc Javis OS và dòng
+`Phạm Việt Anh (FRIDAY OS)` cho phần làm thêm. Dòng thứ hai được `rebrand.py` tự thêm lại sau mỗi lần cập nhật bản tác giả.
+
 Mọi khác biệt so với bản gốc nằm trong thư mục này và được **script tự áp lại**, nên lấy bản mới của tác giả
 về vẫn giữ được FRIDAY.
 
@@ -13,7 +17,7 @@ về vẫn giữ được FRIDAY.
 | `rebrand.py` | Đổi chữ hiển thị Javis → Friday, đổi màu cam viết cứng sang vàng, chèn bảng màu, vá vài chỗ nhỏ. Chạy lại bao nhiêu lần cũng được. |
 | `theme.css` | Bảng màu Trusted Mentor: mực tàu (tối), giấy kem (sáng), vàng `#B49060`; toàn bộ giao diện font Be Vietnam Pro. |
 | `make_logo.py` | Vẽ logo từ vòng bút lông Trusted Mentor: chữ FRIDAY (biểu tượng app cỡ lớn) và chữ F (mọi chỗ nhỏ trong app). |
-| `brand/` | Logo đã vẽ: `logo-tile.png` (FRIDAY, nền giấy kem), `logo-mark.png` (FRIDAY, nền trong), `logo-f-*.png` (chữ F). |
+| `brand/` | Logo đã vẽ: `logo-tile.png` (FRIDAY, nền giấy kem), `logo-mark.png` (FRIDAY, nền trong), `logo-f-*.png` (chữ F). `brand/dashboard/` là các file chép đè vào `dashboard/` (logo, `friday-welcome.js`: màn chào và 4 gợi ý khi khung chat trống). |
 | `make_app.sh` | Dựng app `FRIDAY OS.app` (biểu tượng logo FRIDAY) và cài vào Applications: bấm là bật FRIDAY và mở cửa sổ riêng. Chuyển thư mục FRIDAY OS đi chỗ khác thì chạy lại. |
 | `update.sh` | Cập nhật lên bản mới của tác giả mà không xung đột (xem dưới). |
 | `tests.patch` | Các bài kiểm thử đã chỉnh cho khớp FRIDAY (đòi chữ "Friday" thay "Javis", linh vật tắt mặc định). |

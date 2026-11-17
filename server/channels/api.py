@@ -152,8 +152,8 @@ def account_for_key(raw: str) -> Optional[dict]:
 
 async def verify_token(token: str) -> dict:
     """kind="bot" contract. This channel takes no pasted token: the key is generated on Save."""
-    return {"ok": False, "error": localefmt.chu("Kênh API nội bộ không dùng token dán vào: Javis tự sinh khoá khi lưu.",
-                                                "The internal API channel takes no pasted token: Javis generates the key on Save.")}
+    return {"ok": False, "error": localefmt.chu("Kênh API nội bộ không dùng token dán vào: Friday tự sinh khoá khi lưu.",
+                                                "The internal API channel takes no pasted token: Friday generates the key on Save.")}
 
 
 # ============================================================
