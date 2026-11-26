@@ -166,7 +166,7 @@ ok "$("$PYTHON_BIN" --version) ($PYTHON_BIN)"
 # --- 2. system deps: git, ripgrep, ffmpeg (best-effort) ---
 log "Installing system deps (git, ripgrep, ffmpeg)..."
 if command -v apt-get >/dev/null 2>&1; then
-  $SUDO apt-get install -y git ripgrep ffmpeg curl >/dev/null 2>&1 || warn "some deps skipped"
+  $SUDO apt-get install -y git ripgrep ffmpeg curl python3-venv >/dev/null 2>&1 || warn "some deps skipped"
 elif command -v dnf >/dev/null 2>&1; then
   $SUDO dnf install -y git ripgrep ffmpeg curl >/dev/null 2>&1 || warn "some deps skipped"
 elif command -v brew >/dev/null 2>&1; then

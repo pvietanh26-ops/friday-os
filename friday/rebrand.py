@@ -363,6 +363,12 @@ PATCHES = [
      '<link rel="manifest" href="/static/manifest.json?v=5">',
      '<link rel="manifest" href="/static/manifest.json?v=105">',   # so (test doi so >= 3), cao hon ban goc de bo dem cu
      "bo nho dem manifest"),
+    # Ubuntu 24.04 trang (Hostinger) khong co python3-venv: install.sh chet o buoc tao .venv
+    # ("ensurepip is not available"). Gap khi dua FRIDAY len VPS 26/11/2026.
+    ("install.sh",
+     '$SUDO apt-get install -y git ripgrep ffmpeg curl >/dev/null',
+     '$SUDO apt-get install -y git ripgrep ffmpeg curl python3-venv >/dev/null',
+     "cai python3-venv tren Ubuntu trang"),
 ]
 
 
