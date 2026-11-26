@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<script>if (!location.pathname.endsWith("/")) location.replace(location.pathname + "/" + location.search);</script>
+<title>Hộp duyệt Fanpage - FRIDAY</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="dau">
+  <div class="dau-trong">
+    <div class="dong-dau">
+      <h1>Hộp duyệt Fanpage</h1>
+      <span class="phu" id="nao"></span>
+      <span class="khoang"></span>
+      <span class="huy-hieu" id="fb-trang-thai"><span class="cham-tron"></span><span>Facebook</span></span>
+      <span class="huy-hieu" id="tu-duyet-trang-thai"><span class="cham-tron"></span><span>Tự duyệt</span></span>
+    </div>
+    <nav class="the-tab" role="tablist" aria-label="Nhóm bài">
+      <button role="tab" data-tab="cho" aria-selected="true">Chờ duyệt<span class="so" id="so-cho">0</span></button>
+      <button role="tab" data-tab="hen" aria-selected="false">Đã hẹn giờ<span class="so" id="so-hen">0</span></button>
+      <button role="tab" data-tab="dang" aria-selected="false">Đã đăng<span class="so" id="so-dang">0</span></button>
+      <button role="tab" data-tab="loai" aria-selected="false">Đã loại<span class="so" id="so-loai">0</span></button>
+      <button role="tab" data-tab="cai" aria-selected="false">Cài đặt</button>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="thanh-loc" id="loc-trang" aria-label="Lọc theo trang"></div>
+  <div id="ds" aria-live="polite"></div>
+</main>
+
+<div class="thanh-chon" id="thanh-chon">
+  <span id="so-chon">0 bài đã chọn</span>
+  <button class="nut chinh" id="duyet-nhieu">Duyệt các bài đã chọn</button>
+  <button class="nut" id="bo-chon">Bỏ chọn</button>
+</div>
+
+<dialog id="hop-ly-do">
+  <form method="dialog" id="form-ly-do">
+    <h3 id="ly-do-tieu-de">Loại bài</h3>
+    <label for="ly-do-nhom" class="phu">Nhóm lý do</label>
+    <select id="ly-do-nhom" required></select>
+    <label for="ly-do-chu" class="phu">Lý do cụ thể (Friday học từ câu này cho lần viết sau)</label>
+    <textarea id="ly-do-chu" required minlength="3" placeholder="Ví dụ: mở bài còn sáo, chưa nói đúng vấn đề người đọc"></textarea>
+    <div class="dieu-khien">
+      <button class="nut chinh" value="ok" id="ly-do-ok">Xác nhận</button>
+      <button class="nut" value="huy" formnovalidate>Huỷ</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="hop-xac-nhan">
+  <form method="dialog">
+    <h3 id="xac-nhan-tieu-de">Xác nhận</h3>
+    <p id="xac-nhan-chu"></p>
+    <div class="dieu-khien">
+      <button class="nut chinh" value="ok">Đồng ý</button>
+      <button class="nut" value="huy">Huỷ</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="hop-anh" class="hop-anh"><form method="dialog"><button style="all:unset;cursor:zoom-out"><img id="anh-lon" alt="Ảnh bài phóng to"></button></form></dialog>
+<div class="thong-bao" id="thong-bao" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>

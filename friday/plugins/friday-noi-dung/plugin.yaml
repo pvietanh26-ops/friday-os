@@ -1,0 +1,16 @@
+name: Nội dung và duyệt
+name_en: "Content review and publishing"
+slug: friday-noi-dung
+version: 1.0.0
+description: "Hộp duyệt bài Fanpage của FRIDAY: kiểm bài bằng mã theo trang DNA, chấm điểm, anh duyệt/sửa/loại trên trang riêng, hẹn giờ đăng bằng chính Facebook, bình luận link, chụp số liệu 1h/6h/24h/72h, ghép chữ đúng dấu lên ảnh. Tự duyệt có công tắc, mặc định tắt."
+description_en: "FRIDAY's Fanpage review inbox: code checks against the DNA page, scoring, approve/edit/reject on its own page, Facebook-native scheduling, link comment, metrics at 1h/6h/24h/72h, correct-diacritic text on images. Auto-approve exists but is off by default."
+author: FRIDAY OS (Phạm Việt Anh)
+enabled: false
+min_mode: safe
+page: ""
+tools:
+  - noidung_kiem
+  - hopduyet_them
+  - hopduyet_xem
+  - anh_ghep_chu
+hooks: []

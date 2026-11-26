@@ -21,6 +21,10 @@ về vẫn giữ được FRIDAY.
 | `make_app.sh` | Dựng app `FRIDAY OS.app` (biểu tượng logo FRIDAY) và cài vào Applications: bấm là bật FRIDAY và mở cửa sổ riêng. Chuyển thư mục FRIDAY OS đi chỗ khác thì chạy lại. |
 | `update.sh` | Cập nhật lên bản mới của tác giả mà không xung đột (xem dưới). |
 | `tests.patch` | Các bài kiểm thử đã chỉnh cho khớp FRIDAY (đòi chữ "Friday" thay "Javis", linh vật tắt mặc định). |
+| `plugins/` | Plugin riêng của FRIDAY (tính năng thêm mà không sửa lõi). `plugins/cai-dat.sh` chạy test rồi chép từng plugin sang `server/plugins/` (thư mục plugin toàn cục, git bỏ qua), giữ trạng thái bật/tắt anh đã chọn; `update.sh` tự gọi script này sau mỗi lần cập nhật. |
+| `plugins/friday-noi-dung/` | Plugin "Nội dung và duyệt": hộp duyệt bài Fanpage `/ext/friday-noi-dung/`, kiểm bài bằng mã theo trang `wiki/DNA và sản phẩm.md` của não, tự duyệt theo điểm (mặc định tắt), hẹn giờ đăng bằng chính Facebook, bình luận link, số liệu sau đăng, ghép chữ đúng dấu lên ảnh. Test: `bash friday/plugins/cai-dat.sh --kiem`. |
+
+Tính năng mới đặt trong plugin vì `update.sh` thay NGUYÊN mã lõi bằng bản của tác giả: sửa thẳng vào `server/` hay `dashboard/` sẽ mất ở lần cập nhật sau.
 
 ## Những gì CỐ Ý không đổi
 

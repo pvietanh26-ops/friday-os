@@ -66,4 +66,8 @@ trap - ERR
 if [ -x .venv/bin/pip ]; then
   .venv/bin/pip install -q -r requirements.txt || echo "!! Cai thu vien Python loi: chay lai lenh nay khi co mang."
 fi
+# 6. Cai lai plugin rieng cua FRIDAY (friday/plugins/) vao server/plugins/, giu trang thai bat/tat.
+if [ -f friday/plugins/cai-dat.sh ]; then
+  bash friday/plugins/cai-dat.sh || echo "!! Cai plugin rieng cua FRIDAY loi: chay lai 'bash friday/plugins/cai-dat.sh' de xem."
+fi
 echo "OK Da cap nhat FRIDAY OS len ${VER}. Khoi dong lai FRIDAY de dung ban moi."
