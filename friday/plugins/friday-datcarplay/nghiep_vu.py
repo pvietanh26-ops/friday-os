@@ -1,0 +1,557 @@
+"""Nghiệp vụ CRM DatCarPlay: danh sách khách kèm tiến độ, xem chat, sửa hồ sơ, soạn nháp bằng AI, gửi tin, gửi media,
+đối soát mã anh Luyện, doanh thu, vòng nền và dòng gợi ý cho AI.
+
+Mọi chỗ chạm lõi FRIDAY đi qua `self.cong` (cong.CongThat, hoặc bản giả khi kiểm thử).
+"""
+from __future__ import annotations
+
+import re
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from . import doanh_thu as dt
+from . import pheu, trich
+from .cong import LoiCong, tk_key
+from .kho import DONG_XE, KET_QUA, USB, Kho, KhongThay, LoiKho
+from .lich import da_qua_gio, hom_nay, khoang_ky, khoang_ngay, la_ngay, ngay_cua
+
+MAX_CHU = 2000
+IM_TRUOC_KHI_SOAN = 40          # giây khách im rồi AI mới soạn (khách hay nhắn nhiều tin liền)
+CHI_SOAN_TIN_TRONG = 6 * 3600   # không soạn cho tin cũ hơn 6 giờ (lần đầu bật, tránh soạn hàng loạt)
+GAN_BOT_MOI = 300
+LOAI_MEDIA = {".mp4": "video", ".mov": "video", ".jpg": "anh", ".jpeg": "anh", ".png": "anh", ".webp": "anh"}
+TRAN_MEDIA = {"video": 100 * 1024 * 1024, "anh": 10 * 1024 * 1024}
+_DUONG_MAY = re.compile(r"(?:/opt/|/home/|/Users/|/root/|/tmp/|/var/|[A-Za-z]:\\)\S+")
+_DANG_GUI: set = set()          # hội thoại đang gửi (chặn hai lượt gửi chồng nhau)
+
+BO_LOC = {
+    "tat_ca": "Tất cả", "moi": "Mới", "cho_vin": "Chờ VIN", "cho_usb": "Chờ USB", "can_nhac": "Cần nhắc USB",
+    "cho_cai": "Chờ cài", "chua_thu": "Chưa thu tiền", "da_thu": "Đã thu", "that_bai": "Không cài được",
+    "an": "Đã ẩn",
+}
+
+
+class NghiepVu:
+    def __init__(self, kho: Kho, cong, thu_muc_media: Path, now=time.time):
+        self.kho = kho
+        self.cong = cong
+        self.media_dir = Path(thu_muc_media)
+        self.now = now
+        self._lan_gan_bot = 0.0
+
+    # ---------- cấu hình ----------
+    def cd(self) -> dict:
+        return self.kho.cai_dat()
+
+    def _conn(self) -> str:
+        c = str(self.cd().get("conn_id") or "")
+        if not c:
+            raise LoiKho("Chưa chọn nick Zalo cho CRM (trang quản trị).")
+        return c
+
+    def _hop_le(self, conv: Optional[dict], cd: dict) -> bool:
+        if not conv:
+            return False
+        return (conv.get("channel_account_id") == tk_key(str(cd.get("conn_id") or ""))
+                and conv.get("chat_type") == "private"
+                and str(conv.get("external_chat_id") or "") not in ({str(cd.get("luyen_chat") or "")}
+                                                                     | {str(x) for x in cd.get("bo_qua_chat") or []}))
+
+    def lay_chat(self, cid: Any, cho_an: bool = False) -> tuple:
+        """(hội thoại, hồ sơ khách) nếu cid là chat riêng hợp lệ của nick Đạt Carplay; KhongThay nếu không."""
+        try:
+            cid = int(cid)
+        except (TypeError, ValueError):
+            raise KhongThay("không có cuộc chat này")
+        cd = self.cd()
+        conv = self.cong.chi_tiet(cid)
+        if not self._hop_le(conv, cd):
+            raise KhongThay("không có cuộc chat này")
+        k = self.kho.dam_bao_khach(conv["channel_account_id"], str(conv["external_chat_id"]), cid,
+                                   str(conv.get("title") or ""))
+        if k["an"] and not cho_an:
+            raise KhongThay("không có cuộc chat này")
+        return conv, k
+
+    # ---------- danh sách ----------
+    @staticmethod
+    def _nhap(conv: dict) -> Optional[dict]:
+        d = ((conv or {}).get("metadata") or {}).get("draft")
+        if not isinstance(d, dict) or not str(d.get("text") or "").strip():
+            return None
+        return {"text": str(d["text"]), "ts": float(d.get("ts") or 0),
+                "for_message_id": int(d.get("for_message_id") or 0)}
+
+    def ds_khach(self, loc: str = "tat_ca", q: str = "") -> dict:
+        cd = self.cd()
+        conn = self._conn()
+        now = self.now()
+        co_ma = self.kho.khach_co_ma()
+        ra, dem = [], {k: 0 for k in BO_LOC}
+        qq = str(q or "").strip().lower()
+        for conv in self.cong.ds_chat(conn, 200):
+            if not self._hop_le(conv, cd):
+                continue
+            k = self.kho.dam_bao_khach(conv["channel_account_id"], str(conv["external_chat_id"]), int(conv["id"]),
+                                       str(conv.get("title") or ""))
+            gd = pheu.giai_doan(k)
+            nhac = pheu.can_nhac_usb(k, float(conv.get("last_message_at") or 0), now, cd)
+            nhan = {"tat_ca", gd} | ({"can_nhac"} if nhac else set()) | ({"chua_thu"} if gd == "da_cai" else set())
+            if k["an"]:
+                nhan = {"an"}
+            for n in nhan:
+                if n in dem:
+                    dem[n] += 1
+            if loc not in nhan:
+                continue
+            if qq and qq not in str(k.get("ten") or conv.get("title") or "").lower() and qq not in (k.get("vin") or "").lower():
+                continue
+            nh = self._nhap(conv)
+            ra.append({
+                "id": int(conv["id"]), "ten": str(conv.get("title") or k.get("ten") or ""),
+                "tin_cuoi": _sach(str(conv.get("last_message") or ""))[:160],
+                "luc": float(conv.get("last_message_at") or 0),
+                "ai_nhan_cuoi": str(conv.get("last_sender_type") or ""),
+                "chua_doc": int(conv.get("unread_count") or 0),
+                "dong_xe": k["dong_xe"], "nam_xe": k["nam_xe"], "co_vin": bool(k["vin"]), "co_ma": k["id"] in co_ma,
+                "usb": k["usb"], "giai_doan": gd, "can_nhac": nhac, "co_nhap": bool(nh),
+                "tu_dong": k["tu_dong"],
+            })
+        return {"ds": ra, "dem": dem, "bo_loc": BO_LOC, "giai_doan": pheu.GIAI_DOAN}
+
+    # ---------- một cuộc chat ----------
+    def chat(self, cid: Any, after_id: int = 0, before_id: int = 0) -> dict:
+        conv, k = self.lay_chat(cid, cho_an=True)
+        tin = self.cong.tin_nhan(int(conv["id"]), limit=60, before_id=int(before_id or 0), after_id=int(after_id or 0))
+        nh = self._nhap(conv)
+        if nh:
+            # Nháp cũ: đã có câu trả lời (anh Đạt nhắn từ điện thoại hoặc gửi từ đây) mới hơn nháp.
+            moi_nhat = max((float(m.get("created_at") or 0) for m in tin if m.get("sender_type") in ("human", "ai")),
+                           default=0)
+            nh["cu"] = moi_nhat > nh["ts"]
+        cd = self.cd()
+        return {
+            "id": int(conv["id"]), "ten": str(conv.get("title") or k.get("ten") or ""),
+            "tin": [_tin_ra(m) for m in tin], "nhap": nh,
+            "khach": _khach_ra(k), "giai_doan": pheu.giai_doan(k),
+            "co_ma": k["id"] in self.kho.khach_co_ma(),
+            "co_bot": bool(conv.get("bot_id")),
+            "can_nhac": pheu.can_nhac_usb(k, float(conv.get("last_message_at") or 0), self.now(), cd),
+        }
+
+    def luu_khach(self, cid: Any, d: Dict[str, Any]) -> dict:
+        _conv, k = self.lay_chat(cid, cho_an=True)
+        thay: Dict[str, Any] = {}
+        if "dong_xe" in d:
+            v = str(d.get("dong_xe") or "")
+            if v and v not in DONG_XE:
+                raise LoiKho("Dòng xe không hợp lệ.")
+            thay["dong_xe"] = v
+        if "nam_xe" in d:
+            v = d.get("nam_xe")
+            if v in (None, ""):
+                thay["nam_xe"] = None
+            else:
+                try:
+                    v = int(v)
+                except (TypeError, ValueError):
+                    raise LoiKho("Năm xe phải là số.")
+                if not 2000 <= v <= 2030:
+                    raise LoiKho("Năm xe từ 2000 đến 2030.")
+                thay["nam_xe"] = v
+        if "vin" in d:
+            v = re.sub(r"[\s\-.]", "", str(d.get("vin") or "")).upper()
+            if v and not trich._hop_le_vin(v):
+                raise LoiKho("VIN phải đủ 17 ký tự chữ và số (không có I, O, Q).")
+            thay["vin"] = v
+        if "usb" in d:
+            if d.get("usb") not in USB:
+                raise LoiKho("Trạng thái USB không hợp lệ.")
+            thay["usb"] = d["usb"]
+        if "ket_qua" in d:
+            if d.get("ket_qua") not in KET_QUA:
+                raise LoiKho("Kết quả không hợp lệ.")
+            thay["ket_qua"] = d["ket_qua"]
+        if "so_tien" in d:
+            v = d.get("so_tien")
+            if v in (None, ""):
+                thay["so_tien"] = None
+            else:
+                try:
+                    v = int(str(v).replace(".", "").replace(",", "").strip())
+                except ValueError:
+                    raise LoiKho("Số tiền phải là số.")
+                if not 0 <= v <= 1_000_000_000:
+                    raise LoiKho("Số tiền không hợp lệ.")
+                thay["so_tien"] = v
+        if "da_thu" in d:
+            thay["da_thu"] = bool(d.get("da_thu"))
+        for o in ("ngay_thu", "ngay_cai"):
+            if o in d:
+                v = str(d.get(o) or "")
+                if v and not la_ngay(v):
+                    raise LoiKho("Ngày không hợp lệ.")
+                thay[o] = v
+        if "ghi_chu" in d:
+            thay["ghi_chu"] = str(d.get("ghi_chu") or "")[:1000]
+        # Điền sẵn cho tiện: đánh dấu đã cài thì ghi ngày cài và giá bán mặc định; tick đã thu thì ghi ngày thu.
+        hn = hom_nay(self.now())
+        ket_qua = thay.get("ket_qua", k["ket_qua"])
+        if ket_qua == "da_cai" and not thay.get("ngay_cai", k["ngay_cai"]):
+            thay["ngay_cai"] = hn
+        if ket_qua == "da_cai" and thay.get("so_tien", k["so_tien"]) is None:
+            gia = self.cd().get("gia_ban")
+            if isinstance(gia, (int, float)) and gia > 0:
+                thay["so_tien"] = int(gia)
+        if thay.get("da_thu", k["da_thu"]) and not thay.get("ngay_thu", k["ngay_thu"]):
+            thay["ngay_thu"] = hn
+        k2 = self.kho.sua_khach(k["id"], thay, tay=True)
+        if k2.get("vin"):
+            self.kho.ghep_tu_dong(k2["vin"], k2["id"])
+        return {"khach": _khach_ra(k2), "giai_doan": pheu.giai_doan(k2)}
+
+    def an_khach(self, cid: Any, an: bool) -> dict:
+        _conv, k = self.lay_chat(cid, cho_an=True)
+        self.kho.dat_cot(k["id"], an=1 if an else 0)
+        return {"ok": True}
+
+    # ---------- AI soạn, gửi ----------
+    async def soan(self, cid: Any, kieu: str = "thuong", ai: str = "") -> dict:
+        conv, _k = self.lay_chat(cid)
+        if not conv.get("bot_id"):
+            raise LoiKho("Nick này chưa có bot gắn (trang quản trị), nên AI chưa soạn được.")
+        chi_dan = str(self.cd().get("loi_nhac_usb") or "") if kieu == "nhac_usb" else ""
+        try:
+            r = await self.cong.ai_soan(int(conv["id"]), chi_dan)
+        except LoiCong as e:
+            raise LoiKho(str(e))
+        self.kho.ghi_viec("soan", int(conv["id"]), kieu, "ok" if r.get("ok") else str(r.get("error") or "")[:200])
+        if not r.get("ok"):
+            raise LoiKho(_loi_soan(r))
+        if r.get("silent"):
+            return {"ok": True, "text": "", "im_lang": True}
+        return {"ok": True, "text": str(r.get("text") or "")}
+
+    async def gui(self, cid: Any, req_id: str, text: str, loai: str, nhac_usb: bool = False, ai: str = "") -> dict:
+        conv, k = self.lay_chat(cid)
+        text = str(text or "").strip()
+        if not text:
+            raise LoiKho("Tin trống.")
+        if len(text) > MAX_CHU:
+            raise LoiKho(f"Tin dài quá {MAX_CHU} ký tự.")
+        if loai not in ("nhap", "tay"):
+            raise LoiKho("Kiểu gửi không hợp lệ.")
+        req_id = _req(req_id)
+        cid = int(conv["id"])
+        if not self.kho.giu_req(req_id, ai, "gui_" + loai, cid, text[:200]):
+            return {"ok": True, "trung": True, "ket_qua": self.kho.ket_qua_req(req_id)}
+        if cid in _DANG_GUI:
+            self.kho.xong_req(req_id, "bo: dang gui tin khac")
+            raise LoiKho("Đang gửi một tin khác cho khách này, đợi vài giây.")
+        _DANG_GUI.add(cid)
+        try:
+            try:
+                r = await (self.cong.gui_nhap(cid, text) if loai == "nhap" else self.cong.gui_tay(cid, text))
+            except LoiCong as e:
+                self.kho.xong_req(req_id, "loi: " + str(e))
+                raise LoiKho(str(e))
+        finally:
+            _DANG_GUI.discard(cid)
+        if not r.get("ok"):
+            self.kho.xong_req(req_id, "loi: " + str(r.get("error") or ""))
+            raise LoiKho("Chưa gửi được: " + str(r.get("error") or "lỗi không rõ"))
+        self.kho.xong_req(req_id, "ok")
+        if nhac_usb:
+            self.kho.dat_cot(k["id"], lan_nhac_cuoi=self.now(), so_lan_nhac=int(k.get("so_lan_nhac") or 0) + 1)
+        return {"ok": True}
+
+    async def bo_nhap(self, cid: Any) -> dict:
+        conv, _k = self.lay_chat(cid)
+        try:
+            r = await self.cong.bo_nhap(int(conv["id"]))
+        except LoiCong as e:
+            raise LoiKho(str(e))
+        return {"ok": bool(r.get("ok"))}
+
+    def tep_media(self, mid: Any) -> tuple:
+        try:
+            m = self.kho.media(int(mid))
+        except (TypeError, ValueError):
+            m = None
+        if not m:
+            raise KhongThay("không có file này")
+        goc = self.media_dir.resolve()
+        p = (goc / str(m["tep"])).resolve()
+        if goc not in p.parents or not p.is_file():
+            raise KhongThay("không có file này")
+        return m, p
+
+    async def gui_media(self, cid: Any, req_id: str, mid: Any, ai: str = "") -> dict:
+        conv, _k = self.lay_chat(cid)
+        m, p = self.tep_media(mid)
+        req_id = _req(req_id)
+        cid = int(conv["id"])
+        if not self.kho.giu_req(req_id, ai, "gui_media", cid, m["ten"]):
+            return {"ok": True, "trung": True, "ket_qua": self.kho.ket_qua_req(req_id)}
+        if cid in _DANG_GUI:
+            self.kho.xong_req(req_id, "bo: dang gui tin khac")
+            raise LoiKho("Đang gửi một tin khác cho khách này, đợi vài giây.")
+        _DANG_GUI.add(cid)
+        try:
+            ok, loi = await self.cong.gui_tep(str(self.cd()["conn_id"]), str(conv["external_chat_id"]), p,
+                                              m["loai"] == "anh")
+        finally:
+            _DANG_GUI.discard(cid)
+        self.kho.xong_req(req_id, "ok" if ok else "loi: " + loi)
+        if not ok:
+            raise LoiKho("Chưa gửi được file: " + (loi or "lỗi không rõ"))
+        return {"ok": True}
+
+    # ---------- media (trang quản trị) ----------
+    def them_media(self, ten_goc: str, nguon: Path) -> dict:
+        duoi = Path(str(ten_goc or "")).suffix.lower()
+        loai = LOAI_MEDIA.get(duoi)
+        if not loai:
+            raise LoiKho("Chỉ nhận video .mp4, .mov hoặc ảnh .jpg, .png, .webp.")
+        co = Path(nguon).stat().st_size
+        if co <= 0 or co > TRAN_MEDIA[loai]:
+            raise LoiKho(f"File {loai} quá lớn (tối đa {TRAN_MEDIA[loai] // (1024 * 1024)} MB).")
+        self.media_dir.mkdir(parents=True, exist_ok=True)
+        tep = uuid.uuid4().hex + duoi
+        Path(nguon).replace(self.media_dir / tep)
+        ten = Path(str(ten_goc)).stem[:80] or loai
+        return {"id": self.kho.them_media(loai, ten, tep), "loai": loai, "ten": ten}
+
+    def xoa_media(self, mid: Any) -> dict:
+        m = self.kho.xoa_media(int(mid))
+        if m:
+            p = (self.media_dir / str(m["tep"])).resolve()
+            if self.media_dir.resolve() in p.parents and p.is_file():
+                p.unlink()
+        return {"ok": bool(m)}
+
+    def ds_media(self) -> List[dict]:
+        return [{"id": m["id"], "loai": m["loai"], "ten": m["ten"]} for m in self.kho.ds_media()]
+
+    # ---------- đối soát, doanh thu ----------
+    async def doi_soat_ngay(self, ngay: str) -> dict:
+        cd = self.cd()
+        conn = self._conn()
+        luyen = str(cd.get("luyen_chat") or "")
+        if not luyen:
+            raise LoiKho("Chưa chọn chat anh Luyện (trang quản trị).")
+        if not la_ngay(ngay) or ngay > hom_nay(self.now()):
+            raise LoiKho("Ngày không hợp lệ.")
+        if not self.kho.nhan_doi_soat(ngay):
+            return {"ok": False, "dang_chay": True}
+        dau, cuoi = khoang_ngay(ngay)
+        try:
+            tin_kho: List[dict] = []
+            cid = self.cong.conversation_id_of(conn, luyen)
+            if cid:
+                truoc = 0
+                for _ in range(30):
+                    trang = self.cong.tin_nhan(cid, limit=200, before_id=truoc)
+                    if not trang:
+                        break
+                    tin_kho.extend(trang)
+                    if float(trang[0].get("created_at") or 0) < dau:
+                        break
+                    truoc = int(trang[0]["id"])
+            thieu = False
+            try:
+                tin_zalo, du = await self.cong.lich_su(conn, luyen, int(dau * 1000), int(cuoi * 1000) - 1)
+                thieu = not du
+            except Exception as e:      # noqa: BLE001 - Zalo lỗi thì vẫn đối soát bằng kho, đánh dấu có thể thiếu
+                tin_zalo, thieu = [], True
+                print(f"[friday-datcarplay] đọc lịch sử Zalo lỗi: {type(e).__name__}: {e}")
+            tin = dt.tin_cua_ngay(tin_kho, tin_zalo, dau, cuoi)
+            kieu = str(cd.get("kieu_ma") or "vin")
+            so_ma = so_anh = 0
+            tk = tk_key(conn)
+            for m in tin:
+                if m["message_type"] in ("image", "photo"):
+                    so_anh += 1
+                for ma in trich.tach_ma(m["text"], kieu):
+                    if self.kho.them_ma(ma, m["khoa"], m["created_at"], ngay_cua(m["created_at"])):
+                        so_ma += 1
+                    ung = self.kho.khach_theo_vin(tk, ma)
+                    if len(ung) == 1:
+                        self.kho.ghep_tu_dong(ma, ung[0]["id"])
+            self.kho.xong_doi_soat(ngay, len(tin), so_ma, so_anh, thieu)
+            return {"ok": True, "ngay": ngay, "so_tin": len(tin), "so_ma_moi": so_ma, "so_anh": so_anh,
+                    "co_the_thieu": thieu}
+        except Exception as e:      # noqa: BLE001
+            self.kho.xong_doi_soat(ngay, 0, 0, 0, True, f"{type(e).__name__}: {e}")
+            raise
+
+    def doanh_thu(self, ky: str = "hom_nay", tu: str = "", den: str = "") -> dict:
+        cd = self.cd()
+        conn = self._conn()
+        a, b = khoang_ky(ky, self.now(), tu, den)
+        return dt.tong_hop(self.kho, tk_key(conn), a, b, cd)
+
+    def ghep_ma(self, ma_id: Any, cid: Any) -> dict:
+        kid = None
+        if cid not in (None, "", 0, "0"):
+            _conv, k = self.lay_chat(cid, cho_an=True)
+            kid = k["id"]
+        try:
+            self.kho.ghep_ma(int(ma_id), kid, tay=True)
+        except (TypeError, ValueError):
+            raise KhongThay("không có mã này")
+        return {"ok": True}
+
+    # ---------- vòng nền ----------
+    async def vong_nen(self) -> Dict[str, int]:
+        cd = self.cd()
+        conn = str(cd.get("conn_id") or "")
+        kq = {"chuyen_nhap": 0, "tu_dien": 0, "tu_soan": 0, "doi_soat": 0}
+        if not conn:
+            return kq
+        now = self.now()
+        if now - self._lan_gan_bot > GAN_BOT_MOI:
+            self._lan_gan_bot = now
+            try:
+                self.cong.gan_bot_thieu()
+            except Exception:      # noqa: BLE001
+                pass
+        ung_vien = []
+        for conv in self.cong.ds_chat(conn, 200):
+            if not self._hop_le(conv, cd):
+                continue
+            cid = int(conv["id"])
+            k = self.kho.dam_bao_khach(conv["channel_account_id"], str(conv["external_chat_id"]), cid,
+                                       str(conv.get("title") or ""))
+            # Lá chắn: chat riêng của nick này luôn ở chế độ "A.I. soạn", lỡ bot bị bật cũng không tự gửi.
+            if conv.get("mode") == "ai":
+                self.cong.dat_che_do(cid, "draft")
+                kq["chuyen_nhap"] += 1
+            if k["an"]:
+                continue
+            kq["tu_dien"] += self._tu_dien(cid, k)
+            if (conv.get("last_sender_type") == "customer" and conv.get("bot_id")
+                    and IM_TRUOC_KHI_SOAN <= now - float(conv.get("last_message_at") or 0) <= CHI_SOAN_TIN_TRONG):
+                ung_vien.append((float(conv.get("last_message_at") or 0), cid, k, conv))
+        if cd.get("tu_soan") and ung_vien:
+            tran = int(cd.get("tran_nhap_moi_gio") or 20)
+            if self.kho.dem_viec("tu_soan", now - 3600) < tran:
+                for _luc, cid, k, conv in sorted(ung_vien, key=lambda x: x[0]):
+                    lcm = self.cong.last_customer_message_id(cid)
+                    nh = self._nhap(conv)
+                    if not lcm or k["ai_da_soan_cho"] == lcm or (nh and nh["for_message_id"] == lcm):
+                        continue
+                    self.kho.dat_cot(k["id"], ai_da_soan_cho=lcm)
+                    try:
+                        r = await self.cong.ai_soan(cid, "")
+                        ket = "ok" if r.get("ok") else str(r.get("error") or r.get("code") or "")[:200]
+                    except Exception as e:      # noqa: BLE001
+                        ket = f"{type(e).__name__}: {e}"[:200]
+                    self.kho.ghi_viec("tu_soan", cid, "", ket)
+                    kq["tu_soan"] += 1
+                    break       # mỗi vòng một nháp
+        hn = hom_nay(now)
+        if cd.get("luyen_chat") and da_qua_gio(now, str(cd.get("gio_doi_soat") or "22:00")):
+            ds = self.kho.doi_soat(hn)
+            if not ds or ds["trang_thai"] not in ("xong",):
+                try:
+                    r = await self.doi_soat_ngay(hn)
+                    kq["doi_soat"] = int(bool(r.get("ok")))
+                except Exception as e:      # noqa: BLE001
+                    print(f"[friday-datcarplay] đối soát tự động lỗi: {type(e).__name__}: {e}")
+        return kq
+
+    def _tu_dien(self, cid: int, k: dict) -> int:
+        tin = self.cong.tin_nhan(cid, limit=50, after_id=int(k.get("quet_den") or 0))
+        if not tin:
+            return 0
+        thay: Dict[str, Any] = {}
+        for m in tin:
+            if m.get("sender_type") != "customer":
+                continue
+            for o, v in trich.doc_tin_khach(str(m.get("text") or "")).items():
+                thay[o] = v
+        # Chỉ điền ô đang trống (VIN, xe, năm); USB chỉ tiến lên, không lùi.
+        ghi = {}
+        for o, v in thay.items():
+            if o == "usb":
+                bac = {"chua": 0, "dang_tim": 1, "san_sang": 2}
+                if bac.get(v, 0) > bac.get(k.get("usb") or "chua", 0):
+                    ghi[o] = v
+            elif not k.get(o):
+                ghi[o] = v
+        moi_nhat = max(int(m.get("id") or 0) for m in tin)
+        if moi_nhat > int(k.get("quet_den") or 0):
+            self.kho.dat_cot(k["id"], quet_den=moi_nhat)
+        if ghi:
+            k2 = self.kho.sua_khach(k["id"], ghi, tay=False)
+            if k2.get("vin"):
+                self.kho.ghep_tu_dong(k2["vin"], k2["id"])
+            return 1
+        return 0
+
+    # ---------- dòng gợi ý cho AI (hook chatbot_turn_context) ----------
+    def goi_y(self, channel: str, account_id: str, chat_id: str, chat_type: str, trial: bool) -> Optional[str]:
+        if trial or channel != "zalo_personal" or chat_type != "private":
+            return None
+        cd = self.cd()
+        conn = str(cd.get("conn_id") or "")
+        if not conn or str(account_id or "") != conn:
+            return None
+        chat = str(chat_id or "")
+        if chat in {str(cd.get("luyen_chat") or "")} | {str(x) for x in cd.get("bo_qua_chat") or []}:
+            return None
+        cid = self.cong.conversation_id_of(conn, chat)
+        if not cid:
+            return None
+        conv = self.cong.chi_tiet(cid)
+        if not self._hop_le(conv, cd):
+            return None
+        if conv.get("mode") == "ai":
+            self.cong.dat_che_do(cid, "draft")
+        k = self.kho.khach_theo_chat(tk_key(conn), chat)
+        if k and k["an"]:
+            return None
+        tin = self.cong.tin_nhan(cid, limit=6)
+        cuoi = next((m for m in reversed(tin) if m.get("sender_type") == "customer"), None)
+        return pheu.dong_goi_y(k, trich.lan_tan(str((cuoi or {}).get("text") or "")), bool(cd.get("link_nhom")))
+
+
+# ---------- tiện ích ----------
+def _sach(s: str) -> str:
+    return _DUONG_MAY.sub("[tệp]", s)
+
+
+def _tin_ra(m: dict) -> dict:
+    md = m.get("metadata") if isinstance(m.get("metadata"), dict) else {}
+    d = {"id": int(m.get("id") or 0), "ai": str(m.get("sender_type") or ""), "ten": str(m.get("sender_name") or "")[:80],
+         "chu": _sach(str(m.get("text") or ""))[:4000], "loai": str(m.get("message_type") or "text"),
+         "luc": float(m.get("created_at") or 0)}
+    url = str(md.get("image_url") or "")
+    if url.startswith("https://"):
+        d["anh"] = url[:1000]
+    return d
+
+
+def _khach_ra(k: dict) -> dict:
+    return {o: k.get(o) for o in ("dong_xe", "nam_xe", "vin", "usb", "ket_qua", "so_tien", "da_thu", "ngay_thu",
+                                  "ngay_cai", "ghi_chu", "tu_dong", "lan_nhac_cuoi", "so_lan_nhac")}
+
+
+def _req(req_id: Any) -> str:
+    s = str(req_id or "")
+    if not re.match(r"^[A-Za-z0-9_-]{8,64}$", s):
+        raise LoiKho("Thiếu mã yêu cầu, tải lại trang rồi thử lại.")
+    return s
+
+
+def _loi_soan(r: dict) -> str:
+    code = str(r.get("code") or "")
+    return {
+        "no_bot": "Nick này chưa có bot gắn (trang quản trị).",
+        "no_message": "Chưa có tin nào của khách để trả lời.",
+        "busy": "AI đang soạn cho khách này, đợi vài giây.",
+        "engine": "AI chưa soạn được, thử lại sau.",
+    }.get(code, "AI chưa soạn được: " + str(r.get("error") or code or "lỗi không rõ"))
