@@ -206,6 +206,10 @@ def dang_ky(ctx, lay_nv: Callable, lay_xt: Callable) -> None:
         return lay_nv().luu_khach(d.get("id"), {k: v for k, v in d.items() if k != "id"})
 
     @can_dang_nhap
+    async def them_khach(request, ten):
+        return lay_nv().them_khach(await _than(request))
+
+    @can_dang_nhap
     async def an(request, ten):
         d = await _than(request)
         return lay_nv().an_khach(d.get("id"), bool(d.get("an")))
@@ -275,7 +279,7 @@ def dang_ky(ctx, lay_nv: Callable, lay_xt: Callable) -> None:
                           ("api/luu-khach", luu_khach, ("POST",)), ("api/an", an, ("POST",)),
                           ("api/soan", soan, ("POST",)), ("api/gui", gui, ("POST",)),
                           ("api/bo-nhap", bo_nhap, ("POST",)), ("api/gui-media", gui_media, ("POST",)),
-                          ("api/che-do", che_do, ("POST",)),
+                          ("api/che-do", che_do, ("POST",)), ("api/them-khach", them_khach, ("POST",)),
                           ("api/doanh-thu", doanh_thu, ("GET",)), ("api/doi-soat", doi_soat, ("POST",)),
                           ("api/ghep-ma", ghep_ma, ("POST",)), ("api/cai-dat", cai_dat, ("GET", "POST")),
                           ("api/doi-mat-khau", doi_mat_khau, ("POST",))):

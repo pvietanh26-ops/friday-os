@@ -239,6 +239,88 @@ class TestNghiepVu(unittest.TestCase):
         self.assertIsNone(self.nv.goi_y("telegram", CONN, "c1", "private", False))
 
 
+class TestKhachThemTay(unittest.TestCase):
+    """Khách đã chốt ghi tay (trước khi nối Zalo), anh chốt 27/11/2026."""
+
+    def setUp(self):
+        self.mt = MoiTruong(now=ts(2026, 11, 27, 10))
+        self.nv, self.cong = self.mt.nv, self.mt.cong
+        self.cong.them_chat(1, "c1", "Anh Hùng")
+
+    def tearDown(self):
+        self.mt.don()
+
+    def test_them_hien_trong_danh_sach_va_tinh_doanh_thu(self):
+        d = self.nv.them_khach({"ten": "Anh Minh CX-5", "sdt": "0912 345 678", "dong_xe": "CX-5", "nam_xe": "2018",
+                                "ket_qua": "da_cai", "ngay_cai": "2026-11-10", "so_tien": "800.000", "da_thu": True,
+                                "ngay_thu": "2026-11-10"})
+        self.assertTrue(d["tay"])
+        self.assertTrue(str(d["id"]).startswith("t-"))
+        self.assertEqual(d["khach"]["sdt"], "0912345678")
+        ds = self.nv.ds_khach()
+        self.assertIn(d["id"], [x["id"] for x in ds["ds"]])
+        self.assertEqual(self.nv.ds_khach("da_thu")["ds"][0]["ten"], "Anh Minh CX-5")
+        self.assertEqual(self.nv.ds_khach(q="0912345")["ds"][0]["id"], d["id"])
+        dt = self.nv.doanh_thu("tu_chon", "2026-11-01", "2026-11-30")
+        self.assertEqual((dt["doanh_thu"], dt["so_ca_thanh_cong"]), (800000, 1))
+        self.assertEqual(dt["doi_chieu"]["ca_khong_ma"], [], "khách cũ không có mã thì không báo thiếu mã")
+        self.assertEqual(self.nv.doanh_thu("hom_nay")["doanh_thu"], 0, "tính theo ngày thu thật, không phải ngày nhập")
+
+    def test_sua_ho_so_va_ten(self):
+        d = self.nv.them_khach({"ten": "Anh A"})
+        kq = self.nv.luu_khach(d["id"], {"ten": "Anh An", "vin": "JM7BN327101234567"})
+        self.assertEqual((kq["khach"]["ten"], kq["khach"]["vin"]), ("Anh An", "JM7BN327101234567"))
+        with self.assertRaises(kho_mod.LoiKho):
+            self.nv.luu_khach(d["id"], {"ten": "  "})
+
+    def test_khong_gui_khong_soan_khong_doi_che_do(self):
+        d = self.nv.them_khach({"ten": "Anh B"})
+        for coro in (self.nv.gui(d["id"], "req-tay00001", "hi", "tay"), self.nv.soan(d["id"]),
+                     self.nv.bo_nhap(d["id"]), self.nv.gui_media(d["id"], "req-tay00002", 1)):
+            with self.assertRaises(kho_mod.LoiKho):
+                asyncio.run(coro)
+        with self.assertRaises(kho_mod.LoiKho):
+            self.nv.dat_che_do(d["id"], "human")
+        self.assertFalse(any(g[0] in ("gui_tay", "gui_nhap", "ai_soan", "gui_tep") for g in self.cong.goi))
+
+    def test_du_lieu_sai_khong_de_lai_ho_so_rong(self):
+        with self.assertRaises(kho_mod.LoiKho):
+            self.nv.them_khach({"ten": ""})
+        with self.assertRaises(kho_mod.LoiKho):
+            self.nv.them_khach({"ten": "Anh C", "sdt": "abc"})
+        self.assertEqual([k for k in self.mt.kho.ds_khach(TK) if k["chat"].startswith("tay:")], [])
+
+    def test_khong_xem_duoc_khach_tay_cua_nick_khac(self):
+        k = self.mt.kho.them_khach_tay("zalo_personal:nick-khac", "Khách nick khác")
+        for cid in (f"t-{k['id']}", "t-999", "t-abc", "t-"):
+            with self.assertRaises(kho_mod.KhongThay):
+                self.nv.chat(cid)
+
+    def test_an_khach_tay(self):
+        d = self.nv.them_khach({"ten": "Anh D"})
+        self.nv.an_khach(d["id"], True)
+        self.assertNotIn(d["id"], [x["id"] for x in self.nv.ds_khach()["ds"]])
+        self.assertIn(d["id"], [x["id"] for x in self.nv.ds_khach("an")["ds"]])
+
+    def test_nang_cap_kho_cu_them_cot_sdt(self):
+        import sqlite3
+        duong = self.mt.goc / "cu.sqlite3"
+        db = sqlite3.connect(str(duong))
+        db.execute("CREATE TABLE khach (id INTEGER PRIMARY KEY AUTOINCREMENT, tk TEXT NOT NULL, chat TEXT NOT NULL,"
+                   " conv_id INTEGER NOT NULL DEFAULT 0, ten TEXT NOT NULL DEFAULT '', dong_xe TEXT NOT NULL DEFAULT '',"
+                   " nam_xe INTEGER, vin TEXT NOT NULL DEFAULT '', usb TEXT NOT NULL DEFAULT 'chua',"
+                   " ket_qua TEXT NOT NULL DEFAULT 'dang_lam', so_tien INTEGER, da_thu INTEGER NOT NULL DEFAULT 0,"
+                   " ngay_thu TEXT NOT NULL DEFAULT '', ngay_cai TEXT NOT NULL DEFAULT '', ghi_chu TEXT NOT NULL DEFAULT '',"
+                   " an INTEGER NOT NULL DEFAULT 0, lan_nhac_cuoi REAL, so_lan_nhac INTEGER NOT NULL DEFAULT 0,"
+                   " tay TEXT NOT NULL DEFAULT '[]', tu_dong TEXT NOT NULL DEFAULT '[]', quet_den INTEGER NOT NULL DEFAULT 0,"
+                   " ai_da_soan_cho INTEGER NOT NULL DEFAULT 0, tao_luc REAL NOT NULL, cap_nhat_luc REAL NOT NULL, UNIQUE(tk, chat))")
+        db.execute("INSERT INTO khach(tk, chat, tao_luc, cap_nhat_luc) VALUES('x', 'y', 1, 1)")
+        db.commit(); db.close()
+        k2 = kho_mod.Kho(duong)
+        self.assertEqual(k2.khach_theo_chat("x", "y")["sdt"], "")
+        k2.dong()
+
+
 class TestDoiSoatDoanhThu(unittest.TestCase):
     def setUp(self):
         self.mt = MoiTruong(now=ts(2026, 11, 26, 23))
