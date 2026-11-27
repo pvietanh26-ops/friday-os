@@ -253,6 +253,24 @@ class TestCongThat(unittest.TestCase):
 
 
 class TestDangKyPlugin(unittest.TestCase):
+    def test_nap_lai_bo_module_con_cu(self):
+        import importlib.util
+        from tests._tai import GOC, TEN
+        goi()
+        luu = {k: v for k, v in sys.modules.items() if k == TEN or k.startswith(TEN + ".")}
+        cu = sys.modules[TEN + ".web"]
+        try:
+            spec = importlib.util.spec_from_file_location(TEN, str(GOC / "plugin.py"), submodule_search_locations=[str(GOC)])
+            m = importlib.util.module_from_spec(spec)
+            sys.modules[TEN] = m
+            spec.loader.exec_module(m)
+            self.assertIsNot(sys.modules[TEN + ".web"], cu, "nạp lại phải lấy web.py mới trên đĩa")
+        finally:
+            # Trả lại module cũ cho các bài kiểm thử khác (chúng giữ tham chiếu tới module đã nạp lúc đầu).
+            for k in [k for k in sys.modules if k == TEN or k.startswith(TEN + ".")]:
+                sys.modules.pop(k, None)
+            sys.modules.update(luu)
+
     def test_register_khong_co_tool_co_hook_va_trang(self):
         import tempfile
         ctx = CtxGia(tempfile.mkdtemp(prefix="fdcp-ctx-"))

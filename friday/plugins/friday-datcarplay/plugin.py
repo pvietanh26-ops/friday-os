@@ -17,6 +17,13 @@ from __future__ import annotations
 
 import threading
 
+import sys as _sys
+
+# Nạp lại plugin (tắt bật, cập nhật mã): lõi FRIDAY chạy lại file này nhưng các module con (web, nghiep_vu...)
+# còn bản cũ trong sys.modules, nên `from . import ...` sẽ lấy mã CŨ. Xoá chúng trước để luôn nạp mã mới trên đĩa.
+for _m in [_m for _m in list(_sys.modules) if _m.startswith(__name__ + ".")]:
+    _sys.modules.pop(_m, None)
+
 from . import nen, web
 from .cong import CongThat
 from .kho import Kho
