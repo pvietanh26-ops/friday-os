@@ -172,6 +172,17 @@ class TestWeb(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(self.mt.cong.conv[1]["mode"], "human")
 
+    def test_api_them_khach(self):
+        self.assertEqual(self.c.post("/ext/friday-datcarplay/api/them-khach", json={"ten": "A"}).status_code, 401)
+        r = self.c.post("/ext/friday-datcarplay/api/them-khach", headers=self.h, json={"ten": "Anh Minh", "ket_qua": "da_cai"})
+        self.assertEqual(r.status_code, 200, r.text)
+        kid = r.json()["id"]
+        r = self.c.get("/ext/friday-datcarplay/api/chat?id=" + kid, headers=self.h)
+        self.assertEqual((r.status_code, r.json()["tay"]), (200, True))
+        r = self.c.post("/ext/friday-datcarplay/api/gui", headers=self.h,
+                        json={"id": kid, "req_id": "req-tay00009", "text": "x", "loai": "tay"})
+        self.assertEqual(r.status_code, 400)
+
     def test_tai_media_quan_tri(self):
         r = self.qt.post("/ext/friday-datcarplay/qt/media", files={"tep": ("fb.mp4", b"0" * 2048, "video/mp4")})
         self.assertEqual(r.status_code, 200, r.text)

@@ -86,8 +86,9 @@
 
     const linkTrang = location.origin + BASE;
     dat(qt, 
-      el("p", { class: "chu-phu" }, "Trang của anh Đạt: ", el("b", { text: linkTrang }),
-        ". Sau này mở bằng tên miền riêng của anh Đạt."),
+      el("p", { class: "chu-phu" }, "Trang CRM: ", el("a", { href: BASE, target: "_blank", rel: "noopener", class: "lien-ket", text: linkTrang }),
+        " ", el("a", { href: BASE, target: "_blank", rel: "noopener", class: "nut nut-nho nut-chinh" }, "Mở trang CRM"),
+        ". Anh và anh Đạt đăng nhập bằng tài khoản ở mục 3."),
       muc("1. Nick Zalo và chat anh Luyện", "Nick là nick Zalo cá nhân của anh Đạt đã nối ở trang Kết nối của FRIDAY.",
         el("label", { class: "o" }, el("span", { text: "Nick Zalo" }), nick),
         el("label", { class: "o" }, el("span", { text: "Chat riêng với anh Luyện (để đếm mã)" }), luyen),

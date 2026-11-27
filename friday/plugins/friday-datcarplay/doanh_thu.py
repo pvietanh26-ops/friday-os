@@ -54,7 +54,9 @@ def tong_hop(kho: Kho, tk: str, tu: str, den: str, cd: dict) -> Dict[str, object
         else:
             chua_khop.append(g)
     co_ma = kho.khach_co_ma()
-    ca_khong_ma = [{"id": k["id"], "ten": k["ten"], "ngay_cai": k["ngay_cai"]} for k in ca_cai if k["id"] not in co_ma]
+    # Khách thêm tay (chốt trước khi có CRM) không có mã gửi anh Luyện để đối chiếu: không đưa vào danh sách này.
+    ca_khong_ma = [{"id": k["id"], "ten": k["ten"], "ngay_cai": k["ngay_cai"]} for k in ca_cai
+                   if k["id"] not in co_ma and not str(k.get("chat") or "").startswith("tay:")]
 
     ngay_doi_soat = kho.ds_doi_soat(tu, den)
     return {

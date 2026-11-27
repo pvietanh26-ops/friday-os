@@ -145,7 +145,7 @@
       oninput: (ev) => { S.q = ev.target.value; clearTimeout(o._h); o._h = setTimeout(taiDs, 300); } });
     than.append(
       el("section", { class: "cot-ds", "aria-label": "Danh sách khách" },
-        el("div", { class: "tim" }, o),
+        el("div", { class: "tim hang-tim" }, o, el("button", { class: "nut nut-chinh", onclick: moThemKhach }, "+ Thêm khách")),
         el("div", { class: "chip-loc", id: "chip-loc", role: "toolbar", "aria-label": "Lọc theo tiến độ" }),
         el("ul", { class: "ds", id: "ds" })),
       el("section", { class: "cot-chat", id: "cot-chat", "aria-label": "Cuộc chat" }));
@@ -192,7 +192,7 @@
         el("div", { class: "hang1" },
           el("span", { class: "ten", text: k.ten || "Khách" }),
           k.chua_doc ? el("span", { class: "chua-doc", text: String(k.chua_doc) }) : null,
-          el("span", { class: "gio", text: gio(k.luc) })),
+          el("span", { class: "gio", text: k.tay ? (k.ngay ? k.ngay.split("-").reverse().slice(0, 2).join("-") : "") : gio(k.luc) })),
         el("div", { class: "cuoi" + (k.ai_nhan_cuoi === "customer" ? " khach-cho" : ""),
           text: (k.ai_nhan_cuoi === "customer" ? "" : "Bạn: ") + (k.tin_cuoi || "") }),
         el("div", { class: "dai" }, theTienDo(k))))));
@@ -204,7 +204,7 @@
     const than = $("than"); than.classList.add("co-chat");
     for (const b of document.querySelectorAll(".dong-khach")) b.setAttribute("aria-current", "false");
     let d;
-    try { d = await goi("api/chat?id=" + cid); }
+    try { d = await goi("api/chat?id=" + encodeURIComponent(cid)); }
     catch (e) { bao(e.message, true); S.cid = 0; than.classList.remove("co-chat"); return; }
     S.chat = d; S.tin = d.tin;
     veChat();
@@ -219,7 +219,7 @@
   }
 
   async function lamMoiChat() {
-    if (!S.cid || S.dangGui) return;
+    if (!S.cid || S.dangGui || (S.chat && S.chat.tay)) return;
     const cuoi = S.tin.length ? S.tin[S.tin.length - 1].id : 0;
     let d;
     try { d = await goi("api/chat?id=" + S.cid + "&after_id=" + cuoi); } catch (e) { return; }
@@ -234,6 +234,18 @@
 
   function veChat() {
     const c = $("cot-chat"); const d = S.chat;
+    if (d.tay) {
+      dat(c,
+        el("div", { class: "dau-chat" },
+          el("button", { class: "nut nut-trong nut-lui", "aria-label": "Quay lại danh sách", onclick: dongChat }, "‹"),
+          el("span", { class: "ten", text: d.ten || "Khách" }),
+          el("span", { class: "the", text: "Khách thêm tay" })),
+        el("div", { class: "buoc", id: "buoc" }),
+        el("p", { class: "chu-phu ghi-tay", text: "Khách này anh thêm tay, không có chat Zalo trong CRM. Sửa hồ sơ, đánh dấu đã cài, đã thu tiền ở dưới." }),
+        veHoSo(),
+        el("div", { class: "hang-nut ghi-tay" }, el("button", { class: "nut nut-nguy", onclick: anKhach }, S.loc === "an" ? "Hiện lại" : "Ẩn khách này")));
+      veBuoc(); return;
+    }
     dat(c, 
       el("div", { class: "dau-chat" },
         el("button", { class: "nut nut-trong nut-lui", "aria-label": "Quay lại danh sách", onclick: dongChat }, "‹"),
@@ -392,6 +404,55 @@
     bao(dangAn ? "Đã hiện lại." : "Đã ẩn."); dongChat();
   }
 
+  // ---------- thêm khách (khách đã chốt ghi tay) ----------
+  function moThemKhach() {
+    const lc = S.toi.lua_chon;
+    const homNay = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+    const ten = el("input", { type: "text", maxlength: "80", required: true, placeholder: "VD: Anh Hùng CX-5" });
+    const sdt = el("input", { type: "tel", inputmode: "tel", maxlength: "20" });
+    const dongXe = el("select", {}, el("option", { value: "" }, "Chưa rõ"), lc.dong_xe.map((x) => el("option", { value: x }, x)));
+    const nam = el("input", { type: "number", inputmode: "numeric", min: "2000", max: "2030" });
+    const vin = el("input", { type: "text", autocapitalize: "characters", spellcheck: "false", maxlength: "24" });
+    const ketQua = el("select", {}, Object.entries(lc.ket_qua).map(([ma, nhan]) => el("option", { value: ma, selected: ma === "da_cai" ? "selected" : null }, nhan)));
+    const ngayCai = el("input", { type: "date", value: homNay });
+    const giaBan = S.toi.cai_dat.gia_ban;
+    const soTien = el("input", { type: "text", inputmode: "numeric", value: giaBan === null || giaBan === undefined ? "" : String(giaBan), placeholder: "VD 800000" });
+    const daThu = el("input", { type: "checkbox", checked: true });
+    const ngayThu = el("input", { type: "date", value: homNay });
+    const ghiChu = el("textarea", { rows: "2", maxlength: "1000" });
+    const loi = el("p", { class: "loi", role: "alert" });
+    const luu = el("button", { class: "nut nut-chinh rong-het", type: "submit" }, "Lưu khách");
+    const dong = () => man.remove();
+    const man = el("div", { class: "man-che", onclick: (ev) => { if (ev.target === man) dong(); } },
+      el("form", { class: "bang-chon", role: "dialog", "aria-label": "Thêm khách", onsubmit: async (ev) => {
+        ev.preventDefault(); luu.disabled = true; loi.textContent = "";
+        const body = { ten: ten.value.trim(), sdt: sdt.value.replace(/[\s.()-]/g, ""), dong_xe: dongXe.value, nam_xe: nam.value,
+          vin: vin.value.replace(/[\s.-]/g, "").toUpperCase(), ket_qua: ketQua.value, ngay_cai: ketQua.value === "da_cai" ? ngayCai.value : "",
+          so_tien: soTien.value.replace(/[.,\s]/g, ""), da_thu: daThu.checked, ngay_thu: daThu.checked ? ngayThu.value : "", ghi_chu: ghiChu.value };
+        try {
+          const d = await goi("api/them-khach", { method: "POST", body });
+          dong(); bao("Đã thêm " + body.ten + "."); S.loc = "tat_ca"; await taiDs(); moChat(d.id);
+        } catch (e) { loi.textContent = e.message; luu.disabled = false; }
+      } },
+        el("h3", { text: "Thêm khách đã chốt" }),
+        el("p", { class: "chu-phu", text: "Cho khách cài trước khi có CRM, hoặc không nhắn qua Zalo." }),
+        el("div", { class: "luoi" },
+          el("label", { class: "o rong" }, el("span", { text: "Tên khách (bắt buộc)" }), ten),
+          el("label", { class: "o rong" }, el("span", { text: "Số điện thoại" }), sdt),
+          el("label", { class: "o" }, el("span", { text: "Dòng xe" }), dongXe),
+          el("label", { class: "o" }, el("span", { text: "Năm xe" }), nam),
+          el("label", { class: "o rong" }, el("span", { text: "Mã VIN" }), vin),
+          el("label", { class: "o" }, el("span", { text: "Kết quả" }), ketQua),
+          el("label", { class: "o" }, el("span", { text: "Ngày cài" }), ngayCai),
+          el("label", { class: "o" }, el("span", { text: "Số tiền thu" }), soTien),
+          el("label", { class: "o" }, el("span", { text: "Ngày thu" }), ngayThu),
+          el("label", { class: "hop-kiem rong" }, daThu, "Đã thu tiền"),
+          el("label", { class: "o rong" }, el("span", { text: "Ghi chú" }), ghiChu)),
+        loi, luu,
+        el("button", { class: "nut rong-het cach-tren", type: "button", onclick: dong }, "Huỷ")));
+    document.body.append(man); ten.focus();
+  }
+
   // ---------- hồ sơ xe ----------
   function veHoSo() {
     const k = S.chat.khach || {}; const lc = S.toi.lua_chon;
@@ -412,13 +473,16 @@
     const ngayCai = el("input", { type: "date", id: "hs-ngay-cai", value: k.ngay_cai || "" });
     const ngayThu = el("input", { type: "date", id: "hs-ngay-thu", value: k.ngay_thu || "" });
     const ghiChu = el("textarea", { id: "hs-ghi", rows: "2", maxlength: "1000", value: k.ghi_chu || "" });
+    const sdt = el("input", { type: "tel", id: "hs-sdt", inputmode: "tel", maxlength: "20", value: k.sdt || "" });
+    const tenKh = S.chat.tay ? el("input", { type: "text", id: "hs-ten", maxlength: "80", value: k.ten || "" }) : null;
     const luu = el("button", { class: "nut nut-chinh", type: "submit" }, "Lưu hồ sơ");
     return el("form", { class: "ho-so", onsubmit: async (ev) => {
       ev.preventDefault(); luu.disabled = true;
       // Chỉ gửi ô anh Đạt thật sự đổi: ô gửi lên bị coi là "sửa tay" và máy thôi tự cập nhật ô đó.
       const moi = { dong_xe: dongXe.value, nam_xe: nam.value, vin: vin.value.replace(/[\s.-]/g, "").toUpperCase(), usb,
         ket_qua: ketQua.value, so_tien: soTien.value.replace(/[.,\s]/g, ""), da_thu: daThu.checked,
-        ngay_cai: ngayCai.value, ngay_thu: ngayThu.value, ghi_chu: ghiChu.value };
+        ngay_cai: ngayCai.value, ngay_thu: ngayThu.value, ghi_chu: ghiChu.value, sdt: sdt.value.replace(/[\s.()-]/g, "") };
+      if (tenKh) moi.ten = tenKh.value.trim();
       const cu = (o) => (k[o] === null || k[o] === undefined) ? "" : (o === "da_thu" ? !!k[o] : String(k[o]));
       const body = { id: S.cid };
       for (const [o, v] of Object.entries(moi)) if ((o === "da_thu" ? v : String(v)) !== cu(o)) body[o] = v;
@@ -429,6 +493,8 @@
       } catch (e) { bao(e.message, true); luu.disabled = false; }
     } },
       el("div", { class: "luoi" },
+        tenKh ? el("label", { class: "o rong" }, el("span", { text: "Tên khách" }), tenKh) : null,
+        el("label", { class: "o rong" }, el("span", { text: "Số điện thoại" }), sdt),
         el("label", { class: "o" }, el("span", {}, "Dòng xe", tuDien("dong_xe")), dongXe),
         el("label", { class: "o" }, el("span", {}, "Năm xe", tuDien("nam_xe")), nam),
         el("label", { class: "o rong" }, el("span", {}, "Mã VIN", tuDien("vin")), vin),
@@ -515,7 +581,7 @@
         el("tbody", {}, ds.map((m) => el("tr", {},
           el("td", { class: "ma", text: m.ma }), el("td", { text: m.ngay }), el("td", { text: String(m.so_lan) }),
           el("td", {}, choGhep && khachDs.length ? el("select", { "aria-label": "Ghép mã với khách", onchange: async (ev) => {
-            try { await goi("api/ghep-ma", { method: "POST", body: { ma_id: m.ma_id, id: Number(ev.target.value) || 0 } }); bao("Đã ghép."); veDoanhThu2(); }
+            try { await goi("api/ghep-ma", { method: "POST", body: { ma_id: m.ma_id, id: ev.target.value || 0 } }); bao("Đã ghép."); veDoanhThu2(); }
             catch (e) { bao(e.message, true); }
           } }, el("option", { value: "" }, "Chọn khách…"), khachDs.map((k) => el("option", { value: String(k.id) }, k.ten)))
             : (m.khach ? m.khach.ten : "—")))))));

@@ -369,6 +369,21 @@ PATCHES = [
      '$SUDO apt-get install -y git ripgrep ffmpeg curl >/dev/null',
      '$SUDO apt-get install -y git ripgrep ffmpeg curl python3-venv >/dev/null',
      "cai python3-venv tren Ubuntu trang"),
+    # Loi vao CRM DatCarPlay (plugin friday-datcarplay) tren thanh ben, nhom Nang luc, canh Hoi thoai.
+    # Bam la mo trang CRM o tab moi (trang rieng cua plugin, khong phai trang trong dashboard). Anh chot 27/11/2026.
+    ("dashboard/console.js",
+     '    "packs", "logs", "account", "usage", "logins", "pet", "share",\n'
+     '  ].map(id => ({ id, icon: ICON[id], get label() { return t(`page.${id}.label`); } }));\n',
+     '    "packs", "logs", "account", "usage", "logins", "pet", "share",\n'
+     '  ].map(id => ({ id, icon: ICON[id], get label() { return t(`page.${id}.label`); } }));\n'
+     '  // FRIDAY OS (27/11/2026): loi vao CRM DatCarPlay, mo tab moi. Muc co launch() nen go() khong doi trang.\n'
+     '  RAIL_ITEMS.push({ id: "crm_datcarplay", icon: ICON.conversations, label: "CRM DatCarPlay",\n'
+     '    launch() { window.open("/ext/friday-datcarplay/", "_blank", "noopener"); } });\n',
+     "thanh ben: muc CRM DatCarPlay"),
+    ("dashboard/console.js",
+     'ids: ["workspace", "teams", "conversations", "skills", "plugins", "terminal"] },',
+     'ids: ["workspace", "teams", "conversations", "crm_datcarplay", "skills", "plugins", "terminal"] },',
+     "thanh ben: dat CRM DatCarPlay canh Hoi thoai"),
 ]
 
 

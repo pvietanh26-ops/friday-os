@@ -33,7 +33,9 @@ USB = {"chua": "Chưa có", "dang_tim": "Đang tìm", "san_sang": "Sẵn sàng"}
 KET_QUA = {"dang_lam": "Đang làm", "da_cai": "Đã cài", "that_bai": "Không cài được"}
 
 # Ô hồ sơ khách anh Đạt sửa được trên trang.
-O_SUA = ("dong_xe", "nam_xe", "vin", "usb", "ket_qua", "so_tien", "da_thu", "ngay_thu", "ngay_cai", "ghi_chu")
+O_SUA = ("dong_xe", "nam_xe", "vin", "usb", "ket_qua", "so_tien", "da_thu", "ngay_thu", "ngay_cai", "ghi_chu", "sdt", "ten")
+# Khách anh Đạt thêm tay (khách đã chốt trước khi nối Zalo): chat = "tay:<mã>", không có cuộc chat Zalo.
+TIEN_TO_TAY = "tay:"
 # Ô máy tự điền từ tin khách (sửa tay rồi thì máy không ghi đè).
 O_TU_DIEN = ("dong_xe", "nam_xe", "vin", "usb")
 
@@ -119,6 +121,10 @@ class Kho:
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA busy_timeout=5000")
         self._db.executescript(_SCHEMA)
+        # Nâng cấp kho cũ: cột số điện thoại (thêm 27/11/2026).
+        cot = {r[1] for r in self._db.execute("PRAGMA table_info(khach)").fetchall()}
+        if "sdt" not in cot:
+            self._db.execute("ALTER TABLE khach ADD COLUMN sdt TEXT NOT NULL DEFAULT ''")
 
     # ---------- tiện ích ----------
     def _q(self, sql: str, args: Iterable = ()) -> List[dict]:
@@ -187,6 +193,14 @@ class Kho:
                     " ten=CASE WHEN excluded.ten != '' THEN excluded.ten ELSE khach.ten END",
                     (tk, chat, int(conv_id or 0), str(ten or "")[:120], t, t))
             return self.khach_theo_chat(tk, chat)
+
+    def them_khach_tay(self, tk: str, ten: str) -> dict:
+        import uuid
+        t = self.now()
+        chat = TIEN_TO_TAY + uuid.uuid4().hex[:12]
+        self._x("INSERT INTO khach(tk, chat, conv_id, ten, tao_luc, cap_nhat_luc) VALUES(?,?,?,?,?,?)",
+                (tk, chat, 0, str(ten)[:120], t, t))
+        return self.khach_theo_chat(tk, chat)
 
     def ds_khach(self, tk: str) -> List[dict]:
         return [self._khach_ra(r) for r in self._q("SELECT * FROM khach WHERE tk=?", (tk,))]
