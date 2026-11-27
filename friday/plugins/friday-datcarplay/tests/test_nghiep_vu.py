@@ -84,6 +84,7 @@ class TestNghiepVu(unittest.TestCase):
 
     # ---- chế độ nháp, tự soạn ----
     def test_vong_nen_chuyen_chat_ai_sang_nhap_va_soan_mot_nhap(self):
+        self.mt.kho.luu_cai_dat({"ai_tu_tra_loi": False})
         now = self.mt.dong.t
         self.cong.conv[1]["mode"] = "ai"
         self.cong.conv[3]["mode"] = "ai"                     # chat anh Luyện: không đụng
@@ -99,6 +100,7 @@ class TestNghiepVu(unittest.TestCase):
         self.assertEqual(sum(1 for g in self.cong.goi if g[0] == "ai_soan"), 1)
 
     def test_khong_soan_khi_khach_vua_nhan_hoac_tin_qua_cu_hoac_tat(self):
+        self.mt.kho.luu_cai_dat({"ai_tu_tra_loi": False})
         now = self.mt.dong.t
         self.cong.them_tin(1, "alo", luc=now - 5)
         self.cong.conv[1]["last_message_at"] = now - 5        # khách đang gõ tiếp
@@ -112,7 +114,7 @@ class TestNghiepVu(unittest.TestCase):
 
     def test_tran_nhap_moi_gio(self):
         now = self.mt.dong.t
-        self.mt.kho.luu_cai_dat({"tran_nhap_moi_gio": 1})
+        self.mt.kho.luu_cai_dat({"tran_nhap_moi_gio": 1, "ai_tu_tra_loi": False})
         for cid in (1, 6):
             if cid == 6:
                 self.cong.them_chat(6, "c6", "Anh Nam", last_at=now - 100)
@@ -121,6 +123,41 @@ class TestNghiepVu(unittest.TestCase):
         chay(self.nv.vong_nen())
         chay(self.nv.vong_nen())
         self.assertEqual(sum(1 for g in self.cong.goi if g[0] == "ai_soan"), 1)
+
+    # ---- chế độ bot tự trả lời (mặc định, anh chốt 27/11/2026) ----
+    def test_mac_dinh_bot_tu_tra_loi(self):
+        self.assertTrue(self.mt.kho.cai_dat()["ai_tu_tra_loi"])
+
+    def test_bot_tu_tra_loi_khong_doi_che_do_khong_tu_soan(self):
+        now = self.mt.dong.t
+        self.cong.conv[1]["mode"] = "ai"
+        self.cong.them_tin(1, "bác ơi cx5 2018 cài được không", luc=now - 120)
+        self.cong.conv[1]["last_message_at"] = now - 120
+        kq = asyncio.run(self.nv.vong_nen())
+        self.assertEqual(self.cong.conv[1]["mode"], "ai", "không được chuyển chat sang nháp: bot đang tự trả lời")
+        self.assertFalse(any(g[0] in ("dat_che_do", "ai_soan") for g in self.cong.goi))
+        self.assertEqual((kq["chuyen_nhap"], kq["tu_soan"]), (0, 0))
+        self.assertEqual(self.mt.kho.khach_theo_chat(TK, "c1")["dong_xe"], "CX-5", "vẫn tự điền hồ sơ")
+
+    def test_bot_tu_tra_loi_hook_van_goi_y_khong_doi_che_do(self):
+        self.nv.luu_khach(1, {"dong_xe": "CX-5", "nam_xe": 2018})
+        self.cong.conv[1]["mode"] = "ai"
+        s = self.nv.goi_y("zalo_personal", CONN, "c1", "private", False)
+        self.assertIn("xin khách mã VIN", s)
+        self.assertEqual(self.cong.conv[1]["mode"], "ai")
+
+    def test_doi_che_do_mot_chat(self):
+        self.assertEqual(self.nv.dat_che_do(1, "human")["che_do"], "human")
+        self.assertEqual(self.cong.conv[1]["mode"], "human")
+        self.nv.dat_che_do(1, "ai")
+        self.assertEqual(self.cong.conv[1]["mode"], "ai")
+        self.assertTrue(self.nv.chat(1)["tu_tra_loi"])
+        for sai in ("draft", "closed", ""):
+            with self.assertRaises(kho_mod.LoiKho):
+                self.nv.dat_che_do(1, sai)
+        for cid in (3, 5):          # chat anh Luyện, nick khác
+            with self.assertRaises(kho_mod.KhongThay):
+                self.nv.dat_che_do(cid, "human")
 
     # ---- gửi ----
     def test_gui_bam_dup_khong_gui_hai_lan(self):
@@ -190,6 +227,7 @@ class TestNghiepVu(unittest.TestCase):
 
     # ---- hook ----
     def test_goi_y_chi_cho_chat_khach_cua_nick_dat(self):
+        self.mt.kho.luu_cai_dat({"ai_tu_tra_loi": False})
         self.nv.luu_khach(1, {"dong_xe": "CX-5", "nam_xe": 2018})
         self.cong.conv[1]["mode"] = "ai"
         s = self.nv.goi_y("zalo_personal", CONN, "c1", "private", False)

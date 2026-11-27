@@ -50,7 +50,8 @@ CAI_DAT_MAC_DINH: Dict[str, Any] = {
     "gio_doi_soat": "22:00",
     "nhac_sau_gio": 24,         # khách im bao nhiêu giờ thì đưa vào "Cần nhắc USB"
     "nhac_cach_ngay": 2,        # cách lần nhắc trước bao nhiêu ngày
-    "tu_soan": True,            # AI tự soạn nháp khi khách nhắn
+    "ai_tu_tra_loi": True,      # bot của nick tự trả lời khách (anh chốt 27/11/2026); False = AI chỉ soạn nháp
+    "tu_soan": True,            # (khi AI chỉ soạn nháp) tự soạn nháp khi khách nhắn
     "tran_nhap_moi_gio": 20,
     "loi_nhac_usb": ("Nhắc khách nhẹ nhàng chuẩn bị một USB định dạng FAT32, dung lượng dưới 64GB để cài, "
                      "hỏi khách đã tìm được chưa. Ngắn gọn, lễ phép."),

@@ -180,6 +180,7 @@
     the.push(el("span", { class: "the " + (k.usb === "san_sang" ? "co" : "thieu"), text: usb }));
     if (k.can_nhac) the.push(el("span", { class: "the nhac", text: "Cần nhắc USB" }));
     if (k.co_nhap) the.push(el("span", { class: "the nhap", text: "Có nháp AI" }));
+    if (k.nguoi_lo && S.toi.ai_tu_tra_loi) the.push(el("span", { class: "the", text: "Anh đang tự trả lời" }));
     return the;
   }
 
@@ -237,6 +238,10 @@
       el("div", { class: "dau-chat" },
         el("button", { class: "nut nut-trong nut-lui", "aria-label": "Quay lại danh sách", onclick: dongChat }, "‹"),
         el("span", { class: "ten", text: d.ten || "Khách" }),
+        d.tu_tra_loi ? el("button", { class: "nut nut-nho " + (d.che_do === "human" ? "nut-chinh" : ""), title:
+          d.che_do === "human" ? "Anh đang tự trả lời khách này, AI đang im" : "AI đang tự trả lời khách này",
+          onclick: () => doiCheDo(d.che_do === "human" ? "ai" : "human") },
+          d.che_do === "human" ? "Để AI trả lời" : "AI đang trả lời") : null,
         el("button", { class: "nut nut-nho", "aria-expanded": String(S.moHoSo), onclick: () => { S.moHoSo = !S.moHoSo; veChat(); } },
           S.moHoSo ? "Ẩn hồ sơ" : "Hồ sơ xe")),
       el("div", { class: "buoc", id: "buoc" }),
@@ -308,6 +313,13 @@
         el("button", { class: "nut nut-nho nut-trong", onclick: boNhap }, "Bỏ nháp"),
         el("span", { class: "gian" }),
         el("button", { class: "nut nut-chinh", onclick: () => gui(o.value, "nhap", nhacUsb || !!S.nhapNhacUsb) }, "Gửi cho khách"))));
+  }
+
+  async function doiCheDo(cheDo) {
+    if (cheDo === "human" && !confirm("Anh tự trả lời khách này? AI sẽ thôi trả lời người này cho tới khi anh bấm \"Để AI trả lời\".")) return;
+    try { await goi("api/che-do", { method: "POST", body: { id: S.cid, che_do: cheDo } }); }
+    catch (e) { bao(e.message, true); return; }
+    S.chat.che_do = cheDo; bao(cheDo === "ai" ? "AI trả lời tiếp khách này." : "Anh tự trả lời, AI im ở chat này."); veChat();
   }
 
   async function aiSoan(kieu) {
@@ -554,7 +566,8 @@
         el("h3", { text: "Đối chiếu mã" }),
         o("Kiểu mã gửi anh Luyện", "kieu_ma"), o("Giờ tự đối chiếu mỗi tối", "gio_doi_soat"),
         el("h3", { text: "Chăm khách" }),
-        el("label", { class: "hop-kiem" }, f.tu_soan, "AI tự soạn nháp khi khách nhắn (anh vẫn bấm gửi)"),
+        S.toi.ai_tu_tra_loi ? el("p", { class: "chu-phu", text: "AI đang tự trả lời khách trên Zalo. Muốn đổi sang chế độ AI chỉ soạn nháp, nhờ anh Việt Anh đổi ở trang quản trị." })
+          : el("label", { class: "hop-kiem" }, f.tu_soan, "AI tự soạn nháp khi khách nhắn (anh vẫn bấm gửi)"),
         o("Link nhóm Zalo hỗ trợ", "link_nhom"),
         o("Khách im bao nhiêu giờ thì vào mục Cần nhắc USB", "nhac_sau_gio"),
         o("Nhắc lại cách nhau tối thiểu (ngày)", "nhac_cach_ngay"),

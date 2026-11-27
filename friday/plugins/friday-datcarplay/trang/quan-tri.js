@@ -61,17 +61,18 @@
         el("input", { type: "checkbox", value: c.chat, checked: boQua.has(c.chat), onchange: (ev) => {
           ev.target.checked ? boQua.add(c.chat) : boQua.delete(c.chat); } }), c.ten || c.chat))
         : el("p", { class: "phu", text: "Chọn nick và lưu trước, danh sách chat sẽ hiện ở đây." }));
+    const tuTraLoi = el("input", { type: "checkbox", checked: cd.ai_tu_tra_loi !== false });
     const luuNoi = el("button", { class: "nut nut-chinh", onclick: async () => {
-      try { await goi("qt/cai-dat", { method: "POST", body: { conn_id: nick.value, luyen_chat: luyen.value, bo_qua_chat: [...boQua] } }); bao("Đã lưu."); ve(); }
+      try { await goi("qt/cai-dat", { method: "POST", body: { conn_id: nick.value, luyen_chat: luyen.value, bo_qua_chat: [...boQua], ai_tu_tra_loi: tuTraLoi.checked } }); bao("Đã lưu."); ve(); }
       catch (e) { bao(e.message, true); }
     } }, "Lưu");
 
     // 2. bot
     const canhBot = [];
-    if (cd.conn_id && !d.bot.length) canhBot.push("Nick này chưa có bot nào gắn. Cần tạo một bot (để TẮT, quyền Chỉ gợi ý) gắn vào nick thì AI mới soạn nháp được.");
+    if (cd.conn_id && !d.bot.length) canhBot.push("Nick này chưa có bot nào gắn. Cần một bot gắn vào nick thì AI mới trả lời hay soạn nháp được.");
     for (const b of d.bot) {
-      if (b.enabled) canhBot.push("Bot \"" + b.name + "\" đang BẬT. Nên tắt: CRM chỉ cần bot để soạn nháp, bật lên bot có thể tự trả lời khách.");
-      if (b.muc_quyen && b.muc_quyen !== "suggest") canhBot.push("Bot \"" + b.name + "\" đang ở quyền \"" + b.muc_quyen + "\". Nên để Chỉ gợi ý (suggest).");
+      if (b.enabled && cd.ai_tu_tra_loi === false) canhBot.push("Bot \"" + b.name + "\" đang BẬT. Nên tắt: CRM chỉ cần bot để soạn nháp, bật lên bot có thể tự trả lời khách.");
+      if (cd.ai_tu_tra_loi === false && b.muc_quyen && b.muc_quyen !== "suggest") canhBot.push("Bot \"" + b.name + "\" đang ở quyền \"" + b.muc_quyen + "\". Nên để Chỉ gợi ý (suggest).");
     }
 
     // 3. tài khoản anh Đạt
@@ -91,13 +92,14 @@
         el("label", { class: "o" }, el("span", { text: "Nick Zalo" }), nick),
         el("label", { class: "o" }, el("span", { text: "Chat riêng với anh Luyện (để đếm mã)" }), luyen),
         el("div", { class: "o" }, el("span", { text: "Chat không phải khách (người nhà, bạn bè): CRM bỏ qua" }), dsBoQua),
+        el("label", { class: "hop-kiem" }, tuTraLoi, "Bot tự trả lời khách (bỏ tick: AI chỉ soạn nháp, anh Đạt bấm gửi)"),
         luuNoi),
-      muc("2. Bot soạn nháp", "AI soạn nháp bằng bot gắn với nick. Bot chỉ cần có, KHÔNG cần bật.",
+      muc("2. Bot của nick", cd.ai_tu_tra_loi === false ? "Chế độ AI chỉ soạn nháp: bot chỉ cần có, nên TẮT." : "Chế độ bot tự trả lời: bot phải BẬT. CRM gợi ý bước kế tiếp của từng khách cho bot.",
         d.bot.length ? el("table", { class: "bang" }, el("tbody", {}, d.bot.map((b) => el("tr", {},
           el("td", { text: b.name }), el("td", { text: b.enabled ? "Đang bật" : "Tắt" }), el("td", { text: b.muc_quyen || "" }), el("td", { text: b.brain || "" })))))
           : null,
         canhBot.map((c) => el("div", { class: "canh-bao", text: c })),
-        !canhBot.length && d.bot.length ? el("p", { class: "phu", text: "Ổn: bot tắt, quyền Chỉ gợi ý." }) : null),
+        !canhBot.length && d.bot.length ? el("p", { class: "phu", text: cd.ai_tu_tra_loi === false ? "Ổn: bot tắt, quyền Chỉ gợi ý." : (d.bot.some((b) => b.enabled) ? "Ổn: bot đang bật, tự trả lời khách." : "Bot đang TẮT: khách sẽ không được trả lời tự động.") }) : null),
       muc("3. Tài khoản anh Đạt", "Mật khẩu tối thiểu 10 ký tự. Đổi mật khẩu thì mọi phiên cũ bị đăng xuất. Đưa mật khẩu cho anh Đạt trực tiếp, không gửi qua tin nhắn.",
         d.nguoi_dung.length ? el("table", { class: "bang" }, el("tbody", {}, d.nguoi_dung.map((u) => el("tr", {},
           el("td", { text: u.ten }), el("td", { text: u.so_phien + " phiên đang mở" }),
