@@ -377,7 +377,7 @@ PATCHES = [
      '    "packs", "logs", "account", "usage", "logins", "pet", "share",\n'
      '  ].map(id => ({ id, icon: ICON[id], get label() { return t(`page.${id}.label`); } }));\n'
      '  // FRIDAY OS (27/11/2026): loi vao CRM DatCarPlay, mo tab moi. Muc co launch() nen go() khong doi trang.\n'
-     '  RAIL_ITEMS.push({ id: "crm_datcarplay", icon: ICON.conversations, label: "CRM DatCarPlay",\n'
+     '  RAIL_ITEMS.push({ id: "crm_datcarplay", icon: ICON.conversations, label: "CRM Đạt",\n'
      '    launch() { window.open("/ext/friday-datcarplay/", "_blank", "noopener"); } });\n',
      "thanh ben: muc CRM DatCarPlay"),
     ("dashboard/console.js",
