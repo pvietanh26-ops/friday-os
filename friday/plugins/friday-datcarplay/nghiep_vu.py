@@ -117,6 +117,7 @@ class NghiepVu:
                 "chua_doc": int(conv.get("unread_count") or 0),
                 "dong_xe": k["dong_xe"], "nam_xe": k["nam_xe"], "co_vin": bool(k["vin"]), "co_ma": k["id"] in co_ma,
                 "usb": k["usb"], "giai_doan": gd, "can_nhac": nhac, "co_nhap": bool(nh),
+                "nguoi_lo": str(conv.get("mode") or "") == "human",
                 "tu_dong": k["tu_dong"],
             })
         return {"ds": ra, "dem": dem, "bo_loc": BO_LOC, "giai_doan": pheu.GIAI_DOAN}
@@ -138,6 +139,8 @@ class NghiepVu:
             "khach": _khach_ra(k), "giai_doan": pheu.giai_doan(k),
             "co_ma": k["id"] in self.kho.khach_co_ma(),
             "co_bot": bool(conv.get("bot_id")),
+            "che_do": str(conv.get("mode") or "ai"),
+            "tu_tra_loi": bool(cd.get("ai_tu_tra_loi", True)),
             "can_nhac": pheu.can_nhac_usb(k, float(conv.get("last_message_at") or 0), self.now(), cd),
         }
 
@@ -266,6 +269,14 @@ class NghiepVu:
         if nhac_usb:
             self.kho.dat_cot(k["id"], lan_nhac_cuoi=self.now(), so_lan_nhac=int(k.get("so_lan_nhac") or 0) + 1)
         return {"ok": True}
+
+    def dat_che_do(self, cid: Any, che_do: str) -> dict:
+        """Một chat: "ai" = bot trả lời tiếp, "human" = anh Đạt tự lo (bot im ở chat này). Giống nút trong Hộp thư."""
+        if che_do not in ("ai", "human"):
+            raise LoiKho("Chế độ không hợp lệ.")
+        conv, _k = self.lay_chat(cid)
+        self.cong.dat_che_do(int(conv["id"]), che_do)
+        return {"ok": True, "che_do": che_do}
 
     async def bo_nhap(self, cid: Any) -> dict:
         conv, _k = self.lay_chat(cid)
@@ -418,6 +429,7 @@ class NghiepVu:
                 self.cong.gan_bot_thieu()
             except Exception:      # noqa: BLE001
                 pass
+        tu_tra_loi = bool(cd.get("ai_tu_tra_loi", True))
         ung_vien = []
         for conv in self.cong.ds_chat(conn, 200):
             if not self._hop_le(conv, cd):
@@ -425,8 +437,9 @@ class NghiepVu:
             cid = int(conv["id"])
             k = self.kho.dam_bao_khach(conv["channel_account_id"], str(conv["external_chat_id"]), cid,
                                        str(conv.get("title") or ""))
-            # Lá chắn: chat riêng của nick này luôn ở chế độ "A.I. soạn", lỡ bot bị bật cũng không tự gửi.
-            if conv.get("mode") == "ai":
+            # Chế độ "AI chỉ soạn nháp": giữ chat riêng ở "A.I. soạn" để bot không tự gửi.
+            # Chế độ "bot tự trả lời" (mặc định từ 27/11/2026): không đụng tới chế độ của chat.
+            if not tu_tra_loi and conv.get("mode") == "ai":
                 self.cong.dat_che_do(cid, "draft")
                 kq["chuyen_nhap"] += 1
             if k["an"]:
@@ -435,7 +448,7 @@ class NghiepVu:
             if (conv.get("last_sender_type") == "customer" and conv.get("bot_id")
                     and IM_TRUOC_KHI_SOAN <= now - float(conv.get("last_message_at") or 0) <= CHI_SOAN_TIN_TRONG):
                 ung_vien.append((float(conv.get("last_message_at") or 0), cid, k, conv))
-        if cd.get("tu_soan") and ung_vien:
+        if not tu_tra_loi and cd.get("tu_soan") and ung_vien:
             tran = int(cd.get("tran_nhap_moi_gio") or 20)
             if self.kho.dem_viec("tu_soan", now - 3600) < tran:
                 for _luc, cid, k, conv in sorted(ung_vien, key=lambda x: x[0]):
@@ -509,7 +522,7 @@ class NghiepVu:
         conv = self.cong.chi_tiet(cid)
         if not self._hop_le(conv, cd):
             return None
-        if conv.get("mode") == "ai":
+        if not cd.get("ai_tu_tra_loi", True) and conv.get("mode") == "ai":
             self.cong.dat_che_do(cid, "draft")
         k = self.kho.khach_theo_chat(tk_key(conn), chat)
         if k and k["an"]:

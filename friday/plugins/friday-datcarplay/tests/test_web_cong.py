@@ -121,7 +121,8 @@ class TestWeb(unittest.TestCase):
 
     def test_dat_khong_doi_duoc_nick_va_chat_luyen(self):
         r = self.c.post("/ext/friday-datcarplay/api/cai-dat", headers=self.h,
-                        json={"conn_id": "nick-khac", "luyen_chat": "c1", "gia_moi_ma": "300.000"})
+                        json={"conn_id": "nick-khac", "luyen_chat": "c1", "gia_moi_ma": "300.000", "ai_tu_tra_loi": False})
+        self.assertTrue(self.mt.kho.cai_dat()["ai_tu_tra_loi"], "anh Đạt không tự đổi được chế độ bot")
         self.assertEqual(r.status_code, 200)
         cd = self.mt.kho.cai_dat()
         self.assertEqual((cd["conn_id"], cd["gia_moi_ma"]), (CONN, 300000))
@@ -159,6 +160,17 @@ class TestWeb(unittest.TestCase):
         r = self.c.post("/ext/friday-datcarplay/api/luu-khach", headers=self.h,
                         content=b'{"id":1,"ghi_chu":"' + b"x" * 70000 + b'"}')
         self.assertEqual(r.status_code, 400)
+
+    def test_quan_tri_doi_che_do_bot(self):
+        r = self.qt.post("/ext/friday-datcarplay/qt/cai-dat", json={"ai_tu_tra_loi": False})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(self.mt.kho.cai_dat()["ai_tu_tra_loi"])
+
+    def test_api_che_do_can_phien(self):
+        self.assertEqual(self.c.post("/ext/friday-datcarplay/api/che-do", json={"id": 1, "che_do": "human"}).status_code, 401)
+        r = self.c.post("/ext/friday-datcarplay/api/che-do", headers=self.h, json={"id": 1, "che_do": "human"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.mt.cong.conv[1]["mode"], "human")
 
     def test_tai_media_quan_tri(self):
         r = self.qt.post("/ext/friday-datcarplay/qt/media", files={"tep": ("fb.mp4", b"0" * 2048, "video/mp4")})

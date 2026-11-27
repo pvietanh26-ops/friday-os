@@ -34,7 +34,7 @@ TRAN_TAI_LEN = 101 * 1024 * 1024
 # Cài đặt anh Đạt tự đổi được trên trang của mình (nick Zalo, chat anh Luyện, chat bỏ qua: chỉ trang quản trị).
 CAI_DAT_DAT = ("link_nhom", "kieu_ma", "tinh_phi_theo", "gia_moi_ma", "gia_ban", "doanh_thu_theo", "gio_doi_soat",
                "nhac_sau_gio", "nhac_cach_ngay", "tu_soan", "tran_nhap_moi_gio", "loi_nhac_usb")
-CAI_DAT_QUAN_TRI = ("conn_id", "luyen_chat", "bo_qua_chat") + CAI_DAT_DAT
+CAI_DAT_QUAN_TRI = ("conn_id", "luyen_chat", "bo_qua_chat", "ai_tu_tra_loi") + CAI_DAT_DAT
 
 
 def kiem_cai_dat(d: dict, cho_phep) -> dict:
@@ -60,7 +60,7 @@ def kiem_cai_dat(d: dict, cho_phep) -> dict:
             except (TypeError, ValueError):
                 raise LoiKho("Giá trị phải là số.")
             v = max(1, min(v, 720 if k == "nhac_sau_gio" else 60 if k == "nhac_cach_ngay" else 200))
-        elif k == "tu_soan":
+        elif k in ("tu_soan", "ai_tu_tra_loi"):
             v = bool(v)
         elif k == "kieu_ma":
             if v not in KIEU_MA:
@@ -188,6 +188,7 @@ def dang_ky(ctx, lay_nv: Callable, lay_xt: Callable) -> None:
         nv = lay_nv()
         cd = nv.cd()
         return {"ten": ten, "cai_dat": {k: cd.get(k) for k in CAI_DAT_DAT}, "media": nv.ds_media(),
+                "ai_tu_tra_loi": bool(cd.get("ai_tu_tra_loi", True)),
                 "da_cau_hinh": bool(cd.get("conn_id")), "co_chat_luyen": bool(cd.get("luyen_chat")),
                 "lua_chon": {"dong_xe": list(DONG_XE), "usb": USB, "ket_qua": KET_QUA, "kieu_ma": KIEU_MA}}
 
@@ -219,6 +220,11 @@ def dang_ky(ctx, lay_nv: Callable, lay_xt: Callable) -> None:
         d = await _than(request)
         return await lay_nv().gui(d.get("id"), d.get("req_id"), d.get("text"), str(d.get("loai") or ""),
                                   bool(d.get("nhac_usb")), ten)
+
+    @can_dang_nhap
+    async def che_do(request, ten):
+        d = await _than(request)
+        return lay_nv().dat_che_do(d.get("id"), str(d.get("che_do") or ""))
 
     @can_dang_nhap
     async def bo_nhap(request, ten):
@@ -269,6 +275,7 @@ def dang_ky(ctx, lay_nv: Callable, lay_xt: Callable) -> None:
                           ("api/luu-khach", luu_khach, ("POST",)), ("api/an", an, ("POST",)),
                           ("api/soan", soan, ("POST",)), ("api/gui", gui, ("POST",)),
                           ("api/bo-nhap", bo_nhap, ("POST",)), ("api/gui-media", gui_media, ("POST",)),
+                          ("api/che-do", che_do, ("POST",)),
                           ("api/doanh-thu", doanh_thu, ("GET",)), ("api/doi-soat", doi_soat, ("POST",)),
                           ("api/ghep-ma", ghep_ma, ("POST",)), ("api/cai-dat", cai_dat, ("GET", "POST")),
                           ("api/doi-mat-khau", doi_mat_khau, ("POST",))):
