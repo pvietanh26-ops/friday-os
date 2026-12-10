@@ -79,7 +79,12 @@
         try { await goi("qt/cai-dat", { method: "POST", body: { nhom_conv: Number(chonNhom.value), bot_ma_id: chonBot.value } }); bao("Đã lưu. CRM đọc nhóm trong vài giây."); setTimeout(ve, 6000); }
         catch (e) { bao(e.message, true); }
       } }, o("Nhóm", chonNhom), o("Bot trả mã trong nhóm", chonBot),
-        el("div", { class: "hang-nut" }, el("button", { class: "nut nut-chinh", type: "submit" }, "Lưu"))),
+        el("div", { class: "hang-nut" }, el("button", { class: "nut nut-chinh", type: "submit" }, "Lưu"),
+          n.dang_doc ? el("button", { class: "nut", type: "button", onclick: async () => {
+            if (!confirm("Đọc lại toàn bộ tin trong nhóm? Khách đã có không bị tạo trùng, ô anh Đạt đã sửa không bị ghi đè.")) return;
+            try { const r = await goi("qt/doc-lai-nhom", { method: "POST", body: {} }); bao("Đang đọc lại " + r.so_tin + " tin. Xem kết quả sau vài giây."); setTimeout(ve, 8000); }
+            catch (e) { bao(e.message, true); }
+          } }, "Đọc lại nhóm từ đầu") : null)),
       el("div", { class: "nhan-link cach-tren", text: "Tin nhóm CRM đọc gần đây" }), ganDay);
 
     // 1. ZaloBot

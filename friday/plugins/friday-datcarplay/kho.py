@@ -309,6 +309,12 @@ class Kho:
         r = self._q("SELECT * FROM tin_bot WHERE message_id=?", (str(message_id),))
         return r[0] if r else None
 
+    def quen_tin(self, tien_to: str) -> int:
+        """Xoá dấu "đã xử lý" của các tin có tiền tố này (đọc lại nhóm từ đầu). Không xoá khách nào."""
+        n = self._x("DELETE FROM tin_bot WHERE message_id LIKE ?", (tien_to + "%",)).rowcount
+        self._x("DELETE FROM nhap_sales WHERE user_id LIKE ?", (tien_to + "%",))
+        return n
+
     def tin_gan_day(self, tien_to: str, gioi_han: int = 30) -> List[dict]:
         return self._q("SELECT * FROM tin_bot WHERE message_id LIKE ? ORDER BY luc DESC LIMIT ?",
                        (tien_to + "%", int(gioi_han)))
