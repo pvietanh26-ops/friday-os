@@ -1,4 +1,5 @@
-/* Trang quản trị CRM DatCarPlay bản 2 (chỉ anh Việt Anh, đăng nhập FRIDAY).
+/* Trang quản trị CRM DatCarPlay bản 2.1 (chỉ anh Việt Anh, đăng nhập FRIDAY).
+ * Nhóm nhận mã: CRM chỉ đọc tin nhóm Zalo (nick Đạt Carplay) đã lưu trong Hộp thư FRIDAY.
  * Token ZaloBot: chỉ GỬI lên, máy chủ không bao giờ trả lại (chỉ báo 4 ký tự cuối).
  * Không dùng innerHTML: tên Zalo của người nhắn bot do người ngoài đặt. */
 "use strict";
@@ -53,6 +54,34 @@
     try { d = await goi("qt/tong-quan"); } catch (e) { dat(qt, el("p", { class: "loi", text: e.message })); return; }
     const cd = d.cai_dat, bot = d.bot;
 
+    // 0. Nhóm Zalo nhận mã (bản 2.1)
+    let n = { ds: [], dang_doc: 0, nguoi_gui: [], gan_day: [] }, loiNhom = "";
+    try { n = await goi("qt/nhom"); } catch (e) { loiNhom = e.message; }
+    const tenNhom = (g) => (g.tai_khoan ? "[" + g.tai_khoan + "] " : "") + (g.ten || "Nhóm chưa có tên") + (g.nguoi_gan_day && g.nguoi_gan_day.length ? " · " + g.nguoi_gan_day.join(", ") : "") +
+      " · tin cuối " + luc(g.tin_cuoi_luc);
+    const chonNhom = el("select", {}, el("option", { value: "0", text: "Không đọc nhóm nào" }),
+      n.ds.map((g) => el("option", { value: String(g.id), text: tenNhom(g), selected: g.id === n.dang_doc })));
+    const chonBot = el("select", {}, el("option", { value: "", text: "Tự nhận (người có tên bắt đầu bằng \"Bot\")" }),
+      n.nguoi_gui.map((p) => el("option", { value: p.id, text: (p.ten || "?") + " (" + p.so_tin + " tin)", selected: p.id === bot.bot_ma_id })));
+    const ttNhom = loiNhom ? loiNhom : !bot.nhom_conv ? "Chưa chọn nhóm: CRM chưa tự nhận khách." :
+      (bot.doc_nhom ? "Đang đọc" : "Không đọc được") + " · tin cuối đọc lúc " + luc(bot.nhom_doc_luc) +
+      " · bot trả mã: " + (bot.bot_ma_id ? ((n.nguoi_gui.find((p) => p.id === bot.bot_ma_id) || {}).ten || bot.bot_ma_id)
+        : (bot.bot_ma_tu_nhan || "chưa thấy bot nhắn trong nhóm")) + ".";
+    const ganDay = n.gan_day.length ? el("table", { class: "bang" },
+      el("thead", {}, el("tr", {}, el("th", { text: "Lúc" }), el("th", { text: "CRM làm gì" }), el("th", { text: "Tin" }))),
+      el("tbody", {}, n.gan_day.map((t) => el("tr", {}, el("td", { text: luc(t.luc) }), el("td", { text: t.viec }), el("td", { text: t.text })))))
+      : el("p", { class: "chu-phu", text: "CRM chưa đọc tin nào trong nhóm." });
+    const mucNhom = muc("Nhóm Zalo nhận mã",
+      "CRM đọc nhóm qua nick Đạt Carplay (chỉ đọc, không nhắn gì). Sales gửi tên khách, số điện thoại, VIN, đời xe vào nhóm; ZaloBot của anh trả mã trong nhóm; CRM ghi khách và ghép mã theo VIN.",
+      el("p", { class: (bot.nhom_loi || loiNhom) ? "loi" : "chu-phu", text: ttNhom + (bot.nhom_loi ? " Lỗi: " + bot.nhom_loi : "") }),
+      el("form", { onsubmit: async (ev) => {
+        ev.preventDefault();
+        try { await goi("qt/cai-dat", { method: "POST", body: { nhom_conv: Number(chonNhom.value), bot_ma_id: chonBot.value } }); bao("Đã lưu. CRM đọc nhóm trong vài giây."); setTimeout(ve, 6000); }
+        catch (e) { bao(e.message, true); }
+      } }, o("Nhóm", chonNhom), o("Bot trả mã trong nhóm", chonBot),
+        el("div", { class: "hang-nut" }, el("button", { class: "nut nut-chinh", type: "submit" }, "Lưu"))),
+      el("div", { class: "nhan-link cach-tren", text: "Tin nhóm CRM đọc gần đây" }), ganDay);
+
     // 1. ZaloBot
     const token = el("input", { type: "password", autocomplete: "off", spellcheck: "false",
       placeholder: d.token_duoi ? "Đã lưu token (đuôi …" + d.token_duoi + "). Dán token mới để thay." : "Dán token từ Zalo Bot Creator" });
@@ -61,8 +90,8 @@
     const ttBot = !bot.co_token ? "Chưa nối (chưa có token)." :
       (bot.dang_chay ? "Đang chạy" : "Không chạy") + (bot.ten_bot ? " · bot: " + bot.ten_bot : "") +
       " · tin cuối nhận lúc " + luc(bot.nhan_luc) + ".";
-    const mucBot = muc("ZaloBot cấp mã",
-      "Tạo bot ở Zalo Bot Creator, lấy token dán vào đây. Sales nhắn bot tên khách, số điện thoại, VIN, đời xe; bot trả mã riêng cho sales.",
+    const mucBot = muc("ZaloBot chạy trong FRIDAY (không bắt buộc)",
+      "Chỉ dùng khi muốn FRIDAY tự chạy bot và tính mã bằng tinh_ma.py. Bot đã chạy bằng chương trình riêng thì ĐỂ TRỐNG token: hai nơi dùng chung một token sẽ giành tin của nhau.",
       el("p", { class: bot.loi ? "loi" : "chu-phu", text: ttBot + (bot.loi ? " Lỗi: " + bot.loi : "") }),
       el("form", { onsubmit: async (ev) => {
         ev.preventDefault();
@@ -104,8 +133,8 @@
     const dongXe = el("input", { type: "text", placeholder: "Mazda 3 (không bắt buộc)" });
     const nam = el("input", { type: "number", placeholder: "2016", min: "2000", max: "2030" });
     const kq = el("p", { class: "chu-phu" });
-    const mucMa = muc("Chương trình tính mã",
-      bot.co_chuong_trinh ? "Đã cài." : "Chưa cài. Đặt file tinh_ma.py (có hàm tinh_ma(vin, dong_xe, nam_xe) trả về mã) vào: " + d.tep_chuong_trinh,
+    const mucMa = muc("Chương trình tính mã (không bắt buộc)",
+      bot.co_chuong_trinh ? "Đã cài." : "Không cần khi bot trong nhóm tự trả mã. Muốn FRIDAY tự tính: đặt file tinh_ma.py (hàm tinh_ma(vin, dong_xe, nam_xe) trả về mã) vào: " + d.tep_chuong_trinh,
       el("form", { class: "hang", onsubmit: async (ev) => {
         ev.preventDefault(); kq.className = "chu-phu"; kq.textContent = "Đang tính…";
         try { const r = await goi("qt/thu-ma", { method: "POST", body: { vin: vin.value, dong_xe: dongXe.value, nam_xe: nam.value } }); kq.className = "gia-tri-ma"; kq.textContent = r.ma; }
@@ -123,7 +152,7 @@
         el("td", {}, el("div", { class: "hang-nut" },
           s.trang_thai !== "duyet" ? el("button", { class: "nut nut-chinh nut-nho", type: "button", onclick: () => lamSales(s, "duyet") }, "Duyệt") : null,
           s.trang_thai !== "chan" ? el("button", { class: "nut nut-nguy nut-nho", type: "button", onclick: () => lamSales(s, "chan") }, "Chặn") : null))))))
-      : el("p", { class: "chu-phu", text: "Chưa có ai nhắn bot." }));
+      : el("p", { class: "chu-phu", text: "Chưa có sales nào." }));
     const lamSales = async (s, viec) => {
       try { const r = await goi("qt/sales", { method: "POST", body: { user_id: s.user_id, viec } }); veSales(r.ds); bao("Đã cập nhật."); }
       catch (e) { bao(e.message, true); }
@@ -131,7 +160,7 @@
     veSales(d.sales);
     const mucSales = muc("Sales", "Anh Đạt cũng duyệt được ở tab Sales trên CRM.", bangSales);
 
-    dat(qt, mucBot, mucLink, mucMa, mucSales);
+    dat(qt, mucNhom, mucLink, mucSales, mucBot, mucMa);
   }
   ve();
 })();

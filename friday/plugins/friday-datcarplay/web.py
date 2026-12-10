@@ -6,7 +6,7 @@ Hai nhóm, tách bạch:
   không nằm trong nhật ký); trang gửi khoá trong header `Authorization: Bearer ...` với mỗi lần gọi API.
   Khoá sửa: xem và sửa (anh Đạt). Khoá xem: chỉ xem (gửi cho đội). Sai khoá thì 401.
 - TRANG QUẢN TRỊ (`quan-tri`, `quan-tri.js`, `qt/*`): mặc định của lõi, tức đòi phiên đăng nhập FRIDAY thật và đi qua hàng
-  rào CSRF của lõi. Chỉ anh Việt Anh vào được: token ZaloBot, link CRM, thử chương trình tính mã, duyệt sales.
+  rào CSRF của lõi. Chỉ anh Việt Anh vào được: nhóm Zalo nhận mã, token ZaloBot, link CRM, thử tính mã, sales.
 
 Mọi phản hồi mang CSP chặt (chặn mã lạ chạy trên trang: tên Zalo của người nhắn bot do người ngoài đặt) và không lưu đệm.
 """
@@ -33,7 +33,7 @@ TRAN_THAN = 64 * 1024
 # Cài đặt đổi được bằng link sửa (anh Đạt). Token ZaloBot và khoá link: chỉ trang quản trị.
 CAI_DAT_CRM = ("gia_ban", "doanh_thu_theo", "tran_ma_moi_ngay", "mau_tra_ma")
 CAI_DAT_XEM = CAI_DAT_CRM + ("link_bot",)
-CAI_DAT_QUAN_TRI = ("zalo_bot_token", "nhap_het_han_phut", "link_bot") + CAI_DAT_CRM
+CAI_DAT_QUAN_TRI = ("zalo_bot_token", "nhap_het_han_phut", "link_bot", "nhom_conv", "bot_ma_id") + CAI_DAT_CRM
 
 
 def kiem_cai_dat(d: dict, cho_phep) -> dict:
@@ -71,6 +71,17 @@ def kiem_cai_dat(d: dict, cho_phep) -> dict:
             v = str(v or "").strip()[:200]
             if v and not re.fullmatch(r"https://zalo\.me/[A-Za-z0-9_\-./?=&]+", v):
                 raise LoiKho("Link bot phải dạng https://zalo.me/...")
+        elif k == "nhom_conv":
+            try:
+                v = int(v or 0)
+            except (TypeError, ValueError):
+                raise LoiKho("Nhóm không hợp lệ.")
+            if v < 0:
+                raise LoiKho("Nhóm không hợp lệ.")
+        elif k == "bot_ma_id":
+            v = str(v or "").strip()
+            if v and (len(v) > 40 or not re.fullmatch(r"[A-Za-z0-9_\-]+", v)):
+                raise LoiKho("Id bot không hợp lệ.")
         elif k == "zalo_bot_token":
             v = str(v or "").strip()
             if v and (len(v) > 300 or not re.fullmatch(r"[A-Za-z0-9:_\-.]+", v)):
@@ -109,7 +120,8 @@ def quyen_cua(nv, khoa: str) -> Optional[str]:
     return None
 
 
-def dang_ky(ctx, lay_nv: Callable) -> None:
+def dang_ky(ctx, lay_nv: Callable, cong=None) -> None:
+    """`cong`: cong_nhom.CongNhom (chỉ đọc Hộp thư FRIDAY), cho trang quản trị chọn nhóm nhận mã."""
     from starlette.responses import JSONResponse, Response
 
     def _json(d, code=200):
@@ -175,7 +187,7 @@ def dang_ky(ctx, lay_nv: Callable) -> None:
 
     def _bot_cong_khai(nv) -> dict:
         tt = nv.trang_thai_bot()
-        return {k: tt[k] for k in ("ten_bot", "dang_chay", "co_token", "co_chuong_trinh")}
+        return {k: tt[k] for k in ("ten_bot", "dang_chay", "co_token", "co_chuong_trinh", "nhom_conv", "doc_nhom")}
 
     # ================= TRANG CRM (công khai, khoá trong link) =================
     @can_khoa("xem")
@@ -256,12 +268,38 @@ def dang_ky(ctx, lay_nv: Callable) -> None:
     async def qt_cai_dat(request, nv):
         d = await _than(request)
         moi = kiem_cai_dat(d, CAI_DAT_QUAN_TRI)
+        if moi.get("nhom_conv"):
+            if cong is None or not cong.nhom(moi["nhom_conv"]):
+                raise LoiKho("Không thấy nhóm Zalo này trong Hộp thư FRIDAY.")
         if "zalo_bot_token" in moi and not moi["zalo_bot_token"] and not d.get("xoa_token"):
             moi.pop("zalo_bot_token")       # ô token để trống: giữ token cũ (trang không bao giờ có token để điền lại)
         nv.kho.luu_cai_dat(moi)
         if "zalo_bot_token" in moi:
             nv.kho.dat_trang_thai(loi="", ten_bot="")
         return {"ok": True}
+
+    _VIEC_NHOM = {"ghi_khach": "Ghi khách", "bo_sung": "Bổ sung khách", "nhap": "Giữ chờ VIN",
+                  "ma": "Ghép mã", "ma_trung": "Mã đã có", "ma_chua_ghep": "Có mã, chưa ghép được khách",
+                  "bot_khong_co_ma": "Tin bot, không thấy mã", "bot_bao_loi": "Bot báo lỗi",
+                  "khong_doc_duoc": "Không phải thông tin khách", "sales_bi_chan": "Người đã chặn",
+                  "bo_qua": "Bỏ qua (không phải chữ)", "bo_qua_ai": "Bỏ qua (bot tư vấn)"}
+
+    @quan_tri
+    async def qt_nhom(request, nv):
+        if cong is None:
+            raise LoiKho("Không đọc được Hộp thư FRIDAY.")
+        conv = int(nv.cd().get("nhom_conv") or 0)
+        try:
+            ds = cong.ds_nhom()
+            nguoi = cong.nguoi_gui(conv) if conv else []
+        except Exception as e:      # noqa: BLE001
+            raise LoiKho(f"Không đọc được Hộp thư FRIDAY ({type(e).__name__}).")
+        gan = []
+        for t in nv.kho.tin_gan_day("nhom:", 20):
+            viec = str(t.get("ket_qua") or "")
+            gan.append({"luc": t["luc"], "viec": _VIEC_NHOM.get(viec.split(":")[0], viec or "Đang xử lý"),
+                        "text": str(t.get("text") or "")[:120]})
+        return {"ds": ds, "dang_doc": conv, "nguoi_gui": nguoi, "gan_day": gan}
 
     @quan_tri
     async def qt_doi_link(request, nv):
@@ -286,6 +324,7 @@ def dang_ky(ctx, lay_nv: Callable) -> None:
     ctx.register_http("quan-tri", _tep("quan-tri.html"))
     ctx.register_http("quan-tri.js", _tep("quan-tri.js"))
     ctx.register_http("qt/tong-quan", qt_tong_quan)
+    ctx.register_http("qt/nhom", qt_nhom)
     ctx.register_http("qt/cai-dat", qt_cai_dat, methods=("POST",))
     ctx.register_http("qt/doi-link", qt_doi_link, methods=("POST",))
     ctx.register_http("qt/thu-ma", qt_thu_ma, methods=("POST",))

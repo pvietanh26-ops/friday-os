@@ -1,4 +1,4 @@
-"""Tách thông tin từ tin sales nhắn ZaloBot BẰNG MÃ (không gọi AI): tên khách, số điện thoại, VIN, dòng xe, đời xe.
+"""Tách thông tin từ tin sales (nhắn ZaloBot hoặc gửi trong nhóm nhận mã) BẰNG MÃ, không gọi AI: tên khách, số điện thoại, VIN, dòng xe, đời xe; và mã kích hoạt trong tin bot trả.
 
 Sales nhắn tự do, một tin hay nhiều tin, có nhãn hay không:
     Anh Hùng 0912345678
@@ -186,3 +186,54 @@ def doc_tin_sales(text: str) -> Dict[str, object]:
             ra["ten"] = s
             break
     return ra
+
+
+# ---------- mã kích hoạt trong tin ZaloBot trả trong nhóm ----------
+# Mẫu tin bot chưa chốt (bot là chương trình riêng): đọc thận trọng. Có nhãn ("Mã:", "Mã kích hoạt:", "Code =") thì lấy
+# phần sau nhãn, hoặc dòng kế tiếp nếu nhãn đứng một mình. Không có nhãn thì chỉ nhận khi đúng MỘT dòng là một chuỗi chữ
+# số liền (có ít nhất một chữ số), không phải VIN, số điện thoại hay năm. Câu báo lỗi không bao giờ thành mã.
+_NHAN_MA = re.compile(
+    r"(?i)(?<!\w)(?:mã\s*kích\s*hoạt|ma\s*kich\s*hoat|mã\s*code|mã\s*carplay|mã|ma|activation\s*code|active\s*code|"
+    r"code|key|serial)(?:\s*(?:của\s*bạn|cua\s*ban|cho\s*xe|là|la))?\s*[:：=]\s*(.*)$")
+_DONG_MA = re.compile(r"^[`'\"*_\s]*([A-Za-z0-9][A-Za-z0-9\-_.]{5,})[`'\"*_\s.]*$")
+_CAU_LOI = re.compile(r"(?i)(?<!\w)(không|khong|lỗi|loi|sai|chưa|chua|error|invalid|thất bại|that bai|"
+                      r"vui lòng|vui long|kiểm tra|kiem tra)(?!\w)")
+
+
+def _sach_ma(s: str) -> str:
+    s = re.split(r"\s+\(|\s+[-–|]\s+|,\s", str(s or ""), maxsplit=1)[0]     # "M1 (dùng 1 lần)", "M1 - khách A"
+    return re.sub(r"^[`'\"*_\s]+|[`'\"*_\s]+$", "", s).rstrip(".").strip()
+
+
+def _khong_phai_ma(g: str, vin: str) -> bool:
+    g2 = g.upper()
+    return (not g or (vin and g2 == vin.upper()) or bool(chuan_sdt(g)) or bool(re.fullmatch(r"(19|20)\d\d", g))
+            or (bool(_CAU_LOI.search(g)) and (" " in g.strip() or not any(c.isdigit() for c in g))))
+
+
+def tach_ma(text: str, vin: str = "") -> str:
+    """Mã kích hoạt trong một tin bot trả, hoặc "" khi không chắc."""
+    dong = [d.strip() for d in chuan_hoa(text).splitlines() if d.strip()]
+    for i, d in enumerate(dong):
+        m = _NHAN_MA.search(d)
+        if not m:
+            continue
+        g = _sach_ma(m.group(1))
+        if not g and i + 1 < len(dong):
+            g = _sach_ma(dong[i + 1])
+        if not _khong_phai_ma(g, vin):
+            return g[:500]
+    ung = []
+    for d in dong:
+        m = _DONG_MA.match(d)
+        if not m:
+            continue
+        g = m.group(1).rstrip(".")
+        if _khong_phai_ma(g, vin) or hop_le_vin(g.upper()) or not any(c.isdigit() for c in g):
+            continue
+        ung.append(g)
+    return ung[0] if len(ung) == 1 else ""
+
+
+def la_cau_loi(text: str) -> bool:
+    return bool(_CAU_LOI.search(chuan_hoa(text)))
