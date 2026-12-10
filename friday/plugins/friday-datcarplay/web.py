@@ -332,7 +332,10 @@ def dang_ky(ctx, lay_nv: Callable, lay_xt: Callable) -> None:
     @quan_tri
     async def qt_cai_dat(request):
         nv = lay_nv()
-        nv.kho.luu_cai_dat(kiem_cai_dat(await _than(request), CAI_DAT_QUAN_TRI))
+        moi = kiem_cai_dat(await _than(request), CAI_DAT_QUAN_TRI)
+        if moi.get("bot_ma_chat") and not nv.cd().get("bot_ma_chat"):
+            moi["xin_ma_tu_luc"] = nv.now()     # mới bật bot mã: không xin hàng loạt cho khách cũ
+        nv.kho.luu_cai_dat(moi)
         # Bot tư vấn khách không được trả lời trong chat bot mã và nhóm nhận mã.
         try:
             da_chan = nv.chan_bot_noi_bo()

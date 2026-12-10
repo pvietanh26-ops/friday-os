@@ -573,7 +573,9 @@ class NghiepVu:
                 return 1
             return 0
         # Chưa có ca nào đang chờ: lấy ca đủ thông tin cũ nhất chưa xin.
-        hang = sorted([k for k in ds if not k.get("ma_tt") and pheu.du_thong_tin(k)], key=lambda k: k["tao_luc"])
+        tu_luc = float(cd.get("xin_ma_tu_luc") or 0)
+        hang = sorted([k for k in ds if not k.get("ma_tt") and pheu.du_thong_tin(k) and not k.get("ma")
+                       and float(k.get("cap_nhat_luc") or 0) >= tu_luc], key=lambda k: k["cap_nhat_luc"])
         if not hang:
             return 0
         k = hang[0]
@@ -606,10 +608,10 @@ class NghiepVu:
                          **({} if ok else {"ma_loi": ("Có mã nhưng chưa nhắn được lên nhóm: " + loi)[:300]}))
 
     def xin_lai(self, cid: Any) -> dict:
-        """Anh Đạt bấm "Xin lại mã" (ca lỗi, hết giờ chờ): đưa ca về hàng xin mã."""
+        """Anh Đạt bấm "Xin mã" / "Xin lại mã" (khách cũ chưa có mã, ca lỗi, hết giờ chờ): đưa ca về hàng xin mã."""
         _conv, k = self.lay_chat(cid, cho_an=True)
-        if k.get("ma_tt") not in ("loi", "het_gio"):
-            raise LoiKho("Ca này không ở trạng thái lỗi nên không xin lại.")
+        if k.get("ma_tt") not in ("", "loi", "het_gio") or k.get("ma"):
+            raise LoiKho("Khách này đang xin mã hoặc đã có mã.")
         if not pheu.du_thong_tin(k):
             raise LoiKho("Chưa đủ tên, số điện thoại, VIN, đời xe.")
         self.kho.dat_cot(k["id"], ma_tt="", ma_loi="")

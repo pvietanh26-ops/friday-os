@@ -491,11 +491,11 @@
           try { navigator.clipboard.writeText(k.ma).then(() => bao("Đã chép mã."), () => bao("Không chép được, anh giữ tay để chép.", true)); }
           catch (e) { bao("Không chép được, anh giữ tay để chép.", true); }
         } }, "Chép mã") : null,
-        (k.ma_tt === "loi" || k.ma_tt === "het_gio") ? el("button", { type: "button", class: "nut nut-nho nut-chinh", onclick: async () => {
-          if (!confirm("Xin lại mã cho khách này?")) return;
+        (!k.ma && k.du_thong_tin && k.ma_tt !== "dang_xin") ? el("button", { type: "button", class: "nut nut-nho nut-chinh", onclick: async () => {
+          if (!confirm((k.ma_tt ? "Xin lại mã" : "Xin mã") + " cho khách này?")) return;
           try { await goi("api/xin-lai-ma", { method: "POST", body: { id: S.cid } }); bao("Đã đưa vào hàng xin mã."); moChat(S.cid, true); }
           catch (e) { bao(e.message, true); }
-        } }, "Xin lại mã") : null));
+        } }, k.ma_tt ? "Xin lại mã" : "Xin mã") : null));
     return el("form", { class: "ho-so", onsubmit: async (ev) => {
       ev.preventDefault(); luu.disabled = true;
       // Chỉ gửi ô anh Đạt thật sự đổi: ô gửi lên bị coi là "sửa tay" và máy thôi tự cập nhật ô đó.
