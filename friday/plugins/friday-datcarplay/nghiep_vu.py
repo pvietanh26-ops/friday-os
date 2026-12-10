@@ -7,6 +7,9 @@ riêng, không chạy trong FRIDAY) trả mã ngay trong nhóm. CRM chỉ đọc
   vừa ghi và không nói khác gì khách đó: bổ sung phần còn thiếu; còn lại giữ chờ VIN;
 - tin bot: tách mã, ghép vào khách theo VIN trong tin, hoặc theo tin sales mà bot trả lời (trích dẫn), hoặc khách
   duy nhất đang chờ mã trong 30 phút. Không chắc thì không ghép (ghi nhật ký để anh Đạt nhập tay).
+Cách nhóm làm thật (test 10/12/2026 tối): sales TAG bot rồi gửi một dòng "tên - SĐT - địa chỉ - dòng xe - VIN" (VIN có thể
+là VIN ngắn); bot nhắc "Đang tạo gói cho VIN: X (Bản: AUTO) - yêu cầu bởi <sales>", rồi gửi FILE gói
+"dist_hub_X_AUTO.zip". File gói chính là "mã" của khách: CRM ghi tên file vào ô mã, khách sang "Có mã".
 
 Bản 2 (vẫn còn, chỉ chạy khi có token ZaloBot ở trang quản trị): ZaloBot chạy trong FRIDAY cấp mã cho sales.
 
@@ -221,6 +224,13 @@ class NghiepVu:
     PHUT_BO_SUNG = 10          # tin không VIN trong bao lâu sau khách vừa ghi thì được coi là phần bổ sung
     PHUT_CHO_MA = 30           # bot trả mã không VIN, không trích dẫn: ghép vào khách DUY NHẤT đang chờ trong khoảng này
 
+    def ten_bot(self) -> str:
+        """Tên bot trả mã trong nhóm (để bỏ phần tag "@Bot ..." khỏi tin sales). "" khi chưa thấy bot."""
+        b = self.kho.trang_thai().get("bot_ma_tu_nhan")
+        b = b if isinstance(b, dict) else {}
+        bot_id = str(self.cd().get("bot_ma_id") or "")
+        return str(b.get("ten") or "") if (not bot_id or str(b.get("id") or "") == bot_id) else ""
+
     def la_bot_ma(self, tin: dict) -> bool:
         bot_id = str(self.cd().get("bot_ma_id") or "")
         if bot_id:
@@ -244,15 +254,35 @@ class NghiepVu:
     def _xu_ly_tin_nhom(self, tin: dict, uid: str, text: str) -> str:
         if str(tin.get("sender_type") or "") == "ai":
             return "bo_qua_ai"            # bot tư vấn của FRIDAY (nếu nó lỡ nói trong nhóm)
-        if str(tin.get("message_type") or "text") != "text" or not text or not uid:
+        loai = str(tin.get("message_type") or "text")
+        if not uid:
             return "bo_qua"
         luc = float(tin.get("created_at") or self.now())
         if self.la_bot_ma(tin):
+            self.kho.dat_trang_thai(bot_ma_tu_nhan={"id": uid, "ten": str(tin.get("sender_name") or "")[:80]})
+            if loai == "file":
+                return self._nhan_goi_tu_bot(tin, text, luc)
+            if loai != "text" or not text:
+                return "bo_qua"
             return self._nhan_ma_tu_bot(tin, text, uid, luc)
+        if loai != "text" or not text:
+            return "bo_qua"
         s = self.kho.dam_bao_sales(uid, str(tin.get("sender_name") or ""), "", trang_thai_moi="duyet")
         if s["trang_thai"] == "chan":
             return "sales_bi_chan"
-        doc = trich.doc_tin_sales(text)
+        ten_bot = self.ten_bot()
+        if trich.co_goi_bot(text, ten_bot):
+            # Tin tag bot xin gói: một tin là đủ một khách, không ghép thông tin nhắn trước.
+            doc = trich.doc_tin_yeu_cau(text, ten_bot)
+            if doc.get("vin"):
+                ca = self._ghi_ca_nhom(doc, s, luc)
+                self._nho_tin_khach(tin, uid, ca)
+                return f"ghi_khach:{ca['id']}"
+            doc.pop("khac", None)
+        elif len(text) > 400:
+            return "khong_doc_duoc"       # tin dài (giới thiệu sản phẩm, hướng dẫn) không phải thông tin một khách
+        else:
+            doc = trich.doc_tin_sales(text)
         if not doc:
             return "khong_doc_duoc"
         khoa = "nhom:" + uid
@@ -261,10 +291,7 @@ class NghiepVu:
             gop = {**nhap, **doc} if nhap.get("vin") in (None, "", doc["vin"]) else dict(doc)
             self.kho.luu_nhap(khoa, {})
             ca = self._ghi_ca_nhom(gop, s, luc)
-            ext = str(tin.get("external_message_id") or "")
-            if ext:     # để tin bot trích dẫn tin này tìm ra đúng khách
-                self.kho.nhan_tin("zmsg:" + ext, uid, "")
-                self.kho.ket_qua_tin("zmsg:" + ext, f"ca:{ca['id']}")
+            self._nho_tin_khach(tin, uid, ca)
             return f"ghi_khach:{ca['id']}"
         truoc = self.kho.ca_moi_nhat_cua_sales(uid, "nhom", luc - self.PHUT_BO_SUNG * 60)
         if truoc and not nhap and self._la_phan_bo_sung(truoc, doc):
@@ -272,6 +299,71 @@ class NghiepVu:
             return f"bo_sung:{ca['id']}"
         self.kho.luu_nhap(khoa, {**nhap, **doc})
         return "nhap"
+
+    def _nho_tin_khach(self, tin: dict, uid: str, ca: dict) -> None:
+        ext = str(tin.get("external_message_id") or "")
+        if ext:     # để tin bot trích dẫn tin này tìm ra đúng khách
+            self.kho.nhan_tin("zmsg:" + ext, uid, "")
+            self.kho.ket_qua_tin("zmsg:" + ext, f"ca:{ca['id']}")
+
+    def _ca_vin(self, vin: str) -> Optional[dict]:
+        cu = self.kho.ca_theo_vin(str(vin or "").upper()) if vin else []
+        return cu[0] if cu else None
+
+    def _ghi_tu_tin_cu(self, vin: str, nguoi: str, luc: float) -> Optional[dict]:
+        """Bot nhắc một VIN CRM chưa có khách: tìm lại tin sales gần đây có VIN đó (đọc lại với tên bot đã biết).
+        Không thấy tin thì vẫn ghi khách với VIN và tên sales bot nêu, để anh Đạt bổ sung."""
+        ten_bot = self.ten_bot()
+        for t in self.kho.tin_gan_day("nhom:", 200):
+            if float(t["luc"]) < luc - 2 * 3600 or vin.lower() not in str(t.get("text") or "").lower():
+                continue
+            s = self.kho.sales(t["user_id"])
+            if not s or s["trang_thai"] == "chan":
+                continue
+            doc = trich.doc_tin_yeu_cau(t["text"], ten_bot)
+            doc["vin"] = vin
+            return self._ghi_ca_nhom(doc, s, luc)
+        if not nguoi:
+            return None
+        s = next((x for x in self.kho.ds_sales() if nguoi in (x["ten_zalo"], x["ten"])), None)
+        return self._ghi_ca_nhom({"vin": vin}, s or {"user_id": "", "ten": nguoi, "ten_zalo": nguoi}, luc)
+
+    def _bot_dang_tao(self, tao: dict, luc: float) -> str:
+        ca = self._ca_vin(tao["vin"]) or self._ghi_tu_tin_cu(tao["vin"], tao.get("nguoi") or "", luc)
+        if not ca:
+            return "bot_dang_tao"
+        if ca["ma_tt"] != "co":
+            self.kho.sua_ca(ca["id"], ma_tt="cho", ma_loi="")
+        return f"bot_dang_tao:{ca['id']}"
+
+    def _nhan_goi_tu_bot(self, tin: dict, text: str, luc: float) -> str:
+        """Bot gửi FILE gói ("dist_hub_<VIN>_<bản>.zip"): đó là mã của khách. Ghi tên file vào ô mã."""
+        dinh_kem = (tin.get("metadata") or {}).get("attachment")
+        ten_tep = str(text or "").strip()
+        if not ten_tep and isinstance(dinh_kem, dict):
+            ten_tep = str(dinh_kem.get("name") or dinh_kem.get("title") or "").strip()
+        if not ten_tep:
+            return "bo_qua"
+        g = trich.doc_ten_tep_goi(ten_tep)
+        ca = self._ca_vin(g["vin"]) if g else None
+        if not ca:
+            hoa = ten_tep.upper()
+            cho = [c for c in self.kho.ca_nhom_cho_ma(luc - 2 * 3600) if c["vin"] and c["vin"] in hoa]
+            ca = cho[0] if len(cho) == 1 else None
+        if not ca and g:
+            ca = (self._ghi_tu_tin_cu(g["vin"], "", luc)
+                  or self._ghi_ca_nhom({"vin": g["vin"]}, {"user_id": "", "ten": "", "ten_zalo": ""}, luc))
+        if not ca:
+            self.kho.ghi_viec("goi_chua_ghep", ten_tep[:300], ai="bot nhóm")
+            return "goi_chua_ghep"
+        if ca["ma"] == ten_tep and ca["ma_tt"] == "co":
+            return f"ma_trung:{ca['id']}"
+        o = {"ma": ten_tep[:500], "ma_tt": "co", "ma_loi": "", "ma_luc": luc, "da_bao_sales": True}
+        if ca["ma"] and ca["ma"] != ten_tep:
+            o["ma_cu"] = ca["ma"]
+        self.kho.sua_ca(ca["id"], **o)
+        self.kho.ghi_viec("goi_tu_bot_nhom", f"ca {ca['id']}: {ten_tep[:120]}", ai="bot nhóm")
+        return f"goi:{ca['id']}"
 
     @staticmethod
     def _la_phan_bo_sung(ca: dict, doc: dict) -> bool:
@@ -286,10 +378,12 @@ class NghiepVu:
         return moi
 
     def _ghi_ca_nhom(self, gop: dict, s: dict, luc: float) -> dict:
-        vin = str(gop["vin"])
+        vin = str(gop["vin"]).upper()
         o = {k: gop[k] for k in ("ten", "sdt", "dong_xe", "nam_xe") if gop.get(k)}
         if "ten" in o:
             o["ten"] = str(o["ten"])[:80]
+        if gop.get("khac"):
+            o["ghi_chu"] = "Sales ghi: " + str(gop["khac"])[:200]
         ten_sales = str(s.get("ten") or s.get("ten_zalo") or "")
         cu = self.kho.ca_theo_vin(vin)
         if cu:      # VIN đã có (sales gửi lại, hay đã nhập tay): chỉ điền ô còn trống, không ghi đè ô anh Đạt đã sửa
@@ -307,9 +401,10 @@ class NghiepVu:
         return ca
 
     def _nhan_ma_tu_bot(self, tin: dict, text: str, uid: str, luc: float) -> str:
-        if not self.cd().get("bot_ma_id"):
-            self.kho.dat_trang_thai(bot_ma_tu_nhan={"id": uid, "ten": str(tin.get("sender_name") or "")[:80]})
-        vin = trich.tim_vin(text)
+        tao = trich.doc_tin_bot_tao_goi(text)
+        if tao:
+            return self._bot_dang_tao(tao, luc)
+        vin = trich.vin_trong_tin_bot(text)
         rt = (tin.get("metadata") or {}).get("replyTo")
         rt = rt if isinstance(rt, dict) else {}
         ca = None
@@ -411,8 +506,8 @@ class NghiepVu:
                 ra[k] = so
             elif k == "vin":
                 v = re.sub(r"[\s\-.]", "", str(v or "")).upper()
-                if v and not trich.hop_le_vin(v):
-                    raise LoiKho("VIN phải đủ 17 ký tự chữ và số (không có chữ I, O, Q).")
+                if v and not trich.chuan_vin(v):
+                    raise LoiKho("VIN phải đủ 17 ký tự (không có chữ I, O, Q), hoặc VIN ngắn 6-16 ký tự có cả chữ và số.")
                 ra[k] = v
             elif k == "dong_xe":
                 v = str(v or "").strip()

@@ -280,6 +280,8 @@ def dang_ky(ctx, lay_nv: Callable, cong=None) -> None:
 
     _VIEC_NHOM = {"ghi_khach": "Ghi khách", "bo_sung": "Bổ sung khách", "nhap": "Giữ chờ VIN",
                   "ma": "Ghép mã", "ma_trung": "Mã đã có", "ma_chua_ghep": "Có mã, chưa ghép được khách",
+                  "bot_dang_tao": "Bot đang tạo gói", "goi": "Nhận gói (mã) của bot",
+                  "goi_chua_ghep": "Có gói, chưa ghép được khách",
                   "bot_khong_co_ma": "Tin bot, không thấy mã", "bot_bao_loi": "Bot báo lỗi",
                   "khong_doc_duoc": "Không phải thông tin khách", "sales_bi_chan": "Người đã chặn",
                   "bo_qua": "Bỏ qua (không phải chữ)", "bo_qua_ai": "Bỏ qua (bot tư vấn)"}
@@ -300,6 +302,18 @@ def dang_ky(ctx, lay_nv: Callable, cong=None) -> None:
             gan.append({"luc": t["luc"], "viec": _VIEC_NHOM.get(viec.split(":")[0], viec or "Đang xử lý"),
                         "text": str(t.get("text") or "")[:120]})
         return {"ds": ds, "dang_doc": conv, "nguoi_gui": nguoi, "gan_day": gan}
+
+    @quan_tri
+    async def qt_doc_lai_nhom(request, nv):
+        """Đọc lại nhóm từ đầu (sau khi sửa cách đọc). Khách trùng VIN không bị tạo lại; ô anh Đạt đã sửa không bị ghi đè."""
+        conv = int(nv.cd().get("nhom_conv") or 0)
+        if not conv:
+            raise LoiKho("Chưa chọn nhóm.")
+        n = nv.kho.quen_tin("nhom:")
+        nv.kho.quen_tin("zmsg:")
+        nv.kho.dat_trang_thai(**{f"nhom_sau_{conv}": 0})
+        nv.kho.ghi_viec("doc_lai_nhom", f"nhóm {conv}, {n} tin", ai="quản trị")
+        return {"ok": True, "so_tin": n}
 
     @quan_tri
     async def qt_doi_link(request, nv):
@@ -325,6 +339,7 @@ def dang_ky(ctx, lay_nv: Callable, cong=None) -> None:
     ctx.register_http("quan-tri.js", _tep("quan-tri.js"))
     ctx.register_http("qt/tong-quan", qt_tong_quan)
     ctx.register_http("qt/nhom", qt_nhom)
+    ctx.register_http("qt/doc-lai-nhom", qt_doc_lai_nhom, methods=("POST",))
     ctx.register_http("qt/cai-dat", qt_cai_dat, methods=("POST",))
     ctx.register_http("qt/doi-link", qt_doi_link, methods=("POST",))
     ctx.register_http("qt/thu-ma", qt_thu_ma, methods=("POST",))

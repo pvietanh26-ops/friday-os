@@ -181,6 +181,81 @@ class TestDocNhom(unittest.TestCase):
         self.assertEqual(dt["theo_sales"], [{"ten": SALES[1], "so": 1}])
 
 
+ODIN = ("2132", "Bot Quản lí Odin")
+YEU_CAU = "@Bot Quản lí Odin anh Đạt - 0541234325- Hanoi - mazda 3 - lm123432"
+
+
+class TestCachNhomLamThat(unittest.TestCase):
+    """Đúng chuỗi tin anh em test 10/12/2026 tối (số điện thoại đổi thành số giả)."""
+
+    def setUp(self):
+        self.m = MoiTruong(co_chuong_trinh=False)
+        self.n = NhomGia(self.m)
+
+    def tearDown(self):
+        self.m.don()
+
+    def ca(self, vin="LM123432"):
+        ds = self.m.kho.ca_theo_vin(vin)
+        return ds[0] if ds else None
+
+    def test_doc_tin_tag_bot(self):
+        d = trich.doc_tin_yeu_cau(YEU_CAU, "Bot Quản lí Odin")
+        self.assertEqual(d, {"ten": "anh Đạt", "sdt": "0541234325", "khac": "Hanoi", "dong_xe": "Mazda 3",
+                             "vin": "LM123432"})
+        self.assertEqual(trich.doc_tin_bot_tao_goi(
+            "⏳ Đang tạo gói cho VIN: LM123432 (Bản: AUTO) \u2014 yêu cầu bởi Hùngnq Agc..."),
+            {"vin": "LM123432", "ban": "AUTO", "nguoi": "Hùngnq Agc"})
+        self.assertEqual(trich.doc_ten_tep_goi("dist_hub_LM123432_AUTO.zip")["vin"], "LM123432")
+        self.assertEqual(trich.chuan_vin("km001399"), "KM001399")
+        self.assertEqual(trich.chuan_vin("0912345678"), "")
+        self.assertEqual(trich.chuan_vin("V4.13"), "")
+
+    def test_ca_chuoi_tin(self):
+        self.n.gui(ODIN, "[Bot Quản lí Odin vừa vào nhóm]", loai="other")
+        kq, _ = self.n.gui(SALES, YEU_CAU)
+        self.assertTrue(kq.startswith("ghi_khach:"))
+        c = self.ca()
+        self.assertEqual((c["ten"], c["sdt"], c["dong_xe"], c["ma_tt"], c["sales_ten"]),
+                         ("anh Đạt", "0541234325", "Mazda 3", "cho", SALES[1]))
+        self.assertEqual(c["ghi_chu"], "Sales ghi: Hanoi")
+        kq, _ = self.n.gui(ODIN, "⏳ Đang tạo gói cho VIN: LM123432 (Bản: AUTO) \u2014 yêu cầu bởi Hùng Sales...")
+        self.assertTrue(kq.startswith("bot_dang_tao:"))
+        kq, t = self.n.gui(ODIN, "dist_hub_LM123432_AUTO.zip", loai="file")
+        self.assertTrue(kq.startswith("goi:"))
+        c = self.ca()
+        self.assertEqual((c["ma"], c["ma_tt"], c["ma_luc"]), ("dist_hub_LM123432_AUTO.zip", "co", t["created_at"]))
+        self.assertEqual(len(self.m.kho.ds_ca()), 1)
+
+    def test_chua_biet_ten_bot_thi_bot_nhac_lai_van_ghi_dung(self):
+        self.n.gui(SALES, YEU_CAU)                  # CRM chưa biết tên bot: tên khách lẫn tên bot
+        self.n.gui(ODIN, "⏳ Đang tạo gói cho VIN: LM123432 (Bản: AUTO) \u2014 yêu cầu bởi Hùng Sales...")
+        self.n.gui(ODIN, "dist_hub_LM123432_AUTO.zip", loai="file")
+        self.assertEqual(self.ca()["ma_tt"], "co")
+
+    def test_bot_nhac_vin_chua_co_tin_sales(self):
+        self.n.gui(SALES, "ok")
+        self.n.gui(ODIN, "⏳ Đang tạo gói cho VIN: AB123456 (Bản: AUTO) \u2014 yêu cầu bởi Hùng Sales...")
+        c = self.ca("AB123456")
+        self.assertEqual((c["sales_id"], c["ma_tt"]), (SALES[0], "cho"))
+
+    def test_file_goi_vin_chua_co(self):
+        kq, _ = self.n.gui(ODIN, "dist_hub_ZX998877_AUTO.zip", loai="file")
+        self.assertTrue(kq.startswith("goi:"))
+        self.assertEqual(self.ca("ZX998877")["ma"], "dist_hub_ZX998877_AUTO.zip")
+
+    def test_tin_gioi_thieu_dai_khong_thanh_khach(self):
+        dai = "MAZDA SMART PLUS TWEAK_ALL V4.13 (KM001399). Liên hệ Em Tiến Đạt SĐT/Zalo 0931234655. " + "Tính năng. " * 40
+        self.assertEqual(self.n.gui(("4408", "Tien Dat"), dai)[0], "khong_doc_duoc")
+        self.assertEqual(self.m.kho.nhap("nhom:4408", 3600), {})
+
+    def test_sua_khach_vin_ngan(self):
+        self.n.gui(ODIN, "x", loai="other")
+        self.n.gui(SALES, YEU_CAU)
+        self.m.nv.luu_ca(self.ca()["id"], {"vin": "lm123432", "ten": "Anh Đạt"})
+        self.assertEqual(self.ca()["ten"], "Anh Đạt")
+
+
 class CongGia:
     def __init__(self):
         self.tin = []

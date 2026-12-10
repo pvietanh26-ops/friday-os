@@ -1,7 +1,7 @@
 name: CRM DatCarPlay
 name_en: "DatCarPlay CRM"
 slug: friday-datcarplay
-version: 2.1.0
+version: 2.2.0
 description: "CRM cho anh Đạt (DatCarPlay). Đọc nhóm Zalo nhận mã qua nick Đạt Carplay (chỉ đọc, không nhắn gì): sales gửi tên khách, số điện thoại, VIN, đời xe; ZaloBot của anh trả mã trong nhóm; CRM tự ghi khách, ghép mã theo VIN, theo dõi đã cài, đã thu tiền, doanh thu, sales. Không đăng nhập: link sửa và link chỉ xem. Vẫn chạy được ZaloBot trong FRIDAY nếu dán token."
 description_en: "DatCarPlay CRM. Reads the Zalo code group through the Dat Carplay account (read only, never posts): sales post name, phone, VIN and model year, the owner's Zalo Bot replies with the activation code in the group, and the CRM records the customer and matches the code by VIN; installs, payments, revenue, sales. No login: secret edit and view-only links. Can still run an official Zalo Bot inside FRIDAY with a token."
 author: FRIDAY OS (Phạm Việt Anh)

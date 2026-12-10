@@ -237,3 +237,109 @@ def tach_ma(text: str, vin: str = "") -> str:
 
 def la_cau_loi(text: str) -> bool:
     return bool(_CAU_LOI.search(chuan_hoa(text)))
+
+
+# ---------- nhóm nhận mã: cách nhóm làm thật (anh em test 10/12/2026 tối) ----------
+# Sales tag bot rồi gửi một dòng:  "@Bot Quản lí Odin anh Đạt - 0541234325- Hanoi - mazda 3 - lm123432"
+# Bot nhắc lại:                    "⏳ Đang tạo gói cho VIN: LM123432 (Bản: AUTO) - yêu cầu bởi Hùngnq Agc..."
+# rồi gửi FILE gói:                "dist_hub_LM123432_AUTO.zip"   (gói này chính là "mã" của khách)
+# VIN sales gửi có thể là VIN ngắn (6-16 ký tự chữ và số), không chỉ VIN đủ 17 ký tự.
+_VIN_NGAN = re.compile(r"^[A-Z0-9]{6,16}$")
+_DOAN_YC = re.compile(r"\n|;|,|\||\s+[-–]\s*|\s*[-–]\s+|\s/\s")
+_BOT_VIN = re.compile(r"(?i)(?<![A-Za-z0-9])VIN\s*[:：]?\s*([A-Za-z0-9]{6,17})(?![A-Za-z0-9])")
+_BOT_BAN = re.compile(r"(?i)\(\s*(?:bản|ban)\s*[:：]\s*([^)]+?)\s*\)")
+_BOT_YEU_CAU = re.compile(r"(?i)yêu\s+cầu\s+bởi\s+(.+?)\s*(?:\.{2,}|…)?\s*$")
+_BOT_DANG_TAO = re.compile(r"(?i)(đang\s+tạo|dang\s+tao|tạo\s+gói|tao\s+goi)")
+_TEP_GOI = re.compile(r"(?i)^(?:.*?_)?([A-Za-z0-9]{6,17})_([A-Za-z0-9]+)\.(?:zip|rar|7z|tar|gz|bin)$")
+
+
+def chuan_vin(s: str) -> str:
+    """VIN đủ 17 ký tự hợp lệ, hoặc VIN ngắn 6-16 ký tự (có cả chữ và số, không phải số điện thoại). Viết hoa. "" nếu không phải."""
+    v = re.sub(r"[\s\-.]", "", chuan_hoa(s)).upper()
+    if hop_le_vin(v):
+        return v
+    if (_VIN_NGAN.match(v) and sum(c.isdigit() for c in v) >= 2 and any(c.isalpha() for c in v)
+            and not chuan_sdt(v)):
+        return v
+    return ""
+
+
+def bo_goi_ten(text: str, ten_bot: str = "") -> str:
+    """Bỏ phần tag bot ("@Bot Quản lí Odin") khỏi tin."""
+    t = chuan_hoa(text)
+    if ten_bot:
+        t = re.sub(r"(?i)@\s*" + re.escape(chuan_hoa(ten_bot).strip()), " ", t)
+    return re.sub(r"(?i)@bot\b", " ", t)
+
+
+def co_goi_bot(text: str, ten_bot: str = "") -> bool:
+    t = chuan_hoa(text).lower()
+    return bool(re.search(r"@\s*bot", t)) or bool(ten_bot and "@" + chuan_hoa(ten_bot).strip().lower() in t)
+
+
+def doc_tin_yeu_cau(text: str, ten_bot: str = "") -> Dict[str, object]:
+    """Tin sales tag bot xin gói: {ten, sdt, vin, dong_xe, nam_xe, khac}. Mỗi đoạn (cách nhau bởi " - ", dấu phẩy, xuống
+    dòng...) là một ô; đoạn tên người đầu tiên là tên khách, đoạn chữ còn lại (địa chỉ...) vào `khac`."""
+    ra: Dict[str, object] = {}
+    khac = []
+    for doan in _DOAN_YC.split(bo_goi_ten(text, ten_bot)):
+        s = doan.strip(" .:")
+        if not s:
+            continue
+        v = tim_vin(s) or (chuan_vin(s) if len(s.split()) == 1 else "")
+        if v and "vin" not in ra:
+            ra["vin"] = v
+            continue
+        so = tim_sdt(s)
+        if so and "sdt" not in ra:
+            ra["sdt"] = so
+            continue
+        d, n = tim_dong_xe(s), tim_nam(s)
+        if d or n:
+            if d and "dong_xe" not in ra:
+                ra["dong_xe"] = d
+            if n and "nam_xe" not in ra:
+                ra["nam_xe"] = n
+            continue
+        ten = _lam_sach_ten(s)
+        if "ten" not in ra and la_ten(ten) and not any(c.isdigit() for c in ten):
+            ra["ten"] = ten
+        else:
+            khac.append(s[:80])
+    if khac:
+        ra["khac"] = ", ".join(khac)[:200]
+    return ra
+
+
+def doc_tin_bot_tao_goi(text: str) -> Dict[str, str]:
+    """"Đang tạo gói cho VIN: X (Bản: AUTO) - yêu cầu bởi Y..." -> {vin, ban, nguoi}. {} nếu không phải tin này."""
+    t = chuan_hoa(text)
+    m = _BOT_VIN.search(t)
+    if not m or not _BOT_DANG_TAO.search(t):
+        return {}
+    ra = {"vin": m.group(1).upper()}
+    b = _BOT_BAN.search(t)
+    if b:
+        ra["ban"] = b.group(1).strip()[:40]
+    y = _BOT_YEU_CAU.search(t)
+    if y:
+        ra["nguoi"] = y.group(1).strip()[:80]
+    return ra
+
+
+def vin_trong_tin_bot(text: str) -> str:
+    t = chuan_hoa(text)
+    v = tim_vin(t)
+    if v:
+        return v
+    m = _BOT_VIN.search(t)
+    return m.group(1).upper() if m else ""
+
+
+def doc_ten_tep_goi(ten_tep: str) -> Dict[str, str]:
+    """"dist_hub_LM123432_AUTO.zip" -> {vin: LM123432, ban: AUTO, tep}. {} nếu không đúng dạng."""
+    t = chuan_hoa(ten_tep).strip()
+    m = _TEP_GOI.match(t)
+    if not m or not chuan_vin(m.group(1)):
+        return {}
+    return {"vin": m.group(1).upper(), "ban": m.group(2), "tep": t[:200]}
