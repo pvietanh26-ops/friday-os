@@ -1,15 +1,18 @@
-/* DatCarPlay CRM - trang của anh Đạt.
- * An toàn: KHÔNG dùng innerHTML ở bất kỳ đâu (tin khách có thể chứa mã độc). Mọi chữ vẽ bằng textContent qua el().
- * Phiên: mã phiên giữ trong localStorage, gửi qua header Authorization (trình duyệt không tự gửi, nên trang lạ không mượn được). */
+/* DatCarPlay CRM bản 2 - trang của anh Đạt và đội.
+ * KHÔNG đăng nhập (anh Việt Anh chốt 10/12/2026: ai có link đều xem được). Link có dạng .../friday-datcarplay/#<khoá>:
+ * phần sau "#" không bao giờ gửi lên máy chủ khi mở trang; trang đọc khoá rồi gửi trong header Authorization.
+ * Khoá sửa: xem và sửa. Khoá xem: chỉ xem.
+ * An toàn: KHÔNG dùng innerHTML ở đâu cả (tên khách, tên Zalo do người ngoài gõ). Mọi chữ vẽ bằng textContent qua el(). */
 "use strict";
 (function () {
   const BASE = "/ext/friday-datcarplay/";
-  const KHOA_TOKEN = "dcp.token";
+  const KHOA_LUU = "dcp.khoa";
   const S = {
-    token: "", ten: "", toi: null, tab: "khach", loc: "tat_ca", q: "", ds: [], dem: {}, boLoc: {}, giaiDoan: {},
-    cid: 0, chat: null, tin: [], moHoSo: false, dt: null, ky: "hom_nay", tu: "", den: "", hen: null, henChat: null,
-    dangGui: false,
+    khoa: "", toi: null, tab: "khach", loc: "tat_ca", q: "", ds: [], dem: {}, cid: 0, them: false, cuon: 0,
+    ky: "hom_nay", tu: "", den: "", hen: null,
   };
+  const LOC = [["tat_ca", "Tất cả"], ["cho_ma", "Chờ mã"], ["chua_cai", "Chưa cài"], ["chua_thu", "Chưa thu tiền"],
+    ["da_thu", "Đã thu"], ["an", "Đã ẩn"]];
 
   // ---------- tiện ích ----------
   function el(tag, attrs, ...con) {
@@ -30,24 +33,20 @@
     return e;
   }
   const $ = (id) => document.getElementById(id);
-  /** Thay con của một nút, bỏ qua giá trị rỗng và trải phẳng danh sách (replaceChildren tự nó in "null"). */
   function dat(nut, ...con) {
     nut.replaceChildren(...con.flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false && x !== ""));
   }
-  function docToken() { try { return localStorage.getItem(KHOA_TOKEN) || ""; } catch (e) { return ""; } }
-  function ghiToken(t) { try { t ? localStorage.setItem(KHOA_TOKEN, t) : localStorage.removeItem(KHOA_TOKEN); } catch (e) { /* bỏ qua */ } }
-  function maYeuCau() {
-    if (window.crypto && crypto.randomUUID) return "r-" + crypto.randomUUID();
-    const a = new Uint8Array(16); crypto.getRandomValues(a);
-    return "r-" + Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("");
-  }
+  const sua = () => !!(S.toi && S.toi.quyen === "sua");
   const tien = (n) => (n === null || n === undefined) ? "?" : new Intl.NumberFormat("vi-VN").format(n) + " đ";
-  function gio(ts) {
+  function ngayVn(iso) {
+    if (!iso) return "";
+    const [y, m, d] = String(iso).split("-");
+    return d + "/" + m + "/" + y;
+  }
+  function luc(ts) {
     if (!ts) return "";
-    const d = new Date(ts * 1000), nay = new Date();
-    const cungNgay = d.toDateString() === nay.toDateString();
-    return cungNgay ? d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
-      : d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+    const d = new Date(ts * 1000), h = (n) => String(n).padStart(2, "0");
+    return h(d.getHours()) + ":" + h(d.getMinutes()) + " " + h(d.getDate()) + "/" + h(d.getMonth() + 1) + "/" + d.getFullYear();
   }
   let henBao = null;
   function bao(chu, loi) {
@@ -55,572 +54,416 @@
     b.textContent = chu; b.className = "thong-bao" + (loi ? " loi" : ""); b.hidden = false;
     clearTimeout(henBao); henBao = setTimeout(() => { b.hidden = true; }, loi ? 5000 : 2600);
   }
+  async function chep(chu) {
+    try { await navigator.clipboard.writeText(chu); bao("Đã chép."); }
+    catch (e) { bao("Không chép được, giữ ngón tay trên chữ để chép tay.", true); }
+  }
+
+  function docKhoa() {
+    let h = "";
+    try { h = decodeURIComponent((location.hash || "").replace(/^#/, "")).trim(); } catch (e) { h = ""; }
+    if (/^[A-Za-z0-9_\-]{20,100}$/.test(h)) {
+      try { localStorage.setItem(KHOA_LUU, h); } catch (e) { /* bỏ qua */ }
+      return h;
+    }
+    try { return localStorage.getItem(KHOA_LUU) || ""; } catch (e) { return ""; }
+  }
 
   async function goi(duong, opts) {
     const o = Object.assign({ method: "GET" }, opts || {});
-    const h = { "Authorization": "Bearer " + S.token };
+    const h = { "Authorization": "Bearer " + S.khoa };
     if (o.body !== undefined) { h["Content-Type"] = "application/json"; o.body = JSON.stringify(o.body); }
     o.headers = h; o.credentials = "omit"; o.cache = "no-store";
     let r;
     try { r = await fetch(BASE + duong, o); } catch (e) { throw new Error("Mất kết nối mạng, thử lại."); }
     let d = {};
     try { d = await r.json(); } catch (e) { d = {}; }
-    if (r.status === 401 && duong !== "api/dang-nhap") { dangXuat(true); throw new Error(d.loi || "Phiên hết hạn."); }
+    if (r.status === 401) {
+      try { localStorage.removeItem(KHOA_LUU); } catch (e) { /* bỏ qua */ }
+      veCanLink(d.loi);
+      throw new Error(d.loi || "Link không đúng.");
+    }
     if (!r.ok) throw new Error(d.loi || ("Lỗi " + r.status));
     return d;
   }
 
-  // ---------- đăng nhập ----------
-  function veDangNhap(loi) {
-    dungHen();
-    const goc = $("goc"); goc.replaceChildren();
-    const ten = el("input", { type: "text", id: "dn-ten", autocomplete: "username", autocapitalize: "none", spellcheck: "false", required: true });
-    const mk = el("input", { type: "password", id: "dn-mk", autocomplete: "current-password", required: true });
-    const thongBao = el("div", { class: "loi", role: "alert", text: loi || "" });
-    const nut = el("button", { class: "nut nut-chinh rong-het", type: "submit" }, "Đăng nhập");
-    const form = el("form", { class: "dang-nhap", onsubmit: async (ev) => {
-      ev.preventDefault(); nut.disabled = true; thongBao.textContent = "";
-      try {
-        const d = await goi("api/dang-nhap", { method: "POST", body: { ten: ten.value, mk: mk.value } });
-        S.token = d.token; S.ten = d.ten; ghiToken(d.token); await batDau();
-      } catch (e) { thongBao.textContent = e.message; nut.disabled = false; }
-    } },
+  // ---------- chưa có link ----------
+  function veCanLink(loi) {
+    clearInterval(S.hen); S.toi = null;
+    dat($("goc"), el("div", { class: "dang-nhap" },
       el("div", { class: "logo-chu" }, "Dat", el("b", {}, "CarPlay"), " CRM"),
       el("p", { class: "phu", text: "Quản lý khách cài CarPlay" }),
-      el("label", { class: "o" }, el("span", { text: "Tên đăng nhập" }), ten),
-      el("label", { class: "o" }, el("span", { text: "Mật khẩu" }), mk),
-      thongBao, nut);
-    goc.append(form); ten.focus();
-  }
-
-  function dangXuat(hetHan) {
-    if (!hetHan && S.token) goi("api/dang-xuat", { method: "POST", body: {} }).catch(() => {});
-    S.token = ""; ghiToken(""); veDangNhap(hetHan ? "Phiên đăng nhập hết hạn, mời đăng nhập lại." : "");
-  }
-
-  async function batDau() {
-    S.toi = await goi("api/toi");
-    S.ten = S.toi.ten;
-    veKhung();
-    await moTab(S.tab);
+      el("p", { class: "loi", role: "alert", text: loi || "Mở trang bằng đúng link anh Đạt gửi (link có phần sau dấu #)." })));
   }
 
   // ---------- khung ----------
+  async function batDau() {
+    clearInterval(S.hen);
+    S.khoa = docKhoa();
+    if (!S.khoa) { veCanLink(); return; }
+    try { S.toi = await goi("api/toi"); } catch (e) { if (!S.toi) veCanLink(e.message); return; }
+    veKhung();
+    await moTab(S.tab === "cai-dat" && !sua() ? "khach" : S.tab);
+    S.hen = setInterval(() => {
+      if (document.visibilityState === "visible" && S.tab === "khach" && !S.cid && !S.them) taiDs(true);
+    }, 30000);
+  }
+
   function veKhung() {
-    const goc = $("goc"); goc.replaceChildren();
     const tab = (ma, nhan) => el("button", { role: "tab", "aria-selected": String(S.tab === ma), id: "tab-" + ma,
       onclick: () => moTab(ma) }, nhan);
-    goc.append(
+    dat($("goc"),
       el("header", { class: "thanh-tren" },
         el("div", { class: "dong1" },
           el("div", { class: "logo-chu" }, "Dat", el("b", {}, "CarPlay")),
-          el("span", { class: "the", text: S.ten })),
-        el("nav", { class: "tab", role: "tablist" }, tab("khach", "Khách"), tab("doanh-thu", "Doanh thu"), tab("cai-dat", "Cài đặt"))),
+          sua() ? null : el("span", { class: "the", text: "Chỉ xem" })),
+        el("nav", { class: "tab", role: "tablist" }, tab("khach", "Khách"), tab("doanh-thu", "Doanh thu"),
+          tab("sales", "Sales"), sua() ? tab("cai-dat", "Cài đặt") : null)),
       el("main", { id: "than", class: "than" }));
   }
 
   async function moTab(ma) {
-    S.tab = ma;
-    for (const t of ["khach", "doanh-thu", "cai-dat"]) {
-      const b = $("tab-" + t); if (b) b.setAttribute("aria-selected", String(t === ma));
-    }
-    dungHen();
-    const than = $("than"); than.className = "than"; than.replaceChildren();
-    if (!S.toi.da_cau_hinh) {
-      than.append(el("div", { class: "trang" }, el("div", { class: "canh-bao",
-        text: "CRM chưa được nối với nick Zalo. Nhờ anh Việt Anh chọn nick ở trang quản trị." })));
-      return;
-    }
-    if (ma === "khach") return veKhach();
-    if (ma === "doanh-thu") return veDoanhThu();
-    return veCaiDat();
+    S.tab = ma; S.cid = 0; S.them = false;
+    document.querySelectorAll(".tab button").forEach((b) => b.setAttribute("aria-selected", String(b.id === "tab-" + ma)));
+    const than = $("than"); than.className = "than";
+    try {
+      if (ma === "khach") { veKhach(); await taiDs(); }
+      else if (ma === "doanh-thu") await veDoanhThu();
+      else if (ma === "sales") await veSales();
+      else if (ma === "cai-dat") await veCaiDat();
+    } catch (e) { bao(e.message, true); }
   }
 
-  function dungHen() { clearInterval(S.hen); clearInterval(S.henChat); S.hen = S.henChat = null; }
+  // ---------- khách ----------
+  function linkBot(nhan) {
+    const lk = (S.toi.cai_dat || {}).link_bot;
+    if (!lk) return null;
+    return el("div", { class: "link-bot" },
+      el("span", { class: "chu-phu", text: nhan }),
+      el("span", { class: "chon-het", text: lk }),
+      el("button", { class: "nut nut-nho", type: "button", onclick: () => chep(lk) }, "Chép"));
+  }
 
-  // ---------- danh sách khách ----------
+  function bangBot() {
+    const b = S.toi.bot || {};
+    const canh = [];
+    if (!b.co_token) canh.push("ZaloBot chưa được nối, sales chưa nhắn lấy mã được.");
+    else if (!b.dang_chay) canh.push("ZaloBot đang không chạy. Nhờ anh Việt Anh kiểm tra.");
+    if (!b.co_chuong_trinh) canh.push("Chưa cài chương trình tính mã: khách sales gửi sẽ nằm ở mục Chờ mã.");
+    return el("div", { class: "dau-ds" }, canh.map((c) => el("div", { class: "canh-bao", text: c })),
+      linkBot("Link bot cho sales: "));
+  }
+
   function veKhach() {
     const than = $("than");
-    const o = el("input", { type: "search", placeholder: "Tìm tên khách hoặc VIN", value: S.q, "aria-label": "Tìm khách",
-      oninput: (ev) => { S.q = ev.target.value; clearTimeout(o._h); o._h = setTimeout(taiDs, 300); } });
-    than.append(
-      el("section", { class: "cot-ds", "aria-label": "Danh sách khách" },
-        el("div", { class: "tim hang-tim" }, o, el("button", { class: "nut nut-chinh", onclick: moThemKhach }, "+ Thêm khách")),
-        el("div", { class: "chip-loc", id: "chip-loc", role: "toolbar", "aria-label": "Lọc theo tiến độ" }),
+    const tim = el("input", { type: "search", placeholder: "Tìm tên, số điện thoại, VIN, mã", value: S.q,
+      "aria-label": "Tìm khách" });
+    let henTim = null;
+    tim.addEventListener("input", () => { clearTimeout(henTim); henTim = setTimeout(() => { S.q = tim.value; taiDs(); }, 300); });
+    dat(than,
+      el("section", { class: "cot-ds" },
+        bangBot(),
+        el("div", { class: "tim" }, el("div", { class: "hang-tim" }, tim,
+          sua() ? el("button", { class: "nut nut-chinh", type: "button", onclick: moThem }, "+ Thêm") : null)),
+        el("div", { class: "chip-loc", id: "chip-loc" }),
         el("ul", { class: "ds", id: "ds" })),
-      el("section", { class: "cot-chat", id: "cot-chat", "aria-label": "Cuộc chat" }));
-    if (S.cid) than.classList.add("co-chat");
-    taiDs().then(() => { if (S.cid) moChat(S.cid, true); });
-    S.hen = setInterval(() => { if (!document.hidden) taiDs(); }, 15000);
+      el("section", { class: "cot-chat", id: "ct" }));
   }
 
-  async function taiDs() {
-    let d;
-    try { d = await goi("api/khach?loc=" + encodeURIComponent(S.loc) + "&q=" + encodeURIComponent(S.q)); }
-    catch (e) { bao(e.message, true); return; }
-    S.ds = d.ds; S.dem = d.dem; S.boLoc = d.bo_loc; S.giaiDoan = d.giai_doan;
-    veChip(); veDs();
+  async function taiDs(lang) {
+    try {
+      const d = await goi("api/ca?loc=" + encodeURIComponent(S.loc) + "&q=" + encodeURIComponent(S.q));
+      S.ds = d.ds; S.dem = d.dem;
+      veChip(); veDs();
+    } catch (e) { if (!lang) bao(e.message, true); }
   }
 
   function veChip() {
     const c = $("chip-loc"); if (!c) return;
-    c.replaceChildren(...Object.entries(S.boLoc).filter(([ma]) => ma !== "an" || S.dem.an || S.loc === "an").map(([ma, nhan]) =>
-      el("button", { "aria-pressed": String(S.loc === ma), class: ma === "can_nhac" ? "chip-nhac" : "",
-        onclick: () => { S.loc = ma; taiDs(); } }, nhan, el("span", { class: "so", text: String(S.dem[ma] || 0) }))));
+    dat(c, LOC.map(([ma, nhan]) => el("button", { type: "button", "aria-pressed": String(S.loc === ma),
+      onclick: () => { S.loc = ma; taiDs(); } }, nhan, el("span", { class: "so", text: String(S.dem[ma] || 0) }))));
   }
 
-  function theTienDo(k) {
-    const the = [];
-    the.push(el("span", { class: "giai-doan gd-" + k.giai_doan, text: S.giaiDoan[k.giai_doan] || k.giai_doan }));
-    const xe = [k.dong_xe, k.nam_xe].filter(Boolean).join(" · ");
-    the.push(el("span", { class: "the " + (xe ? "co" : "thieu"), text: xe || "Chưa rõ xe" }));
-    the.push(el("span", { class: "the " + (k.co_vin ? "co" : "thieu"), text: k.co_vin ? "VIN ✓" : "VIN ✗" }));
-    if (k.co_ma_kh) the.push(el("span", { class: "the co", text: "Mã ✓" }));
-    else if (k.ma_tt === "dang_xin") the.push(el("span", { class: "the", text: "Đang xin mã" }));
-    else if (k.ma_tt === "loi" || k.ma_tt === "het_gio") the.push(el("span", { class: "the nhac", text: "Lỗi mã" }));
-    else if (k.co_vin && !k.du_thong_tin) the.push(el("span", { class: "the thieu", text: "Thiếu thông tin" }));
-    const usb = { chua: "USB ✗", dang_tim: "USB đang tìm", san_sang: "USB ✓" }[k.usb] || "USB ✗";
-    the.push(el("span", { class: "the " + (k.usb === "san_sang" ? "co" : "thieu"), text: usb }));
-    if (k.can_nhac) the.push(el("span", { class: "the nhac", text: "Cần nhắc USB" }));
-    if (k.co_nhap) the.push(el("span", { class: "the nhap", text: "Có nháp AI" }));
-    if (k.nguoi_lo && S.toi.ai_tu_tra_loi) the.push(el("span", { class: "the", text: "Anh đang tự trả lời" }));
-    return the;
+  function theMa(k) {
+    if (k.ma_tt === "co") return el("span", { class: "the co", text: "Có mã" });
+    if (k.ma_tt === "loi") return el("span", { class: "the loi-the", text: "Lỗi mã" });
+    return el("span", { class: "the nhac", text: "Chờ mã" });
+  }
+  function theKetQua(k) {
+    if (k.ket_qua === "da_cai") return el("span", { class: "the co", text: "Đã cài" });
+    if (k.ket_qua === "that_bai") return el("span", { class: "the loi-the", text: "Không cài được" });
+    return el("span", { class: "the", text: "Chưa cài" });
+  }
+  function theThu(k) {
+    if (k.da_thu) return el("span", { class: "the co", text: "Đã thu" + (k.so_tien ? " " + tien(k.so_tien) : "") });
+    if (k.ket_qua === "da_cai") return el("span", { class: "the nhac", text: "Chưa thu tiền" });
+    return null;
   }
 
   function veDs() {
     const ul = $("ds"); if (!ul) return;
-    if (!S.ds.length) { ul.replaceChildren(el("li", { class: "trong", text: S.q ? "Không thấy khách nào khớp." : "Chưa có khách nào ở mục này." })); return; }
-    ul.replaceChildren(...S.ds.map((k) => el("li", {},
-      el("button", { class: "dong-khach", "aria-current": String(k.id === S.cid), onclick: () => moChat(k.id) },
-        el("div", { class: "hang1" },
-          el("span", { class: "ten", text: k.ten || "Khách" }),
-          k.chua_doc ? el("span", { class: "chua-doc", text: String(k.chua_doc) }) : null,
-          el("span", { class: "gio", text: k.tay ? (k.ngay ? k.ngay.split("-").reverse().slice(0, 2).join("-") : "") : gio(k.luc) })),
-        el("div", { class: "cuoi" + (k.ai_nhan_cuoi === "customer" ? " khach-cho" : ""),
-          text: (k.ai_nhan_cuoi === "customer" ? "" : "Bạn: ") + (k.tin_cuoi || "") }),
-        el("div", { class: "dai" }, theTienDo(k))))));
-  }
-
-  // ---------- một cuộc chat ----------
-  async function moChat(cid, giuViTri) {
-    S.cid = cid;
-    const than = $("than"); than.classList.add("co-chat");
-    for (const b of document.querySelectorAll(".dong-khach")) b.setAttribute("aria-current", "false");
-    let d;
-    try { d = await goi("api/chat?id=" + encodeURIComponent(cid)); }
-    catch (e) { bao(e.message, true); S.cid = 0; than.classList.remove("co-chat"); return; }
-    S.chat = d; S.tin = d.tin;
-    veChat();
-    if (!giuViTri) window.scrollTo(0, 0);
-    clearInterval(S.henChat);
-    S.henChat = setInterval(() => { if (!document.hidden) lamMoiChat(); }, 5000);
-  }
-
-  function dongChat() {
-    clearInterval(S.henChat); S.henChat = null; S.cid = 0; S.chat = null;
-    $("than").classList.remove("co-chat"); $("cot-chat").replaceChildren(); taiDs();
-  }
-
-  async function lamMoiChat() {
-    if (!S.cid || S.dangGui || (S.chat && S.chat.tay)) return;
-    const cuoi = S.tin.length ? S.tin[S.tin.length - 1].id : 0;
-    let d;
-    try { d = await goi("api/chat?id=" + S.cid + "&after_id=" + cuoi); } catch (e) { return; }
-    const coTinMoi = d.tin.length > 0;
-    const doiNhap = JSON.stringify(d.nhap) !== JSON.stringify(S.chat.nhap);
-    S.chat = Object.assign(S.chat, { khach: d.khach, giai_doan: d.giai_doan, co_ma: d.co_ma, can_nhac: d.can_nhac });
-    if (coTinMoi) { S.tin = S.tin.concat(d.tin); veTin(true); }
-    const dangSua = document.activeElement && document.activeElement.id === "nhap-chu";
-    if (doiNhap && !dangSua) { S.chat.nhap = d.nhap; veNhap(); }
-    veBuoc();
-  }
-
-  function veChat() {
-    const c = $("cot-chat"); const d = S.chat;
-    if (d.tay) {
-      dat(c,
-        el("div", { class: "dau-chat" },
-          el("button", { class: "nut nut-trong nut-lui", "aria-label": "Quay lại danh sách", onclick: dongChat }, "‹"),
-          el("span", { class: "ten", text: d.ten || "Khách" }),
-          el("span", { class: "the", text: "Khách thêm tay" })),
-        el("div", { class: "buoc", id: "buoc" }),
-        el("p", { class: "chu-phu ghi-tay", text: "Khách này anh thêm tay, không có chat Zalo trong CRM. Sửa hồ sơ, đánh dấu đã cài, đã thu tiền ở dưới." }),
-        veHoSo(),
-        el("div", { class: "hang-nut ghi-tay" }, el("button", { class: "nut nut-nguy", onclick: anKhach }, S.loc === "an" ? "Hiện lại" : "Ẩn khách này")));
-      veBuoc(); return;
+    if (!S.ds.length) {
+      dat(ul, el("li", { class: "trong", text: S.q ? "Không thấy khách nào khớp." :
+        "Chưa có khách. Sales nhắn bot tên khách, số điện thoại, VIN, đời xe là khách hiện ở đây." }));
+      return;
     }
-    dat(c, 
-      el("div", { class: "dau-chat" },
-        el("button", { class: "nut nut-trong nut-lui", "aria-label": "Quay lại danh sách", onclick: dongChat }, "‹"),
-        el("span", { class: "ten", text: d.ten || "Khách" }),
-        d.tu_tra_loi ? el("button", { class: "nut nut-nho " + (d.che_do === "human" ? "nut-chinh" : ""), title:
-          d.che_do === "human" ? "Anh đang tự trả lời khách này, AI đang im" : "AI đang tự trả lời khách này",
-          onclick: () => doiCheDo(d.che_do === "human" ? "ai" : "human") },
-          d.che_do === "human" ? "Để AI trả lời" : "AI đang trả lời") : null,
-        el("button", { class: "nut nut-nho", "aria-expanded": String(S.moHoSo), onclick: () => { S.moHoSo = !S.moHoSo; veChat(); } },
-          S.moHoSo ? "Ẩn hồ sơ" : "Hồ sơ xe")),
-      el("div", { class: "buoc", id: "buoc" }),
-      S.moHoSo ? veHoSo() : null,
-      el("div", { class: "tin-ds", id: "tin-ds" }),
-      el("div", { id: "hop-nhap" }),
-      el("div", { class: "nhanh", role: "toolbar", "aria-label": "Thao tác nhanh" },
-        el("button", { class: "nut nut-nho", onclick: () => aiSoan("thuong") }, "AI soạn"),
-        el("button", { class: "nut nut-nho", onclick: () => aiSoan("nhac_usb") }, "Nhắc USB"),
-        el("button", { class: "nut nut-nho", onclick: chonMedia }, "Video, ảnh feedback"),
-        S.toi.cai_dat.link_nhom ? el("button", { class: "nut nut-nho", onclick: chenLinkNhom }, "Chèn link nhóm") : null,
-        el("button", { class: "nut nut-nho nut-nguy", onclick: anKhach }, d.khach && S.loc === "an" ? "Hiện lại" : "Không phải khách")),
-      el("form", { class: "go", onsubmit: (ev) => { ev.preventDefault(); guiTay(); } },
-        el("textarea", { id: "o-go", rows: "1", placeholder: "Nhắn cho khách…", "aria-label": "Tin nhắn" }),
-        el("button", { class: "nut nut-chinh", type: "submit" }, "Gửi")));
-    veBuoc(); veTin(false); veNhap();
+    dat(ul, S.ds.map((k) => el("li", {},
+      el("button", { class: "dong-khach", type: "button", "aria-current": String(S.cid === k.id), onclick: () => moCt(k.id) },
+        el("div", { class: "hang1" },
+          el("span", { class: "ten", text: k.ten || "(chưa có tên)" }),
+          el("span", { class: "gio", text: ngayVn(k.ngay) })),
+        el("div", { class: "cuoi", text: [k.sdt, k.xe, k.vin].filter(Boolean).join(" · ") || "Chưa có thông tin" }),
+        el("div", { class: "dai" }, theMa(k), theKetQua(k), theThu(k),
+          k.sales_ten ? el("span", { class: "the", text: (k.nguon === "bot" ? "Sales: " : "") + k.sales_ten }) : null)))));
   }
 
-  function veBuoc() {
-    const b = $("buoc"); if (!b || !S.chat) return;
-    const k = S.chat.khach || {}; const gd = S.chat.giai_doan;
-    const thuTu = ["moi", "cho_vin", "cho_usb", "cho_cai", "da_cai", "da_thu"];
-    const viTri = thuTu.indexOf(gd);
-    const buoc = [["Xe", !!(k.dong_xe && k.nam_xe)], ["VIN", !!k.vin], ["SĐT", !!k.sdt], ["Mã", !!k.ma],
-      ["USB", k.usb === "san_sang"], ["Đã cài", viTri >= 4], ["Thu tiền", !!k.da_thu]];
-    const dangO = buoc.findIndex(([, xong]) => !xong);
-    b.replaceChildren(...buoc.map(([nhan, xong], i) => el("span", { class: xong ? "xong" : (i === dangO ? "dang" : "") },
-      (xong ? "✓ " : "") + nhan)));
-    if (gd === "that_bai") b.replaceChildren(el("span", { class: "dang", text: "Không cài được" }));
-    if (S.chat.can_nhac) b.append(el("span", { class: "dang chu-vang", text: "Cần nhắc USB" }));
+  // ---------- chi tiết / thêm khách ----------
+  // Điện thoại: chi tiết thay chỗ danh sách. Nhớ chỗ đang cuộn để quay lại đúng chỗ.
+  const motCot = () => window.matchMedia("(max-width: 899px)").matches;
+  function nhoCuon() { if (!S.cid && !S.them) S.cuon = window.scrollY; }
+  function moThem() { nhoCuon(); S.them = true; S.cid = 0; veForm(null); veDs(); if (motCot()) window.scrollTo(0, 0); }
+  function moCt(id) {
+    nhoCuon();
+    S.them = false; S.cid = id;
+    const k = S.ds.find((x) => x.id === id);
+    if (k) veForm(k);
+    veDs();
+    if (motCot()) window.scrollTo(0, 0);
+  }
+  function dongCt() {
+    S.cid = 0; S.them = false;
+    $("than").className = "than";
+    const ct = $("ct"); if (ct) dat(ct);
+    veDs();
+    if (motCot()) window.scrollTo(0, S.cuon || 0);
   }
 
-  function veTin(cuonXuong) {
-    const box = $("tin-ds"); if (!box) return;
-    const ganDay = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-    const ds = S.tin.map((m) => {
-      const minh = m.ai === "human" || m.ai === "ai";
-      const nguoi = m.ai === "ai" ? "AI soạn, đã gửi" : (m.ai === "human" ? "Bạn" : (m.ai === "system" ? "Hệ thống" : ""));
-      return el("div", { class: "tin " + (minh ? "minh" : "khach") },
-        m.chu,
-        m.anh ? el("img", { src: m.anh, alt: "Ảnh khách gửi", loading: "lazy", referrerpolicy: "no-referrer" }) : null,
-        el("div", { class: "meta", text: [nguoi, gio(m.luc)].filter(Boolean).join(" · ") }));
-    });
-    const them = S.tin.length >= 60 ? el("button", { class: "nut nut-nho xem-them", onclick: xemTinCu }, "Xem tin cũ hơn") : null;
-    box.replaceChildren(...[them, ...ds].filter(Boolean));
-    if (!cuonXuong || ganDay) box.scrollTop = box.scrollHeight;
+  function o(nhan, nut, phu) {
+    return el("label", { class: "o" + (phu ? " " + phu : "") }, el("span", { text: nhan }), nut);
   }
 
-  async function xemTinCu() {
-    if (!S.tin.length) return;
-    try {
-      const d = await goi("api/chat?id=" + S.cid + "&before_id=" + S.tin[0].id);
-      S.tin = d.tin.concat(S.tin); const box = $("tin-ds"); const h = box.scrollHeight; veTin(true);
-      box.scrollTop = box.scrollHeight - h;
-    } catch (e) { bao(e.message, true); }
-  }
-
-  function veNhap() {
-    const hop = $("hop-nhap"); if (!hop) return;
-    const n = S.chat.nhap;
-    if (!n) { hop.replaceChildren(); return; }
-    const o = el("textarea", { id: "nhap-chu", rows: "3", "aria-label": "Nháp AI soạn", value: n.text });
-    let nhacUsb = !!n.nhac_usb;
-    hop.replaceChildren(el("div", { class: "hop-nhap" },
-      el("div", { class: "nhan" }, "Nháp AI soạn, sửa được trước khi gửi",
-        n.cu ? el("span", { class: "cu", text: "· đã có tin mới hơn, xem lại trước khi gửi" }) : null),
-      o,
-      el("div", { class: "hang-nut" },
-        el("button", { class: "nut nut-nho nut-trong", onclick: boNhap }, "Bỏ nháp"),
-        el("span", { class: "gian" }),
-        el("button", { class: "nut nut-chinh", onclick: () => gui(o.value, "nhap", nhacUsb || !!S.nhapNhacUsb) }, "Gửi cho khách"))));
-  }
-
-  async function doiCheDo(cheDo) {
-    if (cheDo === "human" && !confirm("Anh tự trả lời khách này? AI sẽ thôi trả lời người này cho tới khi anh bấm \"Để AI trả lời\".")) return;
-    try { await goi("api/che-do", { method: "POST", body: { id: S.cid, che_do: cheDo } }); }
-    catch (e) { bao(e.message, true); return; }
-    S.chat.che_do = cheDo; bao(cheDo === "ai" ? "AI trả lời tiếp khách này." : "Anh tự trả lời, AI im ở chat này."); veChat();
-  }
-
-  async function aiSoan(kieu) {
-    bao("AI đang soạn…");
-    try {
-      const d = await goi("api/soan", { method: "POST", body: { id: S.cid, kieu } });
-      if (d.im_lang || !d.text) { bao("AI thấy không cần trả lời tin này."); return; }
-      S.nhapNhacUsb = kieu === "nhac_usb";
-      S.chat.nhap = { text: d.text, ts: Date.now() / 1000, cu: false };
-      veNhap(); $("nhap-chu").focus();
-    } catch (e) { bao(e.message, true); }
-  }
-
-  async function boNhap() {
-    try { await goi("api/bo-nhap", { method: "POST", body: { id: S.cid } }); } catch (e) { bao(e.message, true); return; }
-    S.chat.nhap = null; S.nhapNhacUsb = false; veNhap();
-  }
-
-  async function gui(text, loai, nhacUsb) {
-    text = String(text || "").trim();
-    if (!text || S.dangGui) return;
-    S.dangGui = true;
-    const req = maYeuCau();
-    try {
-      await goi("api/gui", { method: "POST", body: { id: S.cid, req_id: req, text, loai, nhac_usb: !!nhacUsb } });
-      bao("Đã gửi.");
-      if (loai === "nhap") { S.chat.nhap = null; S.nhapNhacUsb = false; veNhap(); }
-      else { const o = $("o-go"); if (o) o.value = ""; }
-    } catch (e) { bao(e.message, true); }
-    finally { S.dangGui = false; lamMoiChat(); }
-  }
-
-  function guiTay() {
-    const o = $("o-go"); const t = o.value;
-    // Nếu ô gõ đang chứa chữ chèn từ nút "Nhắc USB" thì vẫn tính là nhắc.
-    gui(t, "tay", false);
-  }
-
-  function chenLinkNhom() {
-    const o = $("o-go");
-    const link = S.toi.cai_dat.link_nhom;
-    const cau = "Anh/chị vào nhóm Zalo hỗ trợ DatCarPlay để xem thêm phản hồi của các bác đã cài nhé ạ: " + link;
-    o.value = o.value ? o.value + "\n" + cau : cau; o.focus();
-  }
-
-  function chonMedia() {
-    const media = S.toi.media || [];
-    const dong = () => man.remove();
-    const man = el("div", { class: "man-che", onclick: (ev) => { if (ev.target === man) dong(); } },
-      el("div", { class: "bang-chon", role: "dialog", "aria-label": "Chọn video hoặc ảnh feedback" },
-        el("h3", { text: "Gửi video, ảnh feedback" }),
-        media.length ? media.map((m) => el("button", { class: "muc-chon", onclick: async () => {
-          dong(); bao("Đang gửi " + (m.loai === "video" ? "video" : "ảnh") + "… (video có thể mất tới 1 phút)");
-          try {
-            await goi("api/gui-media", { method: "POST", body: { id: S.cid, req_id: maYeuCau(), media_id: m.id } });
-            bao("Đã gửi " + m.ten + ".");
-          } catch (e) { bao(e.message, true); }
-          lamMoiChat();
-        } }, el("span", { class: "the", text: m.loai === "video" ? "Video" : "Ảnh" }), el("span", { text: m.ten })))
-          : el("p", { class: "trong", text: "Chưa có video hay ảnh nào. Nhờ anh Việt Anh tải lên ở trang quản trị." }),
-        el("button", { class: "nut rong-het", onclick: dong }, "Đóng")));
-    document.body.append(man);
-  }
-
-  async function anKhach() {
-    const dangAn = S.loc === "an";
-    if (!dangAn && !confirm("Ẩn cuộc chat này khỏi CRM? AI sẽ thôi soạn nháp cho người này.")) return;
-    try { await goi("api/an", { method: "POST", body: { id: S.cid, an: !dangAn } }); }
-    catch (e) { bao(e.message, true); return; }
-    bao(dangAn ? "Đã hiện lại." : "Đã ẩn."); dongChat();
-  }
-
-  // ---------- thêm khách (khách đã chốt ghi tay) ----------
-  function moThemKhach() {
+  function veForm(k) {
+    const ct = $("ct"); if (!ct) return;
+    $("than").className = "than co-chat";
+    const moi = !k;
+    k = k || {};
+    const khoa = !sua();
     const lc = S.toi.lua_chon;
-    const homNay = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-    const ten = el("input", { type: "text", maxlength: "80", required: true, placeholder: "VD: Anh Hùng CX-5" });
-    const sdt = el("input", { type: "tel", inputmode: "tel", maxlength: "20" });
-    const dongXe = el("select", {}, el("option", { value: "" }, "Chưa rõ"), lc.dong_xe.map((x) => el("option", { value: x }, x)));
-    const nam = el("input", { type: "number", inputmode: "numeric", min: "2000", max: "2030" });
-    const vin = el("input", { type: "text", autocapitalize: "characters", spellcheck: "false", maxlength: "24" });
-    const ketQua = el("select", {}, Object.entries(lc.ket_qua).map(([ma, nhan]) => el("option", { value: ma, selected: ma === "da_cai" ? "selected" : null }, nhan)));
-    const ngayCai = el("input", { type: "date", value: homNay });
     const giaBan = S.toi.cai_dat.gia_ban;
-    const soTien = el("input", { type: "text", inputmode: "numeric", value: giaBan === null || giaBan === undefined ? "" : String(giaBan), placeholder: "VD 800000" });
-    const daThu = el("input", { type: "checkbox", checked: true });
-    const ngayThu = el("input", { type: "date", value: homNay });
-    const ghiChu = el("textarea", { rows: "2", maxlength: "1000" });
-    const loi = el("p", { class: "loi", role: "alert" });
-    const luu = el("button", { class: "nut nut-chinh rong-het", type: "submit" }, "Lưu khách");
-    const dong = () => man.remove();
-    const man = el("div", { class: "man-che", onclick: (ev) => { if (ev.target === man) dong(); } },
-      el("form", { class: "bang-chon", role: "dialog", "aria-label": "Thêm khách", onsubmit: async (ev) => {
-        ev.preventDefault(); luu.disabled = true; loi.textContent = "";
-        const body = { ten: ten.value.trim(), sdt: sdt.value.replace(/[\s.()-]/g, ""), dong_xe: dongXe.value, nam_xe: nam.value,
-          vin: vin.value.replace(/[\s.-]/g, "").toUpperCase(), ket_qua: ketQua.value, ngay_cai: ketQua.value === "da_cai" ? ngayCai.value : "",
-          so_tien: soTien.value.replace(/[.,\s]/g, ""), da_thu: daThu.checked, ngay_thu: daThu.checked ? ngayThu.value : "", ghi_chu: ghiChu.value };
-        try {
-          const d = await goi("api/them-khach", { method: "POST", body });
-          dong(); bao("Đã thêm " + body.ten + "."); S.loc = "tat_ca"; await taiDs(); moChat(d.id);
-        } catch (e) { loi.textContent = e.message; luu.disabled = false; }
-      } },
-        el("h3", { text: "Thêm khách đã chốt" }),
-        el("p", { class: "chu-phu", text: "Cho khách cài trước khi có CRM, hoặc không nhắn qua Zalo." }),
-        el("div", { class: "luoi" },
-          el("label", { class: "o rong" }, el("span", { text: "Tên khách (bắt buộc)" }), ten),
-          el("label", { class: "o rong" }, el("span", { text: "Số điện thoại" }), sdt),
-          el("label", { class: "o" }, el("span", { text: "Dòng xe" }), dongXe),
-          el("label", { class: "o" }, el("span", { text: "Năm xe" }), nam),
-          el("label", { class: "o rong" }, el("span", { text: "Mã VIN" }), vin),
-          el("label", { class: "o" }, el("span", { text: "Kết quả" }), ketQua),
-          el("label", { class: "o" }, el("span", { text: "Ngày cài" }), ngayCai),
-          el("label", { class: "o" }, el("span", { text: "Số tiền thu" }), soTien),
-          el("label", { class: "o" }, el("span", { text: "Ngày thu" }), ngayThu),
-          el("label", { class: "hop-kiem rong" }, daThu, "Đã thu tiền"),
-          el("label", { class: "o rong" }, el("span", { text: "Ghi chú" }), ghiChu)),
-        loi, luu,
-        el("button", { class: "nut rong-het cach-tren", type: "button", onclick: dong }, "Huỷ")));
-    document.body.append(man); ten.focus();
-  }
+    const f = {
+      ten: el("input", { type: "text", value: k.ten || "", maxlength: "80", disabled: khoa }),
+      sdt: el("input", { type: "tel", value: k.sdt || "", inputmode: "tel", disabled: khoa }),
+      dong_xe: el("select", { disabled: khoa }, el("option", { value: "" }, "Chưa rõ"),
+        lc.dong_xe.map((x) => el("option", { value: x, selected: k.dong_xe === x ? "selected" : null }, x))),
+      nam_xe: el("input", { type: "number", value: k.nam_xe || "", min: "2000", max: "2030", inputmode: "numeric", disabled: khoa }),
+      vin: el("input", { type: "text", value: k.vin || "", maxlength: "25", autocapitalize: "characters", spellcheck: "false", disabled: khoa }),
+      so_tien: el("input", { type: "text", value: k.so_tien === null || k.so_tien === undefined ? "" : String(k.so_tien),
+        inputmode: "numeric", placeholder: giaBan ? String(giaBan) : "đồng", disabled: khoa }),
+      da_thu: el("input", { type: "checkbox", checked: !!k.da_thu, disabled: khoa }),
+      ngay_thu: el("input", { type: "date", value: k.ngay_thu || "", disabled: khoa }),
+      ngay_cai: el("input", { type: "date", value: k.ngay_cai || "", disabled: khoa }),
+      ghi_chu: el("textarea", { rows: "2", maxlength: "1000", disabled: khoa }, k.ghi_chu || ""),
+    };
+    let ketQua = k.ket_qua || "chua_cai";
+    const doan = el("div", { class: "doan", role: "group", "aria-label": "Kết quả cài" });
+    const veDoan = () => dat(doan, Object.entries(lc.ket_qua).map(([ma, nhan]) => el("button", { type: "button",
+      "aria-pressed": String(ketQua === ma), disabled: khoa, onclick: () => { ketQua = ma; veDoan(); } }, nhan)));
+    veDoan();
+    const maTay = moi ? el("input", { type: "text", maxlength: "500", placeholder: "Để trống nếu chưa có" }) : null;
+    const tinhLuon = moi && S.toi.bot.co_chuong_trinh ? el("input", { type: "checkbox", checked: true }) : null;
 
-  // ---------- hồ sơ xe ----------
-  function veHoSo() {
-    const k = S.chat.khach || {}; const lc = S.toi.lua_chon;
-    const tuDien = (o) => (k.tu_dong || []).includes(o) ? el("span", { class: "tu-dien", text: "tự điền" }) : null;
-    const dongXe = el("select", { id: "hs-dong" }, el("option", { value: "" }, "Chưa rõ"),
-      lc.dong_xe.map((x) => el("option", { value: x, selected: k.dong_xe === x ? "selected" : null }, x)));
-    const nam = el("input", { type: "number", id: "hs-nam", inputmode: "numeric", min: "2000", max: "2030", value: k.nam_xe || "" });
-    const vin = el("input", { type: "text", id: "hs-vin", autocapitalize: "characters", spellcheck: "false", maxlength: "24", value: k.vin || "" });
-    let usb = k.usb || "chua";
-    const doanUsb = el("div", { class: "doan", role: "group", "aria-label": "USB" },
-      Object.entries(lc.usb).map(([ma, nhan]) => el("button", { type: "button", "aria-pressed": String(usb === ma),
-        onclick: (ev) => { usb = ma; for (const b of ev.target.parentNode.children) b.setAttribute("aria-pressed", String(b === ev.target)); } }, nhan)));
-    const ketQua = el("select", { id: "hs-kq" }, Object.entries(lc.ket_qua).map(([ma, nhan]) =>
-      el("option", { value: ma, selected: k.ket_qua === ma ? "selected" : null }, nhan)));
-    const soTien = el("input", { type: "text", id: "hs-tien", inputmode: "numeric", placeholder: "VD 800000",
-      value: k.so_tien === null || k.so_tien === undefined ? "" : String(k.so_tien) });
-    const daThu = el("input", { type: "checkbox", id: "hs-thu", checked: !!k.da_thu });
-    const ngayCai = el("input", { type: "date", id: "hs-ngay-cai", value: k.ngay_cai || "" });
-    const ngayThu = el("input", { type: "date", id: "hs-ngay-thu", value: k.ngay_thu || "" });
-    const ghiChu = el("textarea", { id: "hs-ghi", rows: "2", maxlength: "1000", value: k.ghi_chu || "" });
-    const sdt = el("input", { type: "tel", id: "hs-sdt", inputmode: "tel", maxlength: "20", value: k.sdt || "" });
-    const tenKh = S.chat.tay ? el("input", { type: "text", id: "hs-ten", maxlength: "80", value: k.ten || "" }) : null;
-    const luu = el("button", { class: "nut nut-chinh", type: "submit" }, "Lưu hồ sơ");
-    // Mã kích hoạt: bot mã trả về (anh tự tạo mã từ 10/12/2026).
-    const ttMa = ({ "": k.du_thong_tin ? "Chờ xin mã" : "Chưa đủ tên, SĐT, VIN, đời xe", dang_xin: "Đang xin mã…",
-      co_ma: "Đã có mã", loi: "Lỗi", het_gio: "Bot mã chưa trả lời" })[k.ma_tt || ""] || "";
-    const hopMa = el("div", { class: "hop-ma" },
-      el("div", { class: "nhan-ma", text: "Mã kích hoạt · " + ttMa }),
-      k.ma ? el("div", { class: "gia-tri-ma", text: k.ma }) : null,
-      k.ma_loi ? el("div", { class: "chu-phu", text: k.ma_loi }) : null,
-      el("div", { class: "hang-nut" },
-        k.ma ? el("button", { type: "button", class: "nut nut-nho", onclick: () => {
-          try { navigator.clipboard.writeText(k.ma).then(() => bao("Đã chép mã."), () => bao("Không chép được, anh giữ tay để chép.", true)); }
-          catch (e) { bao("Không chép được, anh giữ tay để chép.", true); }
-        } }, "Chép mã") : null,
-        (!k.ma && k.du_thong_tin && k.ma_tt !== "dang_xin") ? el("button", { type: "button", class: "nut nut-nho nut-chinh", onclick: async () => {
-          if (!confirm((k.ma_tt ? "Xin lại mã" : "Xin mã") + " cho khách này?")) return;
-          try { await goi("api/xin-lai-ma", { method: "POST", body: { id: S.cid } }); bao("Đã đưa vào hàng xin mã."); moChat(S.cid, true); }
-          catch (e) { bao(e.message, true); }
-        } }, k.ma_tt ? "Xin lại mã" : "Xin mã") : null));
-    return el("form", { class: "ho-so", onsubmit: async (ev) => {
-      ev.preventDefault(); luu.disabled = true;
-      // Chỉ gửi ô anh Đạt thật sự đổi: ô gửi lên bị coi là "sửa tay" và máy thôi tự cập nhật ô đó.
-      const moi = { dong_xe: dongXe.value, nam_xe: nam.value, vin: vin.value.replace(/[\s.-]/g, "").toUpperCase(), usb,
-        ket_qua: ketQua.value, so_tien: soTien.value.replace(/[.,\s]/g, ""), da_thu: daThu.checked,
-        ngay_cai: ngayCai.value, ngay_thu: ngayThu.value, ghi_chu: ghiChu.value, sdt: sdt.value.replace(/[\s.()-]/g, "") };
-      if (tenKh) moi.ten = tenKh.value.trim();
-      const cu = (o) => (k[o] === null || k[o] === undefined) ? "" : (o === "da_thu" ? !!k[o] : String(k[o]));
-      const body = { id: S.cid };
-      for (const [o, v] of Object.entries(moi)) if ((o === "da_thu" ? v : String(v)) !== cu(o)) body[o] = v;
-      if (Object.keys(body).length === 1) { bao("Không có gì thay đổi."); luu.disabled = false; return; }
+    let hopMa = null;
+    if (!moi) {
+      const nutTinh = sua() && k.ma_tt !== "co" && k.vin ? el("button", { class: "nut nut-chinh nut-nho", type: "button",
+        onclick: async () => {
+          try {
+            const r = await goi("api/cap-ma", { method: "POST", body: { id: k.id } });
+            capNhat(r); bao(r.ma_tt === "co" ? "Đã tính mã." : "Chưa tính được mã.", r.ma_tt !== "co");
+          } catch (e) { bao(e.message, true); }
+        } }, "Tính mã") : null;
+      hopMa = el("div", { class: "hop-ma" + (k.ma_tt === "co" ? "" : " cho") },
+        el("div", { class: "nhan-ma", text: k.ma_tt === "co" ? "Mã kích hoạt" : (k.ma_tt === "loi" ? "Lỗi tính mã" : "Chờ mã") }),
+        k.ma ? el("div", { class: "gia-tri-ma", text: k.ma }) : null,
+        k.ma_loi && k.ma_tt !== "co" ? el("div", { class: "chu-phu", text: k.ma_loi }) : null,
+        el("div", { class: "hang-nut" },
+          k.ma ? el("button", { class: "nut nut-nho", type: "button", onclick: () => chep(k.ma) }, "Chép mã") : null,
+          nutTinh),
+        k.ma_cu ? el("div", { class: "chu-phu cach-tren", text: "Mã cũ (trước khi đổi VIN): " + k.ma_cu }) : null);
+    }
+
+    const nutLuu = el("button", { class: "nut nut-chinh", type: "submit" }, moi ? "Thêm khách" : "Lưu");
+    const form = el("form", { class: "ho-so", onsubmit: async (ev) => {
+      ev.preventDefault(); if (khoa) return;
+      const d = { ten: f.ten.value, sdt: f.sdt.value, dong_xe: f.dong_xe.value, nam_xe: f.nam_xe.value, vin: f.vin.value,
+        ket_qua: ketQua, so_tien: f.so_tien.value, da_thu: f.da_thu.checked, ngay_thu: f.ngay_thu.value,
+        ngay_cai: f.ngay_cai.value, ghi_chu: f.ghi_chu.value };
+      nutLuu.disabled = true;
       try {
-        const d = await goi("api/luu-khach", { method: "POST", body });
-        S.chat.khach = d.khach; S.chat.giai_doan = d.giai_doan; bao("Đã lưu."); veChat();
-      } catch (e) { bao(e.message, true); luu.disabled = false; }
+        if (moi) {
+          if (maTay && maTay.value.trim()) d.ma = maTay.value.trim();
+          if (tinhLuon && tinhLuon.checked) d.cap_ma = true;
+          const r = await goi("api/them-ca", { method: "POST", body: d });
+          bao("Đã thêm khách."); S.them = false; S.loc = "tat_ca"; S.q = ""; await taiDs(); moCt(r.id);
+        } else {
+          d.id = k.id;
+          const r = await goi("api/luu-ca", { method: "POST", body: d });
+          bao("Đã lưu."); capNhat(r);
+        }
+      } catch (e) { bao(e.message, true); nutLuu.disabled = false; }
     } },
       hopMa,
       el("div", { class: "luoi" },
-        tenKh ? el("label", { class: "o rong" }, el("span", { text: "Tên khách" }), tenKh) : null,
-        el("label", { class: "o rong" }, el("span", { text: "Số điện thoại" }), sdt),
-        el("label", { class: "o" }, el("span", {}, "Dòng xe", tuDien("dong_xe")), dongXe),
-        el("label", { class: "o" }, el("span", {}, "Năm xe", tuDien("nam_xe")), nam),
-        el("label", { class: "o rong" }, el("span", {}, "Mã VIN", tuDien("vin")), vin),
-        el("div", { class: "o rong" }, el("span", {}, "USB", tuDien("usb")), doanUsb),
-        el("label", { class: "o" }, el("span", { text: "Kết quả" }), ketQua),
-        el("label", { class: "o" }, el("span", { text: "Số tiền thu" }), soTien),
-        el("label", { class: "o" }, el("span", { text: "Ngày cài" }), ngayCai),
-        el("label", { class: "o" }, el("span", { text: "Ngày thu" }), ngayThu),
-        el("label", { class: "hop-kiem rong" }, daThu, "Đã thu tiền"),
-        el("label", { class: "o rong" }, el("span", { text: "Ghi chú" }), ghiChu)),
-      el("div", { class: "hang-nut" }, el("span", { class: "gian" }), luu));
+        o("Tên khách", f.ten, "rong"), o("VIN", f.vin, "rong o-vin"),
+        o("Số điện thoại", f.sdt), o("Đời xe (năm)", f.nam_xe), o("Dòng xe", f.dong_xe, "rong"),
+        el("div", { class: "o rong" }, el("span", { text: "Kết quả cài" }), doan),
+        o("Số tiền thu (đồng)", f.so_tien), el("label", { class: "hop-kiem" }, f.da_thu, el("span", { text: "Đã thu tiền" })),
+        o("Ngày thu", f.ngay_thu), o("Ngày cài", f.ngay_cai),
+        maTay ? o("Mã (nếu đã có sẵn)", maTay, "rong") : null,
+        tinhLuon ? el("label", { class: "hop-kiem rong" }, tinhLuon, el("span", { text: "Tính mã luôn nếu có VIN" })) : null,
+        o("Ghi chú", f.ghi_chu, "rong")),
+      khoa ? null : el("div", { class: "hang-nut cach-tren" }, nutLuu, el("span", { class: "gian" }),
+        moi ? null : el("button", { class: "nut nut-trong", type: "button", onclick: async () => {
+          try {
+            const r = await goi("api/an", { method: "POST", body: { id: k.id, an: !k.an } });
+            bao(r.an ? "Đã ẩn khách." : "Đã hiện lại."); dongCt(); await taiDs();
+          } catch (e) { bao(e.message, true); }
+        } }, k.an ? "Hiện lại" : "Ẩn khách")),
+      moi ? null : el("p", { class: "chu-phu cach-tren", text:
+        (k.nguon === "bot" ? "Sales " + (k.sales_ten || "") + " gửi qua bot" : "Nhập tay trên CRM") + " lúc " + luc(k.tao_luc) +
+        (k.ma_luc ? ". Cấp mã lúc " + luc(k.ma_luc) : "") + "." }));
+
+    dat(ct,
+      el("div", { class: "dau-chat" },
+        el("button", { class: "nut nut-trong nut-lui", type: "button", "aria-label": "Quay lại", onclick: dongCt }, "←"),
+        el("span", { class: "ten", text: moi ? "Thêm khách" : (k.ten || "(chưa có tên)") }),
+        el("button", { class: "nut nut-trong nut-nho", type: "button", onclick: dongCt }, "Đóng")),
+      form);
+    ct.scrollTop = 0;
+    if (moi) f.ten.focus();
+  }
+
+  function capNhat(k) {
+    const i = S.ds.findIndex((x) => x.id === k.id);
+    if (i >= 0) S.ds[i] = k;
+    veDs(); veForm(k);
   }
 
   // ---------- doanh thu ----------
   async function veDoanhThu() {
     const than = $("than");
-    const trang = el("div", { class: "trang", id: "trang-dt" }); than.append(trang);
-    const ky = (ma, nhan) => el("button", { type: "button", "aria-pressed": String(S.ky === ma), onclick: () => { S.ky = ma; veDoanhThu2(); } }, nhan);
-    trang.append(el("div", { class: "doan", role: "group", "aria-label": "Kỳ báo cáo" },
-      ky("hom_nay", "Hôm nay"), ky("tuan", "Tuần này"), ky("thang", "Tháng này"), ky("tu_chon", "Tự chọn")),
-    el("div", { id: "dt-noi-dung" }));
-    veDoanhThu2();
+    const khung = el("div", { class: "trang" });
+    dat(than, khung);
+    const nutKy = (ma, nhan) => el("button", { type: "button", "aria-pressed": String(S.ky === ma),
+      onclick: () => { S.ky = ma; veDoanhThu(); } }, nhan);
+    const tu = el("input", { type: "date", value: S.tu }), den = el("input", { type: "date", value: S.den });
+    const tuChon = S.ky === "tu_chon" ? el("div", { class: "hang" }, o("Từ ngày", tu), o("Đến ngày", den),
+      el("button", { class: "nut", type: "button", onclick: () => { S.tu = tu.value; S.den = den.value; veDoanhThu(); } }, "Xem")) : null;
+    let d;
+    try {
+      d = await goi("api/doanh-thu?ky=" + S.ky + "&tu=" + encodeURIComponent(S.tu) + "&den=" + encodeURIComponent(S.den));
+    } catch (e) { bao(e.message, true); return; }
+    const so = (nhan, gia, ghi, lon) => el("div", { class: "the-so" + (lon ? " lon" : "") },
+      el("div", { class: "nhan", text: nhan }), el("div", { class: "gia-tri", text: gia }), ghi ? el("div", { class: "ghi", text: ghi }) : null);
+    dat(khung,
+      el("div", { class: "chip-loc chip-trong" }, nutKy("hom_nay", "Hôm nay"), nutKy("tuan", "Tuần này"),
+        nutKy("thang", "Tháng này"), nutKy("tu_chon", "Tự chọn")),
+      tuChon,
+      el("p", { class: "chu-phu", text: (d.tu === d.den ? "Ngày " + ngayVn(d.tu) : "Từ " + ngayVn(d.tu) + " đến " + ngayVn(d.den)) +
+        ". Doanh thu tính theo " + (d.doanh_thu_theo === "ngay_cai" ? "ngày cài" : "ngày thu tiền") + "." }),
+      el("div", { class: "so-lieu" },
+        so("Doanh thu", tien(d.doanh_thu), d.so_ca_thu + " ca đã thu tiền", true),
+        so("Mã đã cấp", String(d.so_ma_cap)),
+        so("Ca đã cài", String(d.so_ca_cai)),
+        so("Chưa thu tiền (mọi ngày)", d.so_ca_chua_thu + " ca",
+          d.so_ca_chua_thu ? (d.tien_chua_thu === null ? "Chưa đặt giá bán để ước số tiền" : "Khoảng " + tien(d.tien_chua_thu)) : "")),
+      d.theo_sales.length ? el("section", { class: "muc" }, el("h3", { text: "Mã cấp theo sales" }),
+        el("table", { class: "bang" }, el("thead", {}, el("tr", {}, el("th", { text: "Sales" }), el("th", { text: "Số mã" }))),
+          el("tbody", {}, d.theo_sales.map((s) => el("tr", {}, el("td", { text: s.ten }), el("td", { text: String(s.so) })))))) : null);
   }
 
-  async function veDoanhThu2() {
-    const trang = $("trang-dt"); if (!trang) return;
-    for (const b of trang.querySelectorAll(".doan button")) b.setAttribute("aria-pressed", "false");
-    const nd = $("dt-noi-dung");
-    const chon = [...trang.querySelectorAll(".doan button")][["hom_nay", "tuan", "thang", "tu_chon"].indexOf(S.ky)];
-    if (chon) chon.setAttribute("aria-pressed", "true");
-    const khoang = S.ky === "tu_chon" ? el("div", { class: "hang cach-tren" },
-      el("label", { class: "o" }, el("span", { text: "Từ ngày" }), el("input", { type: "date", value: S.tu, onchange: (e) => { S.tu = e.target.value; veDoanhThu2(); } })),
-      el("label", { class: "o" }, el("span", { text: "Đến ngày" }), el("input", { type: "date", value: S.den, onchange: (e) => { S.den = e.target.value; veDoanhThu2(); } })))
-      : null;
+  // ---------- sales ----------
+  async function veSales() {
+    const than = $("than");
+    const khung = el("div", { class: "trang" });
+    dat(than, khung);
     let d;
-    try { d = await goi("api/doanh-thu?ky=" + S.ky + "&tu=" + encodeURIComponent(S.tu) + "&den=" + encodeURIComponent(S.den)); }
-    catch (e) { dat(nd, khoang || "", el("p", { class: "loi", text: e.message })); return; }
-    S.dt = d;
-    const theSo = (nhan, giaTri, ghi, lop) => el("div", { class: "the-so " + (lop || "") },
-      el("div", { class: "nhan", text: nhan }), el("div", { class: "gia-tri", text: giaTri }), ghi ? el("div", { class: "ghi", text: ghi }) : null);
-    const canhBao = [];
-    if (d.ca_thieu_so_tien.length) canhBao.push(d.ca_thieu_so_tien.length + " ca đã thu tiền nhưng chưa ghi số tiền.");
-    dat(nd,
-      khoang || "",
-      el("div", { class: "chu-phu cach-tren", text: "Từ " + d.tu + " đến " + d.den }),
-      el("div", { class: "so-lieu" },
-        theSo("Doanh thu", tien(d.doanh_thu), d.so_ca_thu_tien + " ca đã thu tiền", "lon"),
-        theSo("Ca cài thành công", String(d.so_ca_thanh_cong), ""),
-        theSo("Mã đã cấp", String(d.so_ma_cap), "Bot mã trả trong kỳ"),
-        theSo("Đã cài, chưa thu tiền", String(d.so_ca_chua_thu) + " ca", d.tien_chua_thu ? tien(d.tien_chua_thu) : "")),
-      canhBao.map((c) => el("div", { class: "canh-bao", text: c })));
+    try { d = await goi("api/sales"); } catch (e) { bao(e.message, true); return; }
+    veBangSales(khung, d.ds);
+  }
+
+  function veBangSales(khung, ds) {
+    const tt = S.toi.lua_chon.sales_tt;
+    const lam = async (s, viec, ten) => {
+      try {
+        const r = await goi("api/sales-sua", { method: "POST", body: { user_id: s.user_id, viec, ten: ten || "" } });
+        bao(viec === "duyet" ? "Đã duyệt, bot sẽ nhắn báo cho sales." : "Đã cập nhật."); veBangSales(khung, r.ds);
+      } catch (e) { bao(e.message, true); }
+    };
+    const dong = (s) => {
+      const ten = el("input", { type: "text", value: s.ten === "(chưa có tên)" ? "" : s.ten, maxlength: "60",
+        placeholder: "Tên sales", "aria-label": "Tên sales" });
+      const lop = s.trang_thai === "duyet" ? " co" : (s.trang_thai === "cho" ? " nhac" : " loi-the");
+      return el("li", { class: "dong-sales" },
+        el("div", { class: "hang1" },
+          el("span", { class: "ten", text: s.ten }),
+          el("span", { class: "the" + lop, text: tt[s.trang_thai] || s.trang_thai })),
+        el("div", { class: "chu-phu", text: "Tên Zalo: " + (s.ten_zalo || "?") + " · hôm nay " + s.hom_nay + " khách · tổng " + s.tong }),
+        sua() ? el("div", { class: "hang-nut" }, ten,
+          s.trang_thai !== "duyet"
+            ? el("button", { class: "nut nut-chinh nut-nho", type: "button", onclick: () => lam(s, "duyet", ten.value) }, s.trang_thai === "chan" ? "Bỏ chặn" : "Duyệt")
+            : el("button", { class: "nut nut-nho", type: "button", onclick: () => lam(s, "doi_ten", ten.value) }, "Đổi tên"),
+          s.trang_thai !== "chan" ? el("button", { class: "nut nut-nguy nut-nho", type: "button", onclick: () => lam(s, "chan") }, "Chặn") : null,
+          el("button", { class: "nut nut-trong nut-nho", type: "button", onclick: () => {
+            if (confirm("Xoá " + s.ten + " khỏi danh sách? Người này nhắn bot lần sau sẽ vào lại mục Chờ duyệt.")) lam(s, "xoa");
+          } }, "Xoá")) : null);
+    };
+    dat(khung,
+      el("p", { class: "chu-phu", text: "Ai nhắn bot lần đầu sẽ hiện ở đây với trạng thái Chờ duyệt. Chỉ sales đã duyệt mới lấy được mã." }),
+      linkBot("Link bot: "),
+      ds.length ? el("ul", { class: "ds ds-sales" }, ds.map(dong)) : el("p", { class: "trong", text: "Chưa có ai nhắn bot." }));
   }
 
   // ---------- cài đặt ----------
   async function veCaiDat() {
-    const than = $("than"); const trang = el("div", { class: "trang" }); than.append(trang);
+    const than = $("than");
+    const khung = el("div", { class: "trang" });
+    dat(than, khung);
     let d;
-    try { d = (await goi("api/cai-dat")).cai_dat; } catch (e) { trang.append(el("p", { class: "loi", text: e.message })); return; }
-    const so = (v) => v === null || v === undefined ? "" : String(v);
-    const f = {
-      gia_ban: el("input", { type: "text", inputmode: "numeric", value: so(d.gia_ban), placeholder: "Chưa có" }),
-      doanh_thu_theo: el("select", {}, el("option", { value: "ngay_thu", selected: d.doanh_thu_theo === "ngay_thu" ? "selected" : null }, "Theo ngày thu tiền"),
-        el("option", { value: "ngay_cai", selected: d.doanh_thu_theo === "ngay_cai" ? "selected" : null }, "Theo ngày cài")),
-      nhac_sau_gio: el("input", { type: "number", min: "1", max: "720", value: so(d.nhac_sau_gio) }),
-      nhac_cach_ngay: el("input", { type: "number", min: "1", max: "60", value: so(d.nhac_cach_ngay) }),
-      link_nhom: el("input", { type: "text", value: d.link_nhom || "", placeholder: "https://zalo.me/g/..." }),
-      loi_nhac_usb: el("textarea", { rows: "3", value: d.loi_nhac_usb || "" }),
-      tu_soan: el("input", { type: "checkbox", checked: !!d.tu_soan }),
-    };
-    const o = (nhan, k, ghi) => el("label", { class: "o" }, el("span", { text: nhan }), f[k], ghi ? el("small", { class: "chu-phu", text: ghi }) : null);
-    const mkCu = el("input", { type: "password", autocomplete: "current-password" });
-    const mkMoi = el("input", { type: "password", autocomplete: "new-password", minlength: "10" });
-    trang.append(
+    try { d = await goi("api/cai-dat"); } catch (e) { bao(e.message, true); return; }
+    const cd = d.cai_dat;
+    const gia = el("input", { type: "text", inputmode: "numeric", value: cd.gia_ban === null ? "" : String(cd.gia_ban), placeholder: "Chưa đặt" });
+    const theo = el("select", {},
+      el("option", { value: "ngay_thu", selected: cd.doanh_thu_theo !== "ngay_cai" ? "selected" : null }, "Ngày thu tiền"),
+      el("option", { value: "ngay_cai", selected: cd.doanh_thu_theo === "ngay_cai" ? "selected" : null }, "Ngày cài"));
+    const tran = el("input", { type: "number", min: "1", max: "500", value: String(cd.tran_ma_moi_ngay) });
+    const mau = el("textarea", { rows: "4", maxlength: "1000" }, cd.mau_tra_ma || "");
+    const nut = el("button", { class: "nut nut-chinh", type: "submit" }, "Lưu cài đặt");
+    const linkXem = S.toi.khoa_xem ? location.origin + BASE + "#" + S.toi.khoa_xem : "";
+    dat(khung,
       el("form", { onsubmit: async (ev) => {
-        ev.preventDefault();
-        const body = {};
-        for (const [k, e] of Object.entries(f)) body[k] = e.type === "checkbox" ? e.checked : e.value;
-        try { await goi("api/cai-dat", { method: "POST", body }); S.toi = await goi("api/toi"); bao("Đã lưu cài đặt."); }
-        catch (e) { bao(e.message, true); }
+        ev.preventDefault(); nut.disabled = true;
+        try {
+          const r = await goi("api/cai-dat", { method: "POST", body: { gia_ban: gia.value, doanh_thu_theo: theo.value,
+            tran_ma_moi_ngay: tran.value, mau_tra_ma: mau.value } });
+          Object.assign(S.toi.cai_dat, r.cai_dat); bao("Đã lưu cài đặt.");
+        } catch (e) { bao(e.message, true); }
+        nut.disabled = false;
       } },
         el("h3", { text: "Tiền" }),
-        o("Giá bán mặc định mỗi ca (đồng)", "gia_ban", "Tự điền vào ca khi đánh dấu Đã cài"),
-        o("Tính doanh thu", "doanh_thu_theo"),
-        el("h3", { text: "Chăm khách" }),
-        S.toi.ai_tu_tra_loi ? el("p", { class: "chu-phu", text: "AI đang tự trả lời khách trên Zalo. Muốn đổi sang chế độ AI chỉ soạn nháp, nhờ anh Việt Anh đổi ở trang quản trị." })
-          : el("label", { class: "hop-kiem" }, f.tu_soan, "AI tự soạn nháp khi khách nhắn (anh vẫn bấm gửi)"),
-        o("Link nhóm Zalo hỗ trợ", "link_nhom"),
-        o("Khách im bao nhiêu giờ thì vào mục Cần nhắc USB", "nhac_sau_gio"),
-        o("Nhắc lại cách nhau tối thiểu (ngày)", "nhac_cach_ngay"),
-        o("Lời dặn AI khi soạn tin nhắc USB", "loi_nhac_usb"),
-        el("button", { class: "nut nut-chinh rong-het", type: "submit" }, "Lưu cài đặt")),
-      el("form", { class: "muc", onsubmit: async (ev) => {
-        ev.preventDefault();
-        try { await goi("api/doi-mat-khau", { method: "POST", body: { cu: mkCu.value, moi: mkMoi.value } }); bao("Đã đổi mật khẩu, mời đăng nhập lại."); dangXuat(true); }
-        catch (e) { bao(e.message, true); }
-      } },
-        el("h3", { text: "Đổi mật khẩu" }),
-        el("label", { class: "o" }, el("span", { text: "Mật khẩu hiện tại" }), mkCu),
-        el("label", { class: "o" }, el("span", { text: "Mật khẩu mới (tối thiểu 10 ký tự)" }), mkMoi),
-        el("button", { class: "nut", type: "submit" }, "Đổi mật khẩu")),
-      el("div", { class: "muc" }, el("button", { class: "nut nut-nguy", onclick: () => dangXuat(false) }, "Đăng xuất")));
+        o("Giá bán mỗi ca (đồng)", gia),
+        el("p", { class: "chu-phu", text: "Đánh dấu đã thu tiền mà chưa ghi số tiền thì CRM lấy giá này." }),
+        o("Doanh thu tính theo", theo),
+        el("h3", { text: "Bot cấp mã" }),
+        o("Mỗi sales tối đa bao nhiêu khách mới một ngày", tran),
+        o("Mẫu tin bot trả mã cho sales", mau),
+        el("p", { class: "chu-phu", text: "Dùng được: {ma} {ten} {sdt} {xe} {vin} {dong_xe} {nam_xe}. Bắt buộc có {ma}." }),
+        el("div", { class: "hang-nut" }, nut)),
+      linkXem ? el("section", { class: "muc" }, el("h3", { text: "Link chỉ xem cho đội" }),
+        el("p", { class: "phu", text: "Người mở link này xem được khách, doanh thu, sales nhưng không sửa được. Link anh đang dùng là link sửa: đừng gửi cho ai." }),
+        el("div", { class: "link-bot" }, el("span", { class: "chon-het", text: linkXem }),
+          el("button", { class: "nut nut-nho", type: "button", onclick: () => chep(linkXem) }, "Chép"))) : null);
   }
 
-  // ---------- khởi động ----------
-  S.token = docToken();
-  if (!S.token) veDangNhap("");
-  else batDau().catch((e) => veDangNhap(e.message));
+  window.addEventListener("hashchange", () => { S.toi = null; batDau(); });
+  batDau();
 })();

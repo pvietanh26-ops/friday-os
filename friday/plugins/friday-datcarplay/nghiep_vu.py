@@ -1,738 +1,458 @@
-"""Nghiệp vụ CRM DatCarPlay: danh sách khách kèm tiến độ, xem chat, sửa hồ sơ, soạn nháp bằng AI, gửi tin, gửi media,
-đối soát mã anh Luyện, doanh thu, vòng nền và dòng gợi ý cho AI.
+"""Nghiệp vụ CRM DatCarPlay bản 2: ZaloBot cấp mã cho sales, CRM ghi khách.
 
-Mọi chỗ chạm lõi FRIDAY đi qua `self.cong` (cong.CongThat, hoặc bản giả khi kiểm thử).
+Luồng (anh Việt Anh chốt 10/12/2026):
+1. Sales nhắn ZaloBot tên khách, số điện thoại, VIN, đời xe (một tin hay nhiều tin). Thiếu gì bot hỏi lại phần đó.
+2. Đủ thông tin: CRM ghi khách, tính mã bằng chương trình của anh (may_ma.py), bot trả mã riêng cho sales.
+3. VIN đã cấp mã rồi: trả lại đúng mã cũ, không tạo khách trùng.
+4. Chỉ sales anh Đạt đã duyệt mới lấy được mã. Người lạ nhắn bot vào danh sách "chờ duyệt".
+Trang CRM: danh sách khách, mã, đã cài, đã thu tiền, doanh thu, duyệt sales.
+
+Không có gì ở đây gọi FRIDAY hay Zalo trực tiếp: tin đến và cách gửi do nen.py truyền vào, nên kiểm thử chạy cô lập.
 """
 from __future__ import annotations
 
 import re
-import time
-import uuid
-from pathlib import Path
-from typing import Any, Dict, List, Optional
+from collections import Counter
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from . import doanh_thu as dt
-from . import pheu, trich
-from .cong import LoiCong, tk_key
-from .kho import DONG_XE, KET_QUA, TIEN_TO_TAY, USB, Kho, KhongThay, LoiKho
-from .lich import da_qua_gio, hom_nay, khoang_ky, khoang_ngay, la_ngay, ngay_cua
+from . import lich, trich
+from .kho import DONG_XE, KET_QUA, Kho, KhongThay, LoiKho
+from .may_ma import LoiMa, MayTinhMa
 
-MAX_CHU = 2000
-IM_TRUOC_KHI_SOAN = 40          # giây khách im rồi AI mới soạn (khách hay nhắn nhiều tin liền)
-CHI_SOAN_TIN_TRONG = 6 * 3600   # không soạn cho tin cũ hơn 6 giờ (lần đầu bật, tránh soạn hàng loạt)
-GAN_BOT_MOI = 300
-LOAI_MEDIA = {".mp4": "video", ".mov": "video", ".jpg": "anh", ".jpeg": "anh", ".png": "anh", ".webp": "anh"}
-TRAN_MEDIA = {"video": 100 * 1024 * 1024, "anh": 10 * 1024 * 1024}
-_DUONG_MAY = re.compile(r"(?:/opt/|/home/|/Users/|/root/|/tmp/|/var/|[A-Za-z]:\\)\S+")
-_DANG_GUI: set = set()          # hội thoại đang gửi (chặn hai lượt gửi chồng nhau)
+TOI_DA_LAN_GUI = 5
 
-BO_LOC = {
-    "tat_ca": "Tất cả", "moi": "Mới", "cho_vin": "Chờ VIN", "cho_usb": "Chờ USB", "can_nhac": "Cần nhắc USB",
-    "cho_cai": "Chờ cài", "chua_thu": "Chưa thu tiền", "da_thu": "Đã thu", "that_bai": "Không cài được",
-    "an": "Đã ẩn",
-}
+HUONG_DAN = ("Nhắn một tin gồm tên khách, số điện thoại, VIN và đời xe, ví dụ:\n"
+             "Anh Hùng 0912345678\nVIN JM7BN327101234567\nMazda 3 2016\n"
+             "Thiếu phần nào bot sẽ hỏi lại. Gõ \"huỷ\" để làm lại từ đầu.")
+CHUA_DUYET = ("Chào {ten}. Bạn chưa được cấp quyền lấy mã kích hoạt. Nhờ anh Đạt duyệt tên \"{ten}\" trong CRM, "
+              "duyệt xong bot sẽ báo.")
+DA_DUYET = "Bạn đã được duyệt lấy mã kích hoạt.\n" + HUONG_DAN
+CHI_DOC_CHU = "Bot chỉ đọc tin chữ. Gõ tên khách, số điện thoại, VIN, đời xe nhé."
+_NHAN_O = {"ten": "tên khách", "sdt": "số điện thoại", "vin": "VIN", "nam_xe": "đời xe (năm)"}
+O_BAT_BUOC = ("ten", "sdt", "vin", "nam_xe")
+_LENH_HUY = {"huỷ", "hủy", "huy", "/huy", "cancel", "làm lại", "lam lai"}
+_LENH_HUONG_DAN = {"hướng dẫn", "huong dan", "help", "/help", "/start", "start", "?", "hd"}
+
+
+def xe_cua(d: dict) -> str:
+    return " ".join(x for x in (str(d.get("dong_xe") or ""), str(d.get("nam_xe") or "")) if x)
+
+
+def dien_mau(mau: str, d: dict) -> str:
+    """Điền {ten} {sdt} {vin} {dong_xe} {nam_xe} {xe} {ma}. Không dùng str.format (mẫu do người gõ, ngoặc lạ làm vỡ)."""
+    gt = {"ten": d.get("ten") or "", "sdt": d.get("sdt") or "", "vin": d.get("vin") or "",
+          "dong_xe": d.get("dong_xe") or "", "nam_xe": str(d.get("nam_xe") or ""), "xe": xe_cua(d),
+          "ma": d.get("ma") or ""}
+    return re.sub(r"\{(ten|sdt|vin|dong_xe|nam_xe|xe|ma)\}", lambda m: str(gt[m.group(1)]), str(mau or ""))
+
+
+def _ngay_vn(ts: Optional[float]) -> str:
+    if not ts:
+        return ""
+    y, m, d = lich.ngay_cua(ts).split("-")
+    return f"{d}/{m}/{y}"
 
 
 class NghiepVu:
-    def __init__(self, kho: Kho, cong, thu_muc_media: Path, now=time.time):
+    def __init__(self, kho: Kho, may: MayTinhMa, now: Optional[Callable[[], float]] = None):
         self.kho = kho
-        self.cong = cong
-        self.media_dir = Path(thu_muc_media)
-        self.now = now
-        self._lan_gan_bot = 0.0
+        self.may = may
+        self.now = now or kho.now
 
-    # ---------- cấu hình ----------
-    def cd(self) -> dict:
+    def cd(self) -> Dict[str, Any]:
         return self.kho.cai_dat()
 
-    def _conn(self) -> str:
-        c = str(self.cd().get("conn_id") or "")
-        if not c:
-            raise LoiKho("Chưa chọn nick Zalo cho CRM (trang quản trị).")
-        return c
+    # =====================================================================
+    # ZaloBot
+    # =====================================================================
+    def xu_ly_tin(self, tin: dict) -> str:
+        """Một tin sales nhắn ZaloBot -> câu bot trả lời ("" = im). Mã cấp được KHÔNG nằm trong câu này: nó đi qua
+        `bao_ma_cho_sales` (một đường gửi duy nhất, gửi hỏng thì vòng sau gửi lại)."""
+        mid, uid = str(tin.get("message_id") or ""), str(tin.get("user_id") or "")
+        text = str(tin.get("text") or "").strip()
+        if not self.kho.nhan_tin(mid, uid, text):
+            return ""
+        if tin.get("nhom") or not uid:
+            self.kho.ket_qua_tin(mid, "bo_qua_nhom")
+            return ""
+        s = self.kho.dam_bao_sales(uid, str(tin.get("ten_zalo") or ""), str(tin.get("chat_id") or uid))
+        if s["trang_thai"] == "chan":
+            self.kho.ket_qua_tin(mid, "sales_bi_chan")
+            return ""
+        if s["trang_thai"] != "duyet":
+            self.kho.ket_qua_tin(mid, "chua_duyet")
+            if self.now() - float(s.get("bao_cho_luc") or 0) < 86400:
+                return ""          # đã báo trong ngày: không trả lời lặp, kẻo bị lợi dụng để spam
+            self.kho.sua_sales(uid, bao_cho_luc=self.now())
+            return CHUA_DUYET.replace("{ten}", s.get("ten_zalo") or "bạn")
+        if not tin.get("la_chu", True):
+            return CHI_DOC_CHU
+        lenh = re.sub(r"\s+", " ", text.lower()).strip(" .!")
+        if lenh in _LENH_HUY:
+            self.kho.luu_nhap(uid, {})
+            self.kho.ket_qua_tin(mid, "huy")
+            return "Đã huỷ thông tin đang nhắn dở."
+        if lenh in _LENH_HUONG_DAN:
+            return HUONG_DAN
+        cd = self.cd()
+        nhap = self.kho.nhap(uid, float(cd.get("nhap_het_han_phut") or 30) * 60)
+        doc = trich.doc_tin_sales(text)
+        if doc.get("vin") and nhap.get("vin") and doc["vin"] != nhap["vin"]:
+            nhap = {}              # VIN khác: khách khác, không ghép với thông tin khách trước
+        if not doc and nhap and not nhap.get("ten"):
+            ten = trich.ten_tu_tin(text)
+            if ten:
+                doc = {"ten": ten}
+        if not doc:
+            self.kho.ket_qua_tin(mid, "khong_doc_duoc")
+            return self._cau_thieu(nhap) if nhap else HUONG_DAN
+        gop = {**nhap, **doc}
+        if any(not gop.get(o) for o in O_BAT_BUOC):
+            self.kho.luu_nhap(uid, gop)
+            self.kho.ket_qua_tin(mid, "thieu")
+            return self._cau_thieu(gop)
+        self.kho.luu_nhap(uid, {})
+        cau, ket_qua = self._cap_ma_bot(gop, s, str(tin.get("chat_id") or uid))
+        self.kho.ket_qua_tin(mid, ket_qua)
+        return cau
 
-    def _hop_le(self, conv: Optional[dict], cd: dict) -> bool:
-        if not conv:
+    @staticmethod
+    def _cau_thieu(gop: dict) -> str:
+        thieu = [_NHAN_O[o] for o in O_BAT_BUOC if not gop.get(o)]
+        co = []
+        if gop.get("ten"):
+            co.append(f"khách {gop['ten']}")
+        if gop.get("sdt"):
+            co.append(f"SĐT {gop['sdt']}")
+        if gop.get("vin"):
+            co.append(f"VIN {gop['vin']}")
+        if gop.get("dong_xe") or gop.get("nam_xe"):
+            co.append(xe_cua(gop))
+        cau = "Còn thiếu: " + ", ".join(thieu) + "."
+        if co:
+            cau += "\nĐã có: " + ", ".join(co) + "."
+        return cau + "\nNhắn tiếp phần còn thiếu, hoặc gõ \"huỷ\" để làm lại."
+
+    def _cap_ma_bot(self, info: dict, s: dict, chat: str) -> Tuple[str, str]:
+        vin = str(info["vin"])
+        cu = self.kho.ca_theo_vin(vin)
+        da_co = next((c for c in cu if c["ma_tt"] == "co" and c["ma"]), None)
+        if da_co:
+            self.kho.ghi_viec("tra_lai_ma", f"VIN {vin} cho sales {s['user_id']}", ai="bot")
+            return (f"VIN {vin} đã cấp mã ngày {_ngay_vn(da_co.get('ma_luc'))} (khách {da_co['ten']} - "
+                    f"{da_co['sdt']}).\nMã kích hoạt: {da_co['ma']}"), "tra_lai_ma"
+        cd = self.cd()
+        tran = int(cd.get("tran_ma_moi_ngay") or 50)
+        dau_ngay = lich.khoang_ngay(lich.hom_nay(self.now()))[0]
+        if self.kho.dem_ca_cua_sales(s["user_id"], dau_ngay) >= tran:
+            return (f"Hôm nay bạn đã lấy {tran} mã, chạm giới hạn mỗi ngày. Nhờ anh Đạt nâng giới hạn trong CRM "
+                    "nếu cần."), "tran_ngay"
+        ten_sales = s.get("ten") or s.get("ten_zalo") or ""
+        o = {"ten": str(info.get("ten") or "")[:80], "sdt": str(info.get("sdt") or ""),
+             "dong_xe": str(info.get("dong_xe") or ""), "nam_xe": info.get("nam_xe"), "vin": vin}
+        if cu:      # VIN đã ghi mà chưa có mã (chờ, lỗi): dùng lại hồ sơ đó, cập nhật thông tin mới nhất
+            ca = self.kho.sua_ca(cu[0]["id"], ma_tt="cho", ma_loi="", sales_id=s["user_id"], sales_ten=ten_sales,
+                                 sales_chat=chat, da_bao_sales=False, so_lan_bao=0, an=False, **o)
+        else:
+            ca = self.kho.them_ca(nguon="bot", sales_id=s["user_id"], sales_ten=ten_sales, sales_chat=chat,
+                                  ma_tt="cho", **o)
+        self.kho.ghi_viec("ghi_khach_bot", f"ca {ca['id']} VIN {vin}", ai=ten_sales)
+        ca = self._tinh(ca)
+        if ca["ma_tt"] == "co":
+            return "", "cap_ma"
+        if ca["ma_tt"] == "loi":
+            return (f"Không tính được mã cho VIN {vin}: {ca['ma_loi']}\nKiểm lại VIN rồi gửi lại; VIN đúng mà vẫn "
+                    "lỗi thì nhờ anh Đạt xem."), "loi_ma"
+        return (f"Đã ghi khách {ca['ten']} - VIN {vin}. Hệ thống chưa tính được mã lúc này, có mã bot sẽ nhắn lại "
+                "ngay."), "cho_ma"
+
+    def _tinh(self, ca: dict) -> dict:
+        try:
+            ma = self.may.tinh(ca["vin"], ca.get("dong_xe") or "", ca.get("nam_xe"))
+        except LoiMa as e:
+            return self.kho.sua_ca(ca["id"], ma_tt="cho" if e.chua_cai else "loi", ma_loi=str(e))
+        self.kho.ghi_viec("tinh_ma", f"ca {ca['id']} VIN {ca['vin']}", ket_qua="ok")
+        return self.kho.sua_ca(ca["id"], ma=ma, ma_tt="co", ma_loi="", ma_luc=self.now(), da_bao_sales=False,
+                               so_lan_bao=0)
+
+    def tinh_ma_cho(self) -> int:
+        """Khách đang chờ mã (lúc ghi chưa có chương trình tính mã): có chương trình rồi thì tính."""
+        if not self.may.co():
+            return 0
+        n = 0
+        for ca in self.kho.ca_can_tinh_ma():
+            if self._tinh(ca)["ma_tt"] == "co":
+                n += 1
+        return n
+
+    def bao_ma_cho_sales(self, gui: Callable[[str, str], Tuple[bool, str]]) -> int:
+        """Gửi mã cho sales đã xin (một đường gửi duy nhất). Hỏng thì để vòng sau gửi lại, tối đa 5 lần."""
+        n = 0
+        mau = self.cd().get("mau_tra_ma") or ""
+        for ca in self.kho.ca_can_bao_sales(TOI_DA_LAN_GUI):
+            ok, _loi = gui(ca["sales_chat"], dien_mau(mau, ca))
+            if ok:
+                self.kho.sua_ca(ca["id"], da_bao_sales=True, so_lan_bao=int(ca.get("so_lan_bao") or 0) + 1)
+                n += 1
+            else:
+                self.kho.sua_ca(ca["id"], so_lan_bao=int(ca.get("so_lan_bao") or 0) + 1)
+        for t in self.kho.thu_can_gui(TOI_DA_LAN_GUI):
+            ok, _loi = gui(t["chat"], t["text"])
+            self.kho.xong_thu(t["id"], ok)
+            n += 1 if ok else 0
+        return n
+
+    def vong_nen(self, gui: Callable[[str, str], Tuple[bool, str]]) -> Dict[str, int]:
+        return {"tinh_ma": self.tinh_ma_cho(), "da_gui": self.bao_ma_cho_sales(gui)}
+
+    # =====================================================================
+    # Trang CRM
+    # =====================================================================
+    def _ra(self, ca: dict) -> dict:
+        d = {k: ca.get(k) for k in ("id", "ten", "sdt", "dong_xe", "nam_xe", "vin", "ma", "ma_tt", "ma_loi", "ma_luc",
+                                    "ma_cu", "nguon", "sales_ten", "ket_qua", "so_tien", "da_thu", "ngay_thu",
+                                    "ngay_cai", "ghi_chu", "an", "tao_luc", "da_bao_sales")}
+        d["xe"] = xe_cua(ca)
+        d["ngay"] = lich.ngay_cua(ca["tao_luc"])
+        return d
+
+    @staticmethod
+    def _thuoc(ca: dict, loc: str) -> bool:
+        if loc == "an":
+            return bool(ca["an"])
+        if ca["an"]:
             return False
-        return (conv.get("channel_account_id") == tk_key(str(cd.get("conn_id") or ""))
-                and conv.get("chat_type") == "private"
-                and str(conv.get("external_chat_id") or "") not in self._chat_noi_bo(cd))
+        if loc == "cho_ma":
+            return ca["ma_tt"] in ("cho", "loi")
+        if loc == "chua_cai":
+            return ca["ma_tt"] == "co" and ca["ket_qua"] == "chua_cai"
+        if loc == "chua_thu":
+            return ca["ket_qua"] == "da_cai" and not ca["da_thu"]
+        if loc == "da_thu":
+            return bool(ca["da_thu"])
+        return True
+
+    def ds_ca(self, loc: str = "tat_ca", q: str = "") -> dict:
+        tat_ca = self.kho.ds_ca()
+        dem = {m: sum(1 for c in tat_ca if self._thuoc(c, m))
+               for m in ("tat_ca", "cho_ma", "chua_cai", "chua_thu", "da_thu", "an")}
+        ds = [c for c in tat_ca if self._thuoc(c, loc)]
+        q = str(q or "").strip().lower()
+        if q:
+            ds = [c for c in ds if any(q in str(c.get(k) or "").lower() for k in ("ten", "sdt", "vin", "ma", "sales_ten"))]
+        return {"ds": [self._ra(c) for c in ds[:500]], "dem": dem}
+
+    def _lay(self, cid: Any) -> dict:
+        try:
+            ca = self.kho.ca(int(cid))
+        except (TypeError, ValueError):
+            ca = None
+        if not ca:
+            raise KhongThay("Không có khách này.")
+        return ca
 
     @staticmethod
-    def _chat_noi_bo(cd: dict) -> set:
-        """Chat không phải khách: bot mã, nhóm nhận mã, chat anh Luyện cũ, chat anh chọn bỏ qua."""
-        return ({str(cd.get(k) or "") for k in ("bot_ma_chat", "nhom_nhan_ma", "luyen_chat")} - {""}) \
-            | {str(x) for x in cd.get("bo_qua_chat") or []}
-
-    def lay_chat(self, cid: Any, cho_an: bool = False, can_zalo: bool = False) -> tuple:
-        """(hội thoại, hồ sơ khách) nếu cid là chat riêng hợp lệ của nick Đạt Carplay; KhongThay nếu không.
-        Khách thêm tay có id dạng "t-<số>": trả (None, hồ sơ); việc cần chat Zalo (`can_zalo`) thì báo lỗi."""
-        if isinstance(cid, str) and cid.startswith("t-"):
-            try:
-                kid = int(cid[2:])
-            except ValueError:
-                raise KhongThay("không có khách này")
-            k = self.kho.khach_theo_id(kid)
-            if (not k or k["tk"] != tk_key(str(self.cd().get("conn_id") or ""))
-                    or not str(k["chat"]).startswith(TIEN_TO_TAY) or (k["an"] and not cho_an)):
-                raise KhongThay("không có khách này")
-            if can_zalo:
-                raise LoiKho("Khách thêm tay không có chat Zalo trong CRM.")
-            return None, k
-        try:
-            cid = int(cid)
-        except (TypeError, ValueError):
-            raise KhongThay("không có cuộc chat này")
-        cd = self.cd()
-        conv = self.cong.chi_tiet(cid)
-        if not self._hop_le(conv, cd):
-            raise KhongThay("không có cuộc chat này")
-        k = self.kho.dam_bao_khach(conv["channel_account_id"], str(conv["external_chat_id"]), cid,
-                                   str(conv.get("title") or ""))
-        if k["an"] and not cho_an:
-            raise KhongThay("không có cuộc chat này")
-        return conv, k
-
-    # ---------- danh sách ----------
-    @staticmethod
-    def _nhap(conv: dict) -> Optional[dict]:
-        d = ((conv or {}).get("metadata") or {}).get("draft")
-        if not isinstance(d, dict) or not str(d.get("text") or "").strip():
-            return None
-        return {"text": str(d["text"]), "ts": float(d.get("ts") or 0),
-                "for_message_id": int(d.get("for_message_id") or 0)}
-
-    def ds_khach(self, loc: str = "tat_ca", q: str = "") -> dict:
-        cd = self.cd()
-        conn = self._conn()
-        now = self.now()
-        co_ma = self.kho.khach_co_ma()
-        ra, dem = [], {k: 0 for k in BO_LOC}
-        qq = str(q or "").strip().lower()
-        for conv in self.cong.ds_chat(conn, 200):
-            if not self._hop_le(conv, cd):
-                continue
-            k = self.kho.dam_bao_khach(conv["channel_account_id"], str(conv["external_chat_id"]), int(conv["id"]),
-                                       str(conv.get("title") or ""))
-            gd = pheu.giai_doan(k)
-            nhac = pheu.can_nhac_usb(k, float(conv.get("last_message_at") or 0), now, cd)
-            nhan = {"tat_ca", gd} | ({"can_nhac"} if nhac else set()) | ({"chua_thu"} if gd == "da_cai" else set())
-            if k["an"]:
-                nhan = {"an"}
-            for n in nhan:
-                if n in dem:
-                    dem[n] += 1
-            if loc not in nhan:
-                continue
-            if qq and qq not in str(k.get("ten") or conv.get("title") or "").lower() and qq not in (k.get("vin") or "").lower():
-                continue
-            nh = self._nhap(conv)
-            ra.append({
-                "id": int(conv["id"]), "ten": str(conv.get("title") or k.get("ten") or ""),
-                "tin_cuoi": _sach(str(conv.get("last_message") or ""))[:160],
-                "luc": float(conv.get("last_message_at") or 0),
-                "ai_nhan_cuoi": str(conv.get("last_sender_type") or ""),
-                "chua_doc": int(conv.get("unread_count") or 0),
-                "dong_xe": k["dong_xe"], "nam_xe": k["nam_xe"], "co_vin": bool(k["vin"]), "co_ma": k["id"] in co_ma,
-                "usb": k["usb"], "giai_doan": gd, "can_nhac": nhac, "co_nhap": bool(nh),
-                "nguoi_lo": str(conv.get("mode") or "") == "human",
-                "ma_tt": k.get("ma_tt") or "", "co_ma_kh": bool(k.get("ma")), "du_thong_tin": pheu.du_thong_tin(k),
-                "tu_dong": k["tu_dong"],
-            })
-        for k in self.kho.ds_khach(tk_key(conn)):
-            if not str(k["chat"]).startswith(TIEN_TO_TAY):
-                continue
-            gd = pheu.giai_doan(k)
-            nhan = {"an"} if k["an"] else ({"tat_ca", gd} | ({"chua_thu"} if gd == "da_cai" else set()))
-            for n in nhan:
-                if n in dem:
-                    dem[n] += 1
-            if loc not in nhan:
-                continue
-            if qq and qq not in str(k.get("ten") or "").lower() and qq not in (k.get("vin") or "").lower() \
-                    and qq not in (k.get("sdt") or ""):
-                continue
-            ngay = k.get("ngay_cai") or k.get("ngay_thu") or ""
-            ra.append({
-                "id": f"t-{k['id']}", "ten": k["ten"], "tay": True,
-                "tin_cuoi": "Khách thêm tay" + (f" · {k['sdt']}" if k.get("sdt") else ""),
-                "luc": float(k.get("tao_luc") or 0), "ngay": ngay, "ai_nhan_cuoi": "", "chua_doc": 0,
-                "dong_xe": k["dong_xe"], "nam_xe": k["nam_xe"], "co_vin": bool(k["vin"]), "co_ma": k["id"] in co_ma,
-                "usb": k["usb"], "giai_doan": gd, "can_nhac": False, "co_nhap": False, "nguoi_lo": False, "tu_dong": [],
-                "ma_tt": k.get("ma_tt") or "", "co_ma_kh": bool(k.get("ma")), "du_thong_tin": pheu.du_thong_tin(k),
-            })
-        return {"ds": ra, "dem": dem, "bo_loc": BO_LOC, "giai_doan": pheu.GIAI_DOAN}
-
-    def them_khach(self, d: Dict[str, Any]) -> dict:
-        """Khách đã chốt ghi tay (không có chat Zalo trong CRM): tạo hồ sơ rồi lưu các ô như form Hồ sơ xe."""
-        ten = str(d.get("ten") or "").strip()
-        if not ten:
-            raise LoiKho("Cần tên khách.")
-        conn = self._conn()
-        k = self.kho.them_khach_tay(tk_key(conn), ten[:80])
-        cid = f"t-{k['id']}"
-        try:
-            self.luu_khach(cid, {o: v for o, v in d.items() if o != "ten"})
-        except LoiKho:
-            self.kho._x("DELETE FROM khach WHERE id=?", (k["id"],))   # dữ liệu sai thì không để lại hồ sơ rỗng
-            raise
-        return self.chat(cid)
-
-    # ---------- một cuộc chat ----------
-    def chat(self, cid: Any, after_id: int = 0, before_id: int = 0) -> dict:
-        conv, k = self.lay_chat(cid, cho_an=True)
-        if conv is None:
-            return {"id": f"t-{k['id']}", "ten": k["ten"], "tay": True, "tin": [], "nhap": None,
-                    "khach": _khach_ra(k), "giai_doan": pheu.giai_doan(k), "co_ma": k["id"] in self.kho.khach_co_ma(),
-                    "co_bot": False, "che_do": "", "tu_tra_loi": bool(self.cd().get("ai_tu_tra_loi", True)),
-                    "can_nhac": False}
-        tin = self.cong.tin_nhan(int(conv["id"]), limit=60, before_id=int(before_id or 0), after_id=int(after_id or 0))
-        nh = self._nhap(conv)
-        if nh:
-            # Nháp cũ: đã có câu trả lời (anh Đạt nhắn từ điện thoại hoặc gửi từ đây) mới hơn nháp.
-            moi_nhat = max((float(m.get("created_at") or 0) for m in tin if m.get("sender_type") in ("human", "ai")),
-                           default=0)
-            nh["cu"] = moi_nhat > nh["ts"]
-        cd = self.cd()
-        return {
-            "id": int(conv["id"]), "ten": str(conv.get("title") or k.get("ten") or ""),
-            "tin": [_tin_ra(m) for m in tin], "nhap": nh,
-            "khach": _khach_ra(k), "giai_doan": pheu.giai_doan(k),
-            "co_ma": k["id"] in self.kho.khach_co_ma(),
-            "co_bot": bool(conv.get("bot_id")),
-            "che_do": str(conv.get("mode") or "ai"),
-            "tu_tra_loi": bool(cd.get("ai_tu_tra_loi", True)),
-            "can_nhac": pheu.can_nhac_usb(k, float(conv.get("last_message_at") or 0), self.now(), cd),
-        }
-
-    def luu_khach(self, cid: Any, d: Dict[str, Any]) -> dict:
-        conv, k = self.lay_chat(cid, cho_an=True)
-        thay: Dict[str, Any] = {}
-        if "sdt" in d:
-            v = re.sub(r"[\s.\-()]", "", str(d.get("sdt") or ""))
-            if v and not re.match(r"^\+?\d{8,15}$", v):
-                raise LoiKho("Số điện thoại không hợp lệ.")
-            thay["sdt"] = v
-        if "ten" in d and conv is None:
-            v = str(d.get("ten") or "").strip()
-            if not v:
-                raise LoiKho("Cần tên khách.")
-            thay["ten"] = v[:80]
-        if "dong_xe" in d:
-            v = str(d.get("dong_xe") or "")
-            if v and v not in DONG_XE:
-                raise LoiKho("Dòng xe không hợp lệ.")
-            thay["dong_xe"] = v
-        if "nam_xe" in d:
-            v = d.get("nam_xe")
-            if v in (None, ""):
-                thay["nam_xe"] = None
-            else:
-                try:
-                    v = int(v)
-                except (TypeError, ValueError):
-                    raise LoiKho("Năm xe phải là số.")
-                if not 2000 <= v <= 2030:
-                    raise LoiKho("Năm xe từ 2000 đến 2030.")
-                thay["nam_xe"] = v
-        if "vin" in d:
-            v = re.sub(r"[\s\-.]", "", str(d.get("vin") or "")).upper()
-            if v and not trich._hop_le_vin(v):
-                raise LoiKho("VIN phải đủ 17 ký tự chữ và số (không có I, O, Q).")
-            thay["vin"] = v
-        if "usb" in d:
-            if d.get("usb") not in USB:
-                raise LoiKho("Trạng thái USB không hợp lệ.")
-            thay["usb"] = d["usb"]
-        if "ket_qua" in d:
-            if d.get("ket_qua") not in KET_QUA:
-                raise LoiKho("Kết quả không hợp lệ.")
-            thay["ket_qua"] = d["ket_qua"]
-        if "so_tien" in d:
-            v = d.get("so_tien")
-            if v in (None, ""):
-                thay["so_tien"] = None
-            else:
-                try:
-                    v = int(str(v).replace(".", "").replace(",", "").strip())
-                except ValueError:
-                    raise LoiKho("Số tiền phải là số.")
-                if not 0 <= v <= 1_000_000_000:
-                    raise LoiKho("Số tiền không hợp lệ.")
-                thay["so_tien"] = v
-        if "da_thu" in d:
-            thay["da_thu"] = bool(d.get("da_thu"))
-        for o in ("ngay_thu", "ngay_cai"):
-            if o in d:
-                v = str(d.get(o) or "")
-                if v and not la_ngay(v):
-                    raise LoiKho("Ngày không hợp lệ.")
-                thay[o] = v
-        if "ghi_chu" in d:
-            thay["ghi_chu"] = str(d.get("ghi_chu") or "")[:1000]
-        # Điền sẵn cho tiện: đánh dấu đã cài thì ghi ngày cài và giá bán mặc định; tick đã thu thì ghi ngày thu.
-        hn = hom_nay(self.now())
-        ket_qua = thay.get("ket_qua", k["ket_qua"])
-        if ket_qua == "da_cai" and not thay.get("ngay_cai", k["ngay_cai"]):
-            thay["ngay_cai"] = hn
-        if ket_qua == "da_cai" and thay.get("so_tien", k["so_tien"]) is None:
-            gia = self.cd().get("gia_ban")
-            if isinstance(gia, (int, float)) and gia > 0:
-                thay["so_tien"] = int(gia)
-        if thay.get("da_thu", k["da_thu"]) and not thay.get("ngay_thu", k["ngay_thu"]):
-            thay["ngay_thu"] = hn
-        k2 = self.kho.sua_khach(k["id"], thay, tay=True)
-        if k2.get("vin"):
-            self.kho.ghep_tu_dong(k2["vin"], k2["id"])
-        return {"khach": _khach_ra(k2), "giai_doan": pheu.giai_doan(k2)}
-
-    def an_khach(self, cid: Any, an: bool) -> dict:
-        _conv, k = self.lay_chat(cid, cho_an=True)
-        self.kho.dat_cot(k["id"], an=1 if an else 0)
-        return {"ok": True}
-
-    # ---------- AI soạn, gửi ----------
-    async def soan(self, cid: Any, kieu: str = "thuong", ai: str = "") -> dict:
-        conv, _k = self.lay_chat(cid, can_zalo=True)
-        if not conv.get("bot_id"):
-            raise LoiKho("Nick này chưa có bot gắn (trang quản trị), nên AI chưa soạn được.")
-        chi_dan = str(self.cd().get("loi_nhac_usb") or "") if kieu == "nhac_usb" else ""
-        try:
-            r = await self.cong.ai_soan(int(conv["id"]), chi_dan)
-        except LoiCong as e:
-            raise LoiKho(str(e))
-        self.kho.ghi_viec("soan", int(conv["id"]), kieu, "ok" if r.get("ok") else str(r.get("error") or "")[:200])
-        if not r.get("ok"):
-            raise LoiKho(_loi_soan(r))
-        if r.get("silent"):
-            return {"ok": True, "text": "", "im_lang": True}
-        return {"ok": True, "text": str(r.get("text") or "")}
-
-    async def gui(self, cid: Any, req_id: str, text: str, loai: str, nhac_usb: bool = False, ai: str = "") -> dict:
-        conv, k = self.lay_chat(cid, can_zalo=True)
-        text = str(text or "").strip()
-        if not text:
-            raise LoiKho("Tin trống.")
-        if len(text) > MAX_CHU:
-            raise LoiKho(f"Tin dài quá {MAX_CHU} ký tự.")
-        if loai not in ("nhap", "tay"):
-            raise LoiKho("Kiểu gửi không hợp lệ.")
-        req_id = _req(req_id)
-        cid = int(conv["id"])
-        if not self.kho.giu_req(req_id, ai, "gui_" + loai, cid, text[:200]):
-            return {"ok": True, "trung": True, "ket_qua": self.kho.ket_qua_req(req_id)}
-        if cid in _DANG_GUI:
-            self.kho.xong_req(req_id, "bo: dang gui tin khac")
-            raise LoiKho("Đang gửi một tin khác cho khách này, đợi vài giây.")
-        _DANG_GUI.add(cid)
-        try:
-            try:
-                r = await (self.cong.gui_nhap(cid, text) if loai == "nhap" else self.cong.gui_tay(cid, text))
-            except LoiCong as e:
-                self.kho.xong_req(req_id, "loi: " + str(e))
-                raise LoiKho(str(e))
-        finally:
-            _DANG_GUI.discard(cid)
-        if not r.get("ok"):
-            self.kho.xong_req(req_id, "loi: " + str(r.get("error") or ""))
-            raise LoiKho("Chưa gửi được: " + str(r.get("error") or "lỗi không rõ"))
-        self.kho.xong_req(req_id, "ok")
-        if nhac_usb:
-            self.kho.dat_cot(k["id"], lan_nhac_cuoi=self.now(), so_lan_nhac=int(k.get("so_lan_nhac") or 0) + 1)
-        return {"ok": True}
-
-    def dat_che_do(self, cid: Any, che_do: str) -> dict:
-        """Một chat: "ai" = bot trả lời tiếp, "human" = anh Đạt tự lo (bot im ở chat này). Giống nút trong Hộp thư."""
-        if che_do not in ("ai", "human"):
-            raise LoiKho("Chế độ không hợp lệ.")
-        conv, _k = self.lay_chat(cid, can_zalo=True)
-        self.cong.dat_che_do(int(conv["id"]), che_do)
-        return {"ok": True, "che_do": che_do}
-
-    async def bo_nhap(self, cid: Any) -> dict:
-        conv, _k = self.lay_chat(cid, can_zalo=True)
-        try:
-            r = await self.cong.bo_nhap(int(conv["id"]))
-        except LoiCong as e:
-            raise LoiKho(str(e))
-        return {"ok": bool(r.get("ok"))}
-
-    def tep_media(self, mid: Any) -> tuple:
-        try:
-            m = self.kho.media(int(mid))
-        except (TypeError, ValueError):
-            m = None
-        if not m:
-            raise KhongThay("không có file này")
-        goc = self.media_dir.resolve()
-        p = (goc / str(m["tep"])).resolve()
-        if goc not in p.parents or not p.is_file():
-            raise KhongThay("không có file này")
-        return m, p
-
-    async def gui_media(self, cid: Any, req_id: str, mid: Any, ai: str = "") -> dict:
-        conv, _k = self.lay_chat(cid, can_zalo=True)
-        m, p = self.tep_media(mid)
-        req_id = _req(req_id)
-        cid = int(conv["id"])
-        if not self.kho.giu_req(req_id, ai, "gui_media", cid, m["ten"]):
-            return {"ok": True, "trung": True, "ket_qua": self.kho.ket_qua_req(req_id)}
-        if cid in _DANG_GUI:
-            self.kho.xong_req(req_id, "bo: dang gui tin khac")
-            raise LoiKho("Đang gửi một tin khác cho khách này, đợi vài giây.")
-        _DANG_GUI.add(cid)
-        try:
-            ok, loi = await self.cong.gui_tep(str(self.cd()["conn_id"]), str(conv["external_chat_id"]), p,
-                                              m["loai"] == "anh")
-        finally:
-            _DANG_GUI.discard(cid)
-        self.kho.xong_req(req_id, "ok" if ok else "loi: " + loi)
-        if not ok:
-            raise LoiKho("Chưa gửi được file: " + (loi or "lỗi không rõ"))
-        return {"ok": True}
-
-    # ---------- media (trang quản trị) ----------
-    def them_media(self, ten_goc: str, nguon: Path) -> dict:
-        duoi = Path(str(ten_goc or "")).suffix.lower()
-        loai = LOAI_MEDIA.get(duoi)
-        if not loai:
-            raise LoiKho("Chỉ nhận video .mp4, .mov hoặc ảnh .jpg, .png, .webp.")
-        co = Path(nguon).stat().st_size
-        if co <= 0 or co > TRAN_MEDIA[loai]:
-            raise LoiKho(f"File {loai} quá lớn (tối đa {TRAN_MEDIA[loai] // (1024 * 1024)} MB).")
-        self.media_dir.mkdir(parents=True, exist_ok=True)
-        tep = uuid.uuid4().hex + duoi
-        Path(nguon).replace(self.media_dir / tep)
-        ten = Path(str(ten_goc)).stem[:80] or loai
-        return {"id": self.kho.them_media(loai, ten, tep), "loai": loai, "ten": ten}
-
-    def xoa_media(self, mid: Any) -> dict:
-        m = self.kho.xoa_media(int(mid))
-        if m:
-            p = (self.media_dir / str(m["tep"])).resolve()
-            if self.media_dir.resolve() in p.parents and p.is_file():
-                p.unlink()
-        return {"ok": bool(m)}
-
-    def ds_media(self) -> List[dict]:
-        return [{"id": m["id"], "loai": m["loai"], "ten": m["ten"]} for m in self.kho.ds_media()]
-
-    # ---------- đối soát, doanh thu ----------
-    async def doi_soat_ngay(self, ngay: str) -> dict:
-        cd = self.cd()
-        conn = self._conn()
-        luyen = str(cd.get("luyen_chat") or "")
-        if not luyen:
-            raise LoiKho("Chưa chọn chat anh Luyện (trang quản trị).")
-        if not la_ngay(ngay) or ngay > hom_nay(self.now()):
-            raise LoiKho("Ngày không hợp lệ.")
-        if not self.kho.nhan_doi_soat(ngay):
-            return {"ok": False, "dang_chay": True}
-        dau, cuoi = khoang_ngay(ngay)
-        try:
-            tin_kho: List[dict] = []
-            cid = self.cong.conversation_id_of(conn, luyen)
-            if cid:
-                truoc = 0
-                for _ in range(30):
-                    trang = self.cong.tin_nhan(cid, limit=200, before_id=truoc)
-                    if not trang:
-                        break
-                    tin_kho.extend(trang)
-                    if float(trang[0].get("created_at") or 0) < dau:
-                        break
-                    truoc = int(trang[0]["id"])
-            thieu = False
-            try:
-                tin_zalo, du = await self.cong.lich_su(conn, luyen, int(dau * 1000), int(cuoi * 1000) - 1)
-                thieu = not du
-            except Exception as e:      # noqa: BLE001 - Zalo lỗi thì vẫn đối soát bằng kho, đánh dấu có thể thiếu
-                tin_zalo, thieu = [], True
-                print(f"[friday-datcarplay] đọc lịch sử Zalo lỗi: {type(e).__name__}: {e}")
-            tin = dt.tin_cua_ngay(tin_kho, tin_zalo, dau, cuoi)
-            kieu = str(cd.get("kieu_ma") or "vin")
-            so_ma = so_anh = 0
-            tk = tk_key(conn)
-            for m in tin:
-                if m["message_type"] in ("image", "photo"):
-                    so_anh += 1
-                for ma in trich.tach_ma(m["text"], kieu):
-                    if self.kho.them_ma(ma, m["khoa"], m["created_at"], ngay_cua(m["created_at"])):
-                        so_ma += 1
-                    ung = self.kho.khach_theo_vin(tk, ma)
-                    if len(ung) == 1:
-                        self.kho.ghep_tu_dong(ma, ung[0]["id"])
-            self.kho.xong_doi_soat(ngay, len(tin), so_ma, so_anh, thieu)
-            return {"ok": True, "ngay": ngay, "so_tin": len(tin), "so_ma_moi": so_ma, "so_anh": so_anh,
-                    "co_the_thieu": thieu}
-        except Exception as e:      # noqa: BLE001
-            self.kho.xong_doi_soat(ngay, 0, 0, 0, True, f"{type(e).__name__}: {e}")
-            raise
-
-    def doanh_thu(self, ky: str = "hom_nay", tu: str = "", den: str = "") -> dict:
-        cd = self.cd()
-        conn = self._conn()
-        a, b = khoang_ky(ky, self.now(), tu, den)
-        return dt.tong_hop(self.kho, tk_key(conn), a, b, cd)
-
-    def ghep_ma(self, ma_id: Any, cid: Any) -> dict:
-        kid = None
-        if cid not in (None, "", 0, "0"):
-            _conv, k = self.lay_chat(cid, cho_an=True)
-            kid = k["id"]
-        try:
-            self.kho.ghep_ma(int(ma_id), kid, tay=True)
-        except (TypeError, ValueError):
-            raise KhongThay("không có mã này")
-        return {"ok": True}
-
-    # ---------- vòng nền ----------
-    async def vong_nen(self) -> Dict[str, int]:
-        cd = self.cd()
-        conn = str(cd.get("conn_id") or "")
-        kq = {"chuyen_nhap": 0, "tu_dien": 0, "tu_soan": 0, "doi_soat": 0}
-        if not conn:
-            return kq
-        now = self.now()
-        if now - self._lan_gan_bot > GAN_BOT_MOI:
-            self._lan_gan_bot = now
-            try:
-                self.cong.gan_bot_thieu()
-            except Exception:      # noqa: BLE001
-                pass
-        tu_tra_loi = bool(cd.get("ai_tu_tra_loi", True))
-        ung_vien = []
-        for conv in self.cong.ds_chat(conn, 200):
-            if not self._hop_le(conv, cd):
-                continue
-            cid = int(conv["id"])
-            k = self.kho.dam_bao_khach(conv["channel_account_id"], str(conv["external_chat_id"]), cid,
-                                       str(conv.get("title") or ""))
-            # Chế độ "AI chỉ soạn nháp": giữ chat riêng ở "A.I. soạn" để bot không tự gửi.
-            # Chế độ "bot tự trả lời" (mặc định từ 27/11/2026): không đụng tới chế độ của chat.
-            if not tu_tra_loi and conv.get("mode") == "ai":
-                self.cong.dat_che_do(cid, "draft")
-                kq["chuyen_nhap"] += 1
-            if k["an"]:
-                continue
-            kq["tu_dien"] += self._tu_dien(cid, k, str(conv.get("contact") or ""))
-            if (conv.get("last_sender_type") == "customer" and conv.get("bot_id")
-                    and IM_TRUOC_KHI_SOAN <= now - float(conv.get("last_message_at") or 0) <= CHI_SOAN_TIN_TRONG):
-                ung_vien.append((float(conv.get("last_message_at") or 0), cid, k, conv))
-        if not tu_tra_loi and cd.get("tu_soan") and ung_vien:
-            tran = int(cd.get("tran_nhap_moi_gio") or 20)
-            if self.kho.dem_viec("tu_soan", now - 3600) < tran:
-                for _luc, cid, k, conv in sorted(ung_vien, key=lambda x: x[0]):
-                    lcm = self.cong.last_customer_message_id(cid)
-                    nh = self._nhap(conv)
-                    if not lcm or k["ai_da_soan_cho"] == lcm or (nh and nh["for_message_id"] == lcm):
-                        continue
-                    self.kho.dat_cot(k["id"], ai_da_soan_cho=lcm)
+    def kiem_o(d: dict) -> dict:
+        """Kiểm và chuẩn hoá các ô hồ sơ; ô lạ bị bỏ, giá trị sai thì LoiKho."""
+        ra: Dict[str, Any] = {}
+        for k, v in d.items():
+            if k == "ten":
+                ra[k] = re.sub(r"\s+", " ", str(v or "")).strip()[:80]
+            elif k == "sdt":
+                v = str(v or "").strip()
+                so = trich.chuan_sdt(v) if v else ""
+                if v and not so:
+                    raise LoiKho("Số điện thoại không hợp lệ (số di động Việt Nam, 10 số).")
+                ra[k] = so
+            elif k == "vin":
+                v = re.sub(r"[\s\-.]", "", str(v or "")).upper()
+                if v and not trich.hop_le_vin(v):
+                    raise LoiKho("VIN phải đủ 17 ký tự chữ và số (không có chữ I, O, Q).")
+                ra[k] = v
+            elif k == "dong_xe":
+                v = str(v or "").strip()
+                if v and v not in DONG_XE:
+                    raise LoiKho("Dòng xe không hợp lệ.")
+                ra[k] = v
+            elif k == "nam_xe":
+                if v in (None, ""):
+                    ra[k] = None
+                else:
                     try:
-                        r = await self.cong.ai_soan(cid, "")
-                        ket = "ok" if r.get("ok") else str(r.get("error") or r.get("code") or "")[:200]
-                    except Exception as e:      # noqa: BLE001
-                        ket = f"{type(e).__name__}: {e}"[:200]
-                    self.kho.ghi_viec("tu_soan", cid, "", ket)
-                    kq["tu_soan"] += 1
-                    break       # mỗi vòng một nháp
-        # Anh tự tạo được mã từ 10/12/2026: bỏ đối soát mã anh Luyện. Thay bằng xin mã tự động từ bot mã.
-        if cd.get("bot_ma_chat") and cd.get("xin_ma_tu_dong", True):
-            try:
-                kq["xin_ma"] = await self._xin_ma(conn, cd, now)
-            except Exception as e:      # noqa: BLE001
-                print(f"[friday-datcarplay] xin mã lỗi: {type(e).__name__}: {e}")
-        return kq
-
-    # ---------- xin mã tự động ----------
-    async def _xin_ma(self, conn: str, cd: dict, now: float) -> int:
-        """Một bước của hàng xin mã. MỖI LẦN MỘT VIN: đang chờ bot mã trả thì chỉ xem đã có trả lời chưa; xong mới gửi VIN kế.
-        Nhờ vậy mã bot mã trả luôn thuộc đúng ca vừa xin. Trả 1 nếu có việc (gửi hoặc nhận), 0 nếu không."""
-        tk = tk_key(conn)
-        ds = [k for k in self.kho.ds_khach(tk) if not k["an"]]
-        bot_chat = str(cd["bot_ma_chat"])
-        dang = [k for k in ds if k.get("ma_tt") == "dang_xin"]
-        if dang:
-            k = dang[0]
-            cid_bot = self.cong.conversation_id_of(conn, bot_chat)
-            tra = None
-            if cid_bot:
-                for m in self.cong.tin_nhan(cid_bot, limit=30, after_id=int(k.get("ma_moc") or 0)):
-                    if m.get("sender_type") == "customer" and float(m.get("created_at") or 0) >= float(k.get("ma_xin_luc") or 0) - 5:
-                        tra = m
-                        break
-            if tra is not None:
-                ma = str(tra.get("text") or "").strip()[:500]
-                self.kho.dat_cot(k["id"], ma=ma, ma_tt="co_ma", ma_luc=now, ma_loi="")
-                await self._nhan_nhom(conn, cd, self.kho.khach_theo_id(k["id"]))
-                return 1
-            if now - float(k.get("ma_xin_luc") or now) > float(cd.get("cho_ma_giay") or 120):
-                # Không tự gửi lại: bot mã có thể đã nhận mà trả chậm. Anh Đạt bấm "Xin lại" trên CRM nếu cần.
-                self.kho.dat_cot(k["id"], ma_tt="het_gio", ma_loi="Bot mã chưa trả lời sau "
-                                 f"{int(cd.get('cho_ma_giay') or 120)} giây")
-                return 1
-            return 0
-        # Chưa có ca nào đang chờ: lấy ca đủ thông tin cũ nhất chưa xin.
-        tu_luc = float(cd.get("xin_ma_tu_luc") or 0)
-        hang = sorted([k for k in ds if not k.get("ma_tt") and pheu.du_thong_tin(k) and not k.get("ma")
-                       and float(k.get("cap_nhat_luc") or 0) >= tu_luc], key=lambda k: k["cap_nhat_luc"])
-        if not hang:
-            return 0
-        k = hang[0]
-        # Trùng VIN với ca đã có mã: dùng lại mã đó, không xin lại.
-        cu = next((x for x in self.kho.ds_khach(tk) if x["vin"] == k["vin"] and x.get("ma") and x["id"] != k["id"]), None)
-        if cu:
-            self.kho.dat_cot(k["id"], ma=cu["ma"], ma_tt="co_ma", ma_luc=now, ma_loi="trùng VIN, dùng lại mã cũ")
-            await self._nhan_nhom(conn, cd, self.kho.khach_theo_id(k["id"]))
-            return 1
-        dau_ngay, _ = khoang_ngay(hom_nay(now))
-        da_xin = sum(1 for x in self.kho.ds_khach(tk) if float(x.get("ma_xin_luc") or 0) >= dau_ngay)
-        if da_xin >= int(cd.get("tran_ma_moi_ngay") or 50):
-            return 0
-        cid_bot = self.cong.conversation_id_of(conn, bot_chat)
-        moc = max([int(m.get("id") or 0) for m in self.cong.tin_nhan(cid_bot, limit=1)] or [0]) if cid_bot else 0
-        tin = _dien_mau(str(cd.get("mau_xin_ma") or "{vin}"), k)
-        # Ghi "đang xin" TRƯỚC khi gửi: lỗi giữa chừng cũng không gửi lần hai.
-        self.kho.dat_cot(k["id"], ma_tt="dang_xin", ma_xin_luc=now, ma_moc=moc, ma_loi="")
-        ok, loi = await self.cong.gui_zalo(conn, bot_chat, tin, bool(cd.get("bot_ma_nhom")))
-        if not ok:
-            self.kho.dat_cot(k["id"], ma_tt="loi", ma_loi=("Không nhắn được bot mã: " + loi)[:300])
-        return 1
-
-    async def _nhan_nhom(self, conn: str, cd: dict, k: dict) -> None:
-        nhom = str(cd.get("nhom_nhan_ma") or "")
-        if not nhom or not k or not k.get("ma"):
-            return
-        ok, loi = await self.cong.gui_zalo(conn, nhom, _dien_mau(str(cd.get("mau_tra_ma") or "{ma}"), k), True)
-        self.kho.dat_cot(k["id"], ma_nhom=1 if ok else 0,
-                         **({} if ok else {"ma_loi": ("Có mã nhưng chưa nhắn được lên nhóm: " + loi)[:300]}))
-
-    def xin_lai(self, cid: Any) -> dict:
-        """Anh Đạt bấm "Xin mã" / "Xin lại mã" (khách cũ chưa có mã, ca lỗi, hết giờ chờ): đưa ca về hàng xin mã."""
-        _conv, k = self.lay_chat(cid, cho_an=True)
-        if k.get("ma_tt") not in ("", "loi", "het_gio") or k.get("ma"):
-            raise LoiKho("Khách này đang xin mã hoặc đã có mã.")
-        if not pheu.du_thong_tin(k):
-            raise LoiKho("Chưa đủ tên, số điện thoại, VIN, đời xe.")
-        self.kho.dat_cot(k["id"], ma_tt="", ma_loi="")
-        return {"ok": True}
-
-    def chan_bot_noi_bo(self) -> list:
-        """Không cho bot tư vấn trả lời trong chat bot mã và nhóm nhận mã (gọi khi anh lưu trang quản trị)."""
-        cd = self.cd()
-        conn = str(cd.get("conn_id") or "")
-        if not conn:
-            return []
-        ra = []
-        if cd.get("bot_ma_chat"):
-            ra += self.cong.chan_bot_o_chat(conn, str(cd["bot_ma_chat"]), bool(cd.get("bot_ma_nhom")))
-        if cd.get("nhom_nhan_ma"):
-            ra += self.cong.chan_bot_o_chat(conn, str(cd["nhom_nhan_ma"]), True)
+                        n = int(v)
+                    except (TypeError, ValueError):
+                        raise LoiKho("Đời xe phải là năm, ví dụ 2016.")
+                    if not 2000 <= n <= 2030:
+                        raise LoiKho("Đời xe phải là năm từ 2000 đến 2030.")
+                    ra[k] = n
+            elif k == "ket_qua":
+                if v not in KET_QUA:
+                    raise LoiKho("Kết quả không hợp lệ.")
+                ra[k] = v
+            elif k == "so_tien":
+                if v in (None, ""):
+                    ra[k] = None
+                else:
+                    try:
+                        n = int(str(v).replace(".", "").replace(",", "").strip())
+                    except ValueError:
+                        raise LoiKho("Số tiền phải là số (đồng).")
+                    if not 0 <= n <= 1_000_000_000:
+                        raise LoiKho("Số tiền không hợp lệ.")
+                    ra[k] = n
+            elif k == "da_thu":
+                ra[k] = bool(v)
+            elif k in ("ngay_thu", "ngay_cai"):
+                v = str(v or "").strip()
+                if v and not lich.la_ngay(v):
+                    raise LoiKho("Ngày dạng năm-tháng-ngày.")
+                ra[k] = v
+            elif k == "ghi_chu":
+                ra[k] = str(v or "").strip()[:1000]
         return ra
 
-    def _tu_dien(self, cid: int, k: dict, lien_he: str = "") -> int:
-        tin = self.cong.tin_nhan(cid, limit=50, after_id=int(k.get("quet_den") or 0))
-        thay: Dict[str, Any] = {}
-        sdt_fr = trich.tim_sdt(lien_he) if lien_he else ""
-        if sdt_fr and not k.get("sdt"):
-            thay["sdt"] = sdt_fr
-        if not tin and not thay:
-            return 0
-        for m in tin:
-            if m.get("sender_type") != "customer":
-                continue
-            for o, v in trich.doc_tin_khach(str(m.get("text") or "")).items():
-                thay[o] = v
-        # Chỉ điền ô đang trống (VIN, xe, năm); USB chỉ tiến lên, không lùi.
-        ghi = {}
-        for o, v in thay.items():
-            if o == "usb":
-                bac = {"chua": 0, "dang_tim": 1, "san_sang": 2}
-                if bac.get(v, 0) > bac.get(k.get("usb") or "chua", 0):
-                    ghi[o] = v
-            elif not k.get(o):
-                ghi[o] = v
-        moi_nhat = max([int(m.get("id") or 0) for m in tin] or [0])
-        if moi_nhat > int(k.get("quet_den") or 0):
-            self.kho.dat_cot(k["id"], quet_den=moi_nhat)
-        if ghi:
-            k2 = self.kho.sua_khach(k["id"], ghi, tay=False)
-            if k2.get("vin"):
-                self.kho.ghep_tu_dong(k2["vin"], k2["id"])
-            return 1
-        return 0
+    def _vin_trung(self, vin: str, tru_id: int = 0) -> None:
+        if not vin:
+            return
+        khac = [c for c in self.kho.ca_theo_vin(vin) if c["id"] != tru_id]
+        if khac:
+            raise LoiKho(f"VIN này đã có trong CRM (khách {khac[0]['ten'] or 'chưa tên'}, ngày "
+                         f"{_ngay_vn(khac[0]['tao_luc'])}).")
 
-    # ---------- dòng gợi ý cho AI (hook chatbot_turn_context) ----------
-    def goi_y(self, channel: str, account_id: str, chat_id: str, chat_type: str, trial: bool) -> Optional[str]:
-        if trial or channel != "zalo_personal" or chat_type != "private":
-            return None
+    def _bo_sung(self, ca: dict, o: dict) -> dict:
+        """Đánh dấu đã cài / đã thu tiền mà chưa ghi ngày: lấy hôm nay. Đã thu mà chưa có số tiền: lấy giá bán."""
+        hom_nay = lich.hom_nay(self.now())
+        moi = {**ca, **o}
+        if o.get("ket_qua") == "da_cai" and not moi.get("ngay_cai"):
+            o["ngay_cai"] = hom_nay
+        if o.get("da_thu") is True:
+            if not moi.get("ngay_thu"):
+                o["ngay_thu"] = hom_nay
+            gia = self.cd().get("gia_ban")
+            if moi.get("so_tien") is None and gia:
+                o["so_tien"] = int(gia)
+        return o
+
+    def luu_ca(self, cid: Any, thay: dict, ai: str = "") -> dict:
+        ca = self._lay(cid)
+        o = self.kiem_o({k: v for k, v in (thay or {}).items() if k in KET_QUA_O})
+        if "vin" in o and o["vin"] != ca["vin"]:
+            self._vin_trung(o["vin"], ca["id"])
+            # Mã đi theo VIN: đổi VIN thì mã cũ không còn đúng. Giữ mã cũ để tra, tính lại cho VIN mới.
+            if ca["ma"]:
+                o["ma_cu"] = ca["ma"]
+            o.update(ma="", ma_tt="cho", ma_loi="", ma_luc=None)
+        o = self._bo_sung(ca, o)
+        ca = self.kho.sua_ca(ca["id"], **o)
+        self.kho.ghi_viec("sua_khach", f"ca {ca['id']}: {', '.join(sorted(o))}", ai=ai)
+        if "vin" in o and ca["vin"] and ca["ma_tt"] == "cho" and self.may.co():
+            ca = self._tinh(ca)
+        return self._ra(ca)
+
+    def them_ca(self, d: dict, ai: str = "") -> dict:
+        o = self.kiem_o({k: v for k, v in (d or {}).items() if k in KET_QUA_O})
+        if not o.get("ten"):
+            raise LoiKho("Nhập tên khách.")
+        self._vin_trung(o.get("vin") or "")
+        ma = str((d or {}).get("ma") or "").strip()[:500]
+        o = self._bo_sung({}, o)
+        if ma:
+            o.update(ma=ma, ma_tt="co", ma_luc=self.now())
+        ca = self.kho.them_ca(nguon="tay", sales_ten=ai, **o)
+        self.kho.ghi_viec("them_khach", f"ca {ca['id']}", ai=ai)
+        if not ma and ca["vin"] and (d or {}).get("cap_ma") and self.may.co():
+            ca = self._tinh(ca)
+        return self._ra(ca)
+
+    def cap_ma(self, cid: Any, ai: str = "") -> dict:
+        ca = self._lay(cid)
+        if not ca["vin"]:
+            raise LoiKho("Khách chưa có VIN.")
+        if ca["ma_tt"] == "co" and ca["ma"]:
+            raise LoiKho("Khách đã có mã.")
+        if not self.may.co():
+            raise LoiKho("Chưa cài chương trình tính mã trên máy chủ. Nhờ anh Việt Anh cài.")
+        ca = self._tinh(ca)
+        self.kho.ghi_viec("cap_ma_tay", f"ca {ca['id']}", ket_qua=ca["ma_tt"], ai=ai)
+        return self._ra(ca)
+
+    def an_ca(self, cid: Any, an: bool) -> dict:
+        return self._ra(self.kho.sua_ca(self._lay(cid)["id"], an=bool(an)))
+
+    # ---------- doanh thu ----------
+    def doanh_thu(self, ky: str = "hom_nay", tu: str = "", den: str = "") -> dict:
+        tu, den = lich.khoang_ky(ky, self.now(), tu, den)
         cd = self.cd()
-        conn = str(cd.get("conn_id") or "")
-        if not conn or str(account_id or "") != conn:
-            return None
-        chat = str(chat_id or "")
-        if chat in {str(cd.get("luyen_chat") or "")} | {str(x) for x in cd.get("bo_qua_chat") or []}:
-            return None
-        cid = self.cong.conversation_id_of(conn, chat)
-        if not cid:
-            return None
-        conv = self.cong.chi_tiet(cid)
-        if not self._hop_le(conv, cd):
-            return None
-        if not cd.get("ai_tu_tra_loi", True) and conv.get("mode") == "ai":
-            self.cong.dat_che_do(cid, "draft")
-        k = self.kho.khach_theo_chat(tk_key(conn), chat)
-        if k and k["an"]:
-            return None
-        tin = self.cong.tin_nhan(cid, limit=6)
-        cuoi = next((m for m in reversed(tin) if m.get("sender_type") == "customer"), None)
-        return pheu.dong_goi_y(k, trich.lan_tan(str((cuoi or {}).get("text") or "")), bool(cd.get("link_nhom")))
+        ds = [c for c in self.kho.ds_ca() if not c["an"]]
+        trong = lambda ngay: bool(ngay) and tu <= ngay <= den     # noqa: E731
+        ma_cap = [c for c in ds if c["ma_tt"] == "co" and c.get("ma_luc") and trong(lich.ngay_cua(c["ma_luc"]))]
+        da_cai = [c for c in ds if c["ket_qua"] == "da_cai" and trong(c["ngay_cai"])]
+        theo = "ngay_cai" if cd.get("doanh_thu_theo") == "ngay_cai" else "ngay_thu"
+        da_thu = [c for c in ds if c["da_thu"] and c.get("so_tien") and trong(c[theo])]
+        chua_thu = [c for c in ds if c["ket_qua"] == "da_cai" and not c["da_thu"]]
+        gia = cd.get("gia_ban")
+        tien_chua = [c.get("so_tien") if c.get("so_tien") is not None else gia for c in chua_thu]
+        theo_sales = Counter((c["sales_ten"] or "Không rõ") if c["nguon"] == "bot" else "Nhập tay trên CRM"
+                             for c in ma_cap)
+        return {"tu": tu, "den": den, "so_ma_cap": len(ma_cap), "so_ca_cai": len(da_cai),
+                "doanh_thu": sum(int(c["so_tien"]) for c in da_thu), "so_ca_thu": len(da_thu),
+                "so_ca_chua_thu": len(chua_thu),
+                "tien_chua_thu": sum(int(x) for x in tien_chua if x) if all(x is not None for x in tien_chua) else None,
+                "theo_sales": [{"ten": t, "so": n} for t, n in theo_sales.most_common()],
+                "doanh_thu_theo": theo, "gia_ban": gia}
+
+    # ---------- sales ----------
+    def ds_sales(self) -> List[dict]:
+        dau_ngay = lich.khoang_ngay(lich.hom_nay(self.now()))[0]
+        tong = Counter(c["sales_id"] for c in self.kho.ds_ca() if c["sales_id"])
+        ra = []
+        for s in self.kho.ds_sales():
+            ra.append({"user_id": s["user_id"], "ten": s["ten"] or s["ten_zalo"] or "(chưa có tên)",
+                       "ten_zalo": s["ten_zalo"], "trang_thai": s["trang_thai"], "tao_luc": s["tao_luc"],
+                       "hom_nay": self.kho.dem_ca_cua_sales(s["user_id"], dau_ngay), "tong": tong.get(s["user_id"], 0)})
+        return ra
+
+    def sua_sales(self, user_id: Any, viec: str, ten: str = "", ai: str = "") -> List[dict]:
+        uid = str(user_id or "")
+        s = self.kho.sales(uid)
+        if not s:
+            raise KhongThay("Không có sales này.")
+        ten = re.sub(r"\s+", " ", str(ten or "")).strip()[:60]
+        if viec == "duyet":
+            truoc = s["trang_thai"]
+            self.kho.sua_sales(uid, trang_thai="duyet", ten=ten or s["ten"] or s["ten_zalo"])
+            if truoc != "duyet" and s.get("chat"):
+                self.kho.them_thu(s["chat"], DA_DUYET)
+        elif viec == "chan":
+            self.kho.sua_sales(uid, trang_thai="chan")
+            self.kho.luu_nhap(uid, {})
+        elif viec == "doi_ten":
+            if not ten:
+                raise LoiKho("Nhập tên sales.")
+            self.kho.sua_sales(uid, ten=ten)
+        elif viec == "xoa":
+            self.kho.xoa_sales(uid)
+        else:
+            raise LoiKho("Không rõ việc.")
+        self.kho.ghi_viec("sales_" + viec, f"{uid} {ten}", ai=ai)
+        return self.ds_sales()
+
+    # ---------- quản trị ----------
+    def thu_tinh_ma(self, vin: str, dong_xe: str = "", nam_xe: Any = None) -> dict:
+        o = self.kiem_o({"vin": vin, "dong_xe": dong_xe, "nam_xe": nam_xe})
+        if not o.get("vin"):
+            raise LoiKho("Nhập VIN để thử.")
+        try:
+            return {"ma": self.may.tinh(o["vin"], o.get("dong_xe") or "", o.get("nam_xe"))}
+        except LoiMa as e:
+            raise LoiKho(str(e))
+
+    def trang_thai_bot(self) -> dict:
+        tt = self.kho.trang_thai()
+        nhip = float(tt.get("nhip_luc") or 0)
+        return {"ten_bot": tt.get("ten_bot") or "", "loi": tt.get("loi") or "", "nhan_luc": tt.get("nhan_luc") or 0,
+                "dang_chay": bool(nhip) and self.now() - nhip < 120, "nhip_luc": nhip,
+                "co_token": bool(self.cd().get("zalo_bot_token")), "co_chuong_trinh": self.may.co()}
 
 
-# ---------- tiện ích ----------
-def _sach(s: str) -> str:
-    return _DUONG_MAY.sub("[tệp]", s)
-
-
-def _tin_ra(m: dict) -> dict:
-    md = m.get("metadata") if isinstance(m.get("metadata"), dict) else {}
-    d = {"id": int(m.get("id") or 0), "ai": str(m.get("sender_type") or ""), "ten": str(m.get("sender_name") or "")[:80],
-         "chu": _sach(str(m.get("text") or ""))[:4000], "loai": str(m.get("message_type") or "text"),
-         "luc": float(m.get("created_at") or 0)}
-    url = str(md.get("image_url") or "")
-    if url.startswith("https://"):
-        d["anh"] = url[:1000]
-    return d
-
-
-def _khach_ra(k: dict) -> dict:
-    d = {o: k.get(o) for o in ("dong_xe", "nam_xe", "vin", "usb", "ket_qua", "so_tien", "da_thu", "ngay_thu",
-                               "ngay_cai", "ghi_chu", "tu_dong", "lan_nhac_cuoi", "so_lan_nhac", "sdt", "ten",
-                               "ma", "ma_tt", "ma_loi", "ma_nhom", "ma_luc")}
-    d["du_thong_tin"] = pheu.du_thong_tin(k)
-    return d
-
-
-def _dien_mau(mau: str, k: dict) -> str:
-    """Điền mẫu tin: {ten} {sdt} {vin} {dong_xe} {nam_xe} {xe} {ma}. Chỉ thay đúng các chỗ này, chữ khác giữ nguyên."""
-    gia_tri = {"ten": k.get("ten") or "", "sdt": k.get("sdt") or "", "vin": k.get("vin") or "",
-               "dong_xe": k.get("dong_xe") or "", "nam_xe": str(k.get("nam_xe") or ""),
-               "xe": " ".join(x for x in (k.get("dong_xe") or "", str(k.get("nam_xe") or "")) if x), "ma": k.get("ma") or ""}
-    return re.sub(r"\{(ten|sdt|vin|dong_xe|nam_xe|xe|ma)\}", lambda m: str(gia_tri[m.group(1)]), str(mau))[:1500]
-
-
-def _req(req_id: Any) -> str:
-    s = str(req_id or "")
-    if not re.match(r"^[A-Za-z0-9_-]{8,64}$", s):
-        raise LoiKho("Thiếu mã yêu cầu, tải lại trang rồi thử lại.")
-    return s
-
-
-def _loi_soan(r: dict) -> str:
-    code = str(r.get("code") or "")
-    return {
-        "no_bot": "Nick này chưa có bot gắn (trang quản trị).",
-        "no_message": "Chưa có tin nào của khách để trả lời.",
-        "busy": "AI đang soạn cho khách này, đợi vài giây.",
-        "engine": "AI chưa soạn được, thử lại sau.",
-    }.get(code, "AI chưa soạn được: " + str(r.get("error") or code or "lỗi không rõ"))
+KET_QUA_O = ("ten", "sdt", "dong_xe", "nam_xe", "vin", "ket_qua", "so_tien", "da_thu", "ngay_thu", "ngay_cai", "ghi_chu")

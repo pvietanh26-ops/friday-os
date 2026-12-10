@@ -1,14 +1,16 @@
-"""Tách thông tin từ tin nhắn BẰNG MÃ (không gọi AI): VIN, dòng xe, năm xe, khách báo đã có USB, khách lăn tăn,
-và mã anh Đạt gửi anh Luyện.
+"""Tách thông tin từ tin sales nhắn ZaloBot BẰNG MÃ (không gọi AI): tên khách, số điện thoại, VIN, dòng xe, đời xe.
 
-Thận trọng là chính: chỉ điền khi chắc. Ô máy điền có dấu "tự điền" trên trang, anh Đạt sửa được, và sửa tay rồi
-thì máy không ghi đè.
+Sales nhắn tự do, một tin hay nhiều tin, có nhãn hay không:
+    Anh Hùng 0912345678
+    VIN JM7BN327101234567
+    Mazda 3 2016
+Thận trọng là chính: chỉ lấy khi chắc. Thiếu gì bot hỏi lại phần đó; anh Đạt sửa được mọi ô trên trang CRM.
 """
 from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 
 # VIN: 17 ký tự, không có I, O, Q.
 _VIN = re.compile(r"(?<![A-Z0-9])[A-HJ-NPR-Z0-9]{17}(?![A-Z0-9])")
@@ -19,27 +21,36 @@ def chuan_hoa(text: str) -> str:
     return unicodedata.normalize("NFC", str(text or ""))
 
 
-def _hop_le_vin(s: str) -> bool:
+def hop_le_vin(s: str) -> bool:
     # Có cả chữ lẫn số: chặn chuỗi toàn số (số tài khoản, mã đơn) và chuỗi toàn chữ.
+    s = str(s or "")
     return bool(_VIN_DU.match(s)) and sum(c.isdigit() for c in s) >= 3 and sum(c.isalpha() for c in s) >= 2
 
 
 def tim_vin(text: str) -> str:
-    """VIN đầu tiên trong tin, hoặc "". Nhận cả khi khách gõ cách hay gạch giữa (cả dòng ghép lại đúng 17 ký tự)."""
+    """VIN đầu tiên trong tin, hoặc "". Nhận cả khi gõ cách hay gạch giữa (các cụm liền nhau ghép lại đúng 17 ký tự)."""
     up = chuan_hoa(text).upper()
     for m in _VIN.finditer(up):
-        if _hop_le_vin(m.group(0)):
+        if hop_le_vin(m.group(0)):
             return m.group(0)
-    # Khách gõ tách đoạn ("JM7 BN32 7101 234567", "JM7-BN327-..."): ghép các cụm chữ-số liền kề trên cùng dòng.
+    # VIN gõ tách cụm ("JM7 BN327 101234567"): chỉ ghép những TỪ liền nhau toàn chữ số Latinh, không phải số điện
+    # thoại, và mỗi cụm có chữ số (tên người không có số), trừ khi dòng có nhãn VIN / số khung. Không thì "khách Lan
+    # 0901234567" thành VIN giả.
     for dong in up.splitlines():
-        cum = [re.sub(r"[\-.]", "", c) for c in re.findall(r"[A-Z0-9][A-Z0-9\-.]*", dong)]
-        for i in range(len(cum)):
+        co_nhan = bool(re.search(r"(?<![A-Z0-9])(VIN|KHUNG|SỐ KHUNG|SO KHUNG)(?![A-Z0-9])", dong))
+        tu = [re.sub(r"[\-.]", "", t) for t in re.split(r"[\s,;:]+", dong) if t]
+        for i in range(len(tu)):
             gop = ""
-            for j in range(i, min(len(cum), i + 6)):
-                gop += cum[j]
+            for j in range(i, min(len(tu), i + 6)):
+                t = tu[j]
+                if not re.fullmatch(r"[A-Z0-9]+", t) or chuan_sdt(t) or t in ("VIN", "KHUNG"):
+                    break
+                if not co_nhan and not any(c.isdigit() for c in t):
+                    break
+                gop += t
                 if len(gop) >= 17:
                     break
-            if _hop_le_vin(gop):
+            if hop_le_vin(gop):
                 return gop
     return ""
 
@@ -63,40 +74,18 @@ def tim_dong_xe(text: str) -> str:
 
 
 _NAM = re.compile(r"(?<!\d)(20[01]\d|202[0-6])(?!\d)")
+_DOI_2SO = re.compile(r"(?i)(?<!\w)(?:đời|doi|năm)\s*(\d{2})(?!\d)")
 
 
 def tim_nam(text: str) -> Optional[int]:
-    """Năm xe 2000-2026 nếu tin có đúng MỘT năm. Bỏ qua số dính vào VIN hay số điện thoại (đã chặn bằng ranh giới số)."""
-    t = chuan_hoa(text)
-    t = _VIN.sub(" ", t.upper())
+    """Đời xe 2000-2026 nếu tin có đúng MỘT năm ("2016", "đời 16"). Bỏ qua số dính vào VIN hay số điện thoại."""
+    t = _VIN.sub(" ", chuan_hoa(text).upper()).lower()
     ds = {int(x) for x in _NAM.findall(t)}
+    for m in _DOI_2SO.finditer(t):
+        n = int(m.group(1))
+        if n <= 26:
+            ds.add(2000 + n)
     return ds.pop() if len(ds) == 1 else None
-
-
-_PHU_DINH = re.compile(r"\b(chưa|chua|ko|k|không|khong|hông|hong|đéo|chẳng|chang|hết|het)\b", re.I)
-_CO_USB = re.compile(r"\b(có|co|đã|da|rồi|roi|sẵn|san|mua|format|chuẩn bị|chuan bi|xong)\b", re.I)
-
-
-def tim_usb(text: str) -> str:
-    """"san_sang" khi khách báo đã có USB, "dang_tim" khi khách nói đang đi mua/tìm, "" khi không rõ."""
-    t = chuan_hoa(text).lower()
-    if "usb" not in t:
-        return ""
-    if re.search(r"(đang|dang)\s+(tìm|tim|mua|kiếm|kiem)|(đi|di)\s+(mua|tìm|tim)|mai\s+(mua|tìm)", t):
-        return "dang_tim"
-    if _PHU_DINH.search(t):
-        return ""
-    return "san_sang" if _CO_USB.search(t) else ""
-
-
-_LAN_TAN = re.compile(
-    r"(an toàn|an toan|có sao|co sao|bảo hành|bao hanh|lỗi|hỏng|hong xe|sợ|liệu có|lieu co|có chắc|co chac|"
-    r"uy tín|uy tin|mất zin|mat zin|có ổn|co on|lừa|lua dao|rủi ro|rui ro|để suy nghĩ|de suy nghi|để em xem|"
-    r"chưa tin|chua tin|feedback|review|ai cài chưa|ai cai chua)", re.I)
-
-
-def lan_tan(text: str) -> bool:
-    return bool(_LAN_TAN.search(chuan_hoa(text)))
 
 
 _SDT = re.compile(r"(?<![\d+])(?:\+?84|0)(?:[\s.\-]?\d){9}(?!\d)")
@@ -104,69 +93,96 @@ _SDT = re.compile(r"(?<![\d+])(?:\+?84|0)(?:[\s.\-]?\d){9}(?!\d)")
 
 def tim_sdt(text: str) -> str:
     """Số di động Việt Nam đầu tiên trong tin (0xxxxxxxxx, đầu 03/05/07/08/09), hoặc "". Chấp nhận +84, dấu cách, chấm, gạch."""
-    t = chuan_hoa(text)
-    for m in _SDT.finditer(t):
-        so = re.sub(r"[\s.\-+]", "", m.group(0))
-        if so.startswith("84"):
-            so = "0" + so[2:]
-        if re.match(r"^0[35789]\d{8}$", so):
+    for m in _SDT.finditer(chuan_hoa(text)):
+        so = chuan_sdt(m.group(0))
+        if so:
             return so
     return ""
 
 
-def doc_tin_khach(text: str) -> Dict[str, object]:
-    """Những gì đọc được từ MỘT tin khách: {dong_xe, nam_xe, vin, usb}, chỉ gồm khoá tìm thấy."""
+def chuan_sdt(s: str) -> str:
+    so = re.sub(r"[\s.\-+]", "", str(s or ""))
+    if so.startswith("84"):
+        so = "0" + so[2:]
+    return so if re.match(r"^0[35789]\d{8}$", so) else ""
+
+
+# ---------- tên khách ----------
+# Nhãn sales hay gõ trước giá trị. Không có "nam" không dấu: trùng tên người ("Nam 0912...").
+_NHAN = re.compile(
+    r"(?i)(?<!\w)(họ và tên|họ tên|ho ten|tên khách hàng|ten khach hang|tên khách|ten khach|tên|ten|khách hàng|"
+    r"khach hang|khách|khach|kh|số điện thoại|so dien thoai|điện thoại|dien thoai|số đt|so dt|sđt|sdt|đt|dt|phone|"
+    r"số khung|so khung|vin|đời xe|doi xe|đời|doi|năm sản xuất|năm sx|năm|dòng xe|dong xe|xe|mazda)(?!\w)\s*[:=.]?")
+_XIN_MA = re.compile(r"(?i)(?<!\w)((cho\s+)?(em|mình|minh|tôi|toi|anh|chị|chi)\s+)?(xin|lấy|lay|cấp|cap|làm|lam|tạo|tao)"
+                     r"\s+(mã|ma|code|key)(\s+(cho|giúp|giup|kích hoạt|kich hoat))*(?!\w)")
+_DUOI = re.compile(r"(?i)(?<!\w)(ạ|nhé|nhe|nha|nhá|ơi|oi|với|voi|giúp|giup|em nhé|nhé em)(?!\w)\s*$")
+_TACH = re.compile(r"\n|\+|,|;|\||\s[-–]\s|\s/\s")
+
+
+def _bo_vin(text: str, vin: str) -> str:
+    if not vin:
+        return text
+    rx = re.compile(r"[\s\-.]*".join(re.escape(c) for c in vin), re.I)
+    return rx.sub(" ", text)
+
+
+def _lam_sach_ten(s: str) -> str:
+    s = _XIN_MA.sub(" ", s)
+    s = _NHAN.sub(" ", s)
+    s = re.sub(r"[^\w\s'.]", " ", s)
+    s = re.sub(r"[\d_]+", " ", s)
+    s = re.sub(r"\s+", " ", s).strip(" .'")
+    for _ in range(3):
+        moi = _DUOI.sub("", s).strip(" .'")
+        if moi == s:
+            break
+        s = moi
+    return s
+
+
+def la_ten(s: str) -> bool:
+    chu = sum(c.isalpha() for c in s)
+    return chu >= 2 and len(s.split()) <= 6 and len(s) <= 60
+
+
+def ten_tu_tin(text: str) -> str:
+    """Cả tin chỉ là tên (bot vừa hỏi tên khách): làm sạch nhãn, trả "" nếu không giống tên."""
+    s = _lam_sach_ten(chuan_hoa(text))
+    return s if la_ten(s) else ""
+
+
+def doc_tin_sales(text: str) -> Dict[str, object]:
+    """Những gì đọc được từ MỘT tin sales: {ten, sdt, vin, dong_xe, nam_xe}, chỉ gồm khoá tìm thấy.
+
+    Tên chỉ lấy khi tin có ít nhất một ô khác (SĐT, VIN, xe): một tin chỉ có chữ ("alo", "chào em") không phải tên.
+    """
+    goc = chuan_hoa(text)
     ra: Dict[str, object] = {}
-    vin = tim_vin(text)
+    vin = tim_vin(goc)
+    t = _bo_vin(goc, vin)
     if vin:
         ra["vin"] = vin
-    d = tim_dong_xe(text)
-    if d:
-        ra["dong_xe"] = d
-    n = tim_nam(text)
-    if n:
-        ra["nam_xe"] = n
-    u = tim_usb(text)
-    if u:
-        ra["usb"] = u
-    so = tim_sdt(text)
+    so = tim_sdt(t)
     if so:
         ra["sdt"] = so
+    t2 = _SDT.sub(" ", t)
+    d = tim_dong_xe(t2)
+    if d:
+        ra["dong_xe"] = d
+    n = tim_nam(t2)
+    if n:
+        ra["nam_xe"] = n
+    if not ra:
+        return ra
+    # Bỏ mọi giá trị đã đọc, phần chữ còn lại của từng đoạn là ứng viên tên.
+    con = t2
+    for rx, _f in _DONG:
+        con = rx.sub(" ", con)
+    con = _NAM.sub(" ", con)
+    con = _DOI_2SO.sub(" ", con)
+    for doan in _TACH.split(con):
+        s = _lam_sach_ten(doan)
+        if la_ten(s):
+            ra["ten"] = s
+            break
     return ra
-
-
-# ---------- mã gửi anh Luyện ----------
-# Danh sách kiểu có sẵn (không cho gõ biểu thức tự do: biểu thức xấu có thể treo máy chủ).
-KIEU_MA = {
-    "vin": "Mã VIN 17 ký tự",
-    "chu_so_8_20": "Chuỗi chữ và số liền nhau, 8-20 ký tự, có cả chữ lẫn số",
-    "dong_rieng": "Mỗi dòng là một mã (một chuỗi liền, 6-40 ký tự, có số)",
-}
-_CHU_SO = re.compile(r"(?<![A-Za-z0-9])[A-Za-z0-9]{8,20}(?![A-Za-z0-9])")
-_DONG_MA = re.compile(r"^[A-Za-z0-9\-_.]{6,40}$")
-
-
-def tach_ma(text: str, kieu: str) -> List[str]:
-    """Các mã (viết hoa, không trùng, giữ thứ tự) trong một tin theo kiểu đã chọn."""
-    t = chuan_hoa(text)
-    ra: List[str] = []
-    if kieu == "vin":
-        up = t.upper()
-        ra = [m.group(0) for m in _VIN.finditer(up) if _hop_le_vin(m.group(0))]
-        if not ra:
-            v = tim_vin(t)
-            ra = [v] if v else []
-    elif kieu == "chu_so_8_20":
-        ra = [m.group(0).upper() for m in _CHU_SO.finditer(t)
-              if any(c.isdigit() for c in m.group(0)) and any(c.isalpha() for c in m.group(0))]
-    elif kieu == "dong_rieng":
-        for dong in t.splitlines():
-            s = dong.strip()
-            if _DONG_MA.match(s) and any(c.isdigit() for c in s):
-                ra.append(s.upper())
-    out, thay = [], set()
-    for m in ra:
-        if m not in thay:
-            thay.add(m)
-            out.append(m)
-    return out

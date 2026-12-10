@@ -1,5 +1,5 @@
-"""Nạp plugin như Friday nạp, và các đồ giả cho kiểm thử. Không đụng FRIDAY thật: kho nằm trong thư mục tạm,
-lõi được thay bằng `CongGia`."""
+"""Nạp plugin như Friday nạp, và môi trường giả cho kiểm thử. Không đụng FRIDAY hay Zalo thật: kho nằm trong thư mục
+tạm, chương trình tính mã là một file giả viết vào thư mục đó."""
 from __future__ import annotations
 
 import importlib
@@ -14,9 +14,19 @@ from zoneinfo import ZoneInfo
 GOC = Path(__file__).resolve().parent.parent
 TEN = "fdcp_kiem_thu"
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
-CONN = "51ff31204f33"
-TK = f"zalo_personal:{CONN}"
-LUYEN = "9000000001"
+
+VIN1 = "JM7BN327101234567"
+VIN2 = "JM7KF4WLA00123456"
+VIN_LOI = "JM7BAD32710123456"
+
+# Chương trình tính mã GIẢ (không phải cách tính thật của anh): đủ để kiểm đường đi.
+CHUONG_TRINH_GIA = '''
+def tinh_ma(vin, dong_xe="", nam_xe=None):
+    print("dòng in lung tung của chương trình")
+    if vin.startswith("JM7BAD"):
+        raise ValueError("VIN không có trong bảng")
+    return "MA-" + vin[-6:] + ("-" + str(nam_xe) if nam_xe else "")
+'''
 
 
 def goi():
@@ -34,7 +44,7 @@ def mod(ten):
     return importlib.import_module(f"{TEN}.{ten}")
 
 
-def ts(y=2026, m=11, d=26, h=9, mi=0, s=0) -> float:
+def ts(y=2026, m=12, d=10, h=9, mi=0, s=0) -> float:
     return datetime(y, m, d, h, mi, s, tzinfo=TZ).timestamp()
 
 
@@ -46,134 +56,46 @@ class Dong:
         return self.t
 
 
-class CongGia:
-    """Giả lõi FRIDAY: hội thoại, tin, gửi, soạn nháp, lịch sử Zalo. Ghi lại mọi lời gọi để kiểm."""
+class GuiGia:
+    """Thay ZaloBot khi gửi: ghi lại mọi tin, giả lỗi được."""
 
     def __init__(self):
-        self.conv = {}          # id -> dict hội thoại (giống conversations.chi_tiet)
-        self.tin = {}           # id -> [tin]
-        self.goi = []
-        self.lich_su_zalo = []
-        self.lich_su_du = True
-        self.loi_gui = ""
-        self.nhap_tra_ve = {"ok": True, "text": "Dạ anh cho em xin mã VIN ạ.", "draft": True}
-        self._id_tin = 1000
+        self.da_gui = []
+        self.loi = ""
 
-    def them_chat(self, cid, chat, ten="Anh Hùng", tk=TK, chat_type="private", mode="draft", bot_id="bot_x",
-                  last_sender_type="customer", last_at=0.0, last_message=""):
-        self.conv[cid] = {"id": cid, "channel_account_id": tk, "external_chat_id": chat, "chat_type": chat_type,
-                          "title": ten, "mode": mode, "bot_id": bot_id, "last_sender_type": last_sender_type,
-                          "last_message_at": last_at, "last_message": last_message, "unread_count": 0,
-                          "metadata": {}, "channel": "zalo_personal"}
-        self.tin.setdefault(cid, [])
-        return self.conv[cid]
-
-    def them_tin(self, cid, text, ai="customer", luc=0.0, ext="", loai="text", md=None):
-        self._id_tin += 1
-        m = {"id": self._id_tin, "sender_type": ai, "sender_name": "", "text": text, "message_type": loai,
-             "created_at": luc, "external_message_id": ext, "metadata": md or {}}
-        self.tin[cid].append(m)
-        return m
-
-    # ---- đọc ----
-    def tai_khoan_zalo(self):
-        return [{"id": CONN, "label": "Đạt Carplay", "theo_doi": True}]
-
-    def ds_chat(self, conn_id, limit=200):
-        return [dict(c) for c in self.conv.values() if c["channel_account_id"] == f"zalo_personal:{conn_id}"
-                and c["chat_type"] == "private"][:limit]
-
-    def chi_tiet(self, cid):
-        c = self.conv.get(int(cid))
-        return dict(c) if c else None
-
-    def tin_nhan(self, cid, limit=60, before_id=0, after_id=0):
-        ds = sorted(self.tin.get(int(cid), []), key=lambda m: m["id"])
-        if after_id:
-            return [m for m in ds if m["id"] > after_id][:limit]
-        if before_id:
-            ds = [m for m in ds if m["id"] < before_id]
-        return ds[-limit:]
-
-    def conversation_id_of(self, conn_id, chat):
-        for c in self.conv.values():
-            if c["channel_account_id"] == f"zalo_personal:{conn_id}" and c["external_chat_id"] == chat:
-                return c["id"]
-        return 0
-
-    def last_customer_message_id(self, cid):
-        ds = [m["id"] for m in self.tin.get(int(cid), []) if m["sender_type"] == "customer"]
-        return max(ds) if ds else 0
-
-    def dat_che_do(self, cid, mode):
-        self.goi.append(("dat_che_do", cid, mode))
-        self.conv[cid]["mode"] = mode
-
-    def gan_bot_thieu(self):
-        self.goi.append(("gan_bot_thieu",))
-
-    def bot_cua_tk(self, conn_id):
-        return [{"id": "bot_x", "name": "Đạt Carplay", "enabled": False, "muc_quyen": "suggest", "brain": "DatCarPlay"}]
-
-    # ---- gửi, soạn ----
-    async def ai_soan(self, cid, chi_dan=""):
-        self.goi.append(("ai_soan", cid, chi_dan))
-        return dict(self.nhap_tra_ve)
-
-    async def gui_nhap(self, cid, text):
-        self.goi.append(("gui_nhap", cid, text))
-        return {"ok": not self.loi_gui, "error": self.loi_gui}
-
-    async def gui_tay(self, cid, text):
-        self.goi.append(("gui_tay", cid, text))
-        return {"ok": not self.loi_gui, "error": self.loi_gui}
-
-    async def bo_nhap(self, cid):
-        self.goi.append(("bo_nhap", cid))
-        return {"ok": True}
-
-    async def gui_tep(self, conn_id, chat, tep, la_anh):
-        self.goi.append(("gui_tep", chat, Path(tep).name, la_anh))
-        return (not self.loi_gui), self.loi_gui
-
-    async def lich_su(self, conn_id, chat, tu_ms, den_ms):
-        self.goi.append(("lich_su", chat, tu_ms, den_ms))
-        return [m for m in self.lich_su_zalo if tu_ms <= m["created_at"] * 1000 <= den_ms], self.lich_su_du
-
-    async def gui_zalo(self, conn_id, chat, text, la_nhom):
-        self.goi.append(("gui_zalo", chat, text, la_nhom))
-        return (not self.loi_gui), self.loi_gui
-
-    def chan_bot_o_chat(self, conn_id, chat, la_nhom):
-        self.goi.append(("chan_bot", chat, la_nhom))
-        return ["bot_x"]
-
-    def ds_chat_tat_ca(self, conn_id, limit=300):
-        return [dict(c) for c in self.conv.values() if c["channel_account_id"] == f"zalo_personal:{conn_id}"][:limit]
-
-    def ghi_bao_mat(self, su_kien, **kw):
-        self.goi.append(("bao_mat", su_kien, kw.get("user", "")))
-
-    def ip_cua(self, request):
-        return request.headers.get("x-test-ip", "1.2.3.4")
-
-    def vong_chinh(self):
-        return None
+    def __call__(self, chat, text):
+        if self.loi:
+            return False, self.loi
+        self.da_gui.append((chat, text))
+        return True, ""
 
 
 class MoiTruong:
-    """Kho tạm + CongGia + NghiepVu, cấu hình sẵn nick và chat anh Luyện."""
+    """Kho tạm + máy tính mã (có hoặc chưa có chương trình) + NghiepVu."""
 
-    def __init__(self, now=None):
+    def __init__(self, now=None, co_chuong_trinh=True):
         self.td = tempfile.mkdtemp(prefix="fdcp-")
         self.goc = Path(self.td)
         self.dong = Dong(now or ts())
-        kho_mod, nv_mod, xt_mod = mod("kho"), mod("nghiep_vu"), mod("xac_thuc")
-        self.kho = kho_mod.Kho(self.goc / "crm.sqlite3", now=self.dong)
-        self.cong = CongGia()
-        self.nv = nv_mod.NghiepVu(self.kho, self.cong, self.goc / "media", now=self.dong)
-        self.xt = xt_mod.XacThuc(self.kho)
-        self.kho.luu_cai_dat({"conn_id": CONN, "luyen_chat": LUYEN})
+        self.kho = mod("kho").Kho(self.goc / "crm.sqlite3", now=self.dong)
+        self.may = mod("may_ma").MayTinhMa(self.goc)
+        self.nv = mod("nghiep_vu").NghiepVu(self.kho, self.may, now=self.dong)
+        self.gui = GuiGia()
+        self._mid = 0
+        if co_chuong_trinh:
+            self.cai_chuong_trinh()
+
+    def cai_chuong_trinh(self, ma_nguon: str = CHUONG_TRINH_GIA):
+        (self.goc / "tinh_ma.py").write_text(ma_nguon, encoding="utf-8")
+
+    def tin(self, text, uid="u1", ten="Sales Một", nhom=False, la_chu=True, mid=None):
+        self._mid += 1
+        return self.nv.xu_ly_tin({"message_id": mid or f"m{self._mid}", "user_id": uid, "chat_id": "c-" + uid,
+                                  "nhom": nhom, "ten_zalo": ten, "la_chu": la_chu, "text": text})
+
+    def duyet(self, uid="u1", ten="Sales Một"):
+        self.kho.dam_bao_sales(uid, ten, "c-" + uid)
+        self.kho.sua_sales(uid, trang_thai="duyet", ten=ten)
 
     def don(self):
         self.kho.dong()

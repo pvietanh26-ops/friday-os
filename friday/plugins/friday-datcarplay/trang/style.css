@@ -201,6 +201,7 @@ form > h3:first-child { margin-top: 4px; }
   .cot-ds, .cot-chat { height: calc(100dvh - 97px); overflow-y: auto; }
 }
 @media (max-width: 899px) {
+  .cot-chat .dau-chat { position: static; }
   .than.co-chat .cot-ds { display: none; }
   .than.co-chat .cot-chat { display: flex; width: 100%; }
 }
@@ -213,3 +214,22 @@ form > h3:first-child { margin-top: 4px; }
 .hop-ma .nhan-ma { font-size: 13px; color: var(--xanh); font-weight: 700; }
 .hop-ma .gia-tri-ma { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 18px; font-weight: 700; margin: 6px 0;
   white-space: pre-wrap; word-break: break-all; user-select: all; }
+
+/* ---------- bản 2: ZaloBot, link CRM ---------- */
+.dau-ds { padding: 12px 16px 0; }
+.dau-ds .canh-bao { margin: 0 0 8px; }
+.link-bot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; margin: 4px 0 8px; }
+.chon-het { user-select: all; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px; color: var(--chu); }
+.the.loi-the { color: var(--do); border-color: rgba(255,107,107,.35); background: var(--do-nhat); }
+.hop-ma.cho { border-color: rgba(242,184,75,.4); background: var(--vang-nhat); }
+.hop-ma.cho .nhan-ma { color: var(--vang); }
+.chip-trong { padding-left: 0; padding-right: 0; }
+.dong-sales { border-bottom: 1px solid var(--vien); padding: 12px 0; }
+.dong-sales .hang1 { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+.dong-sales .ten { font-weight: 700; flex: 1; min-width: 0; }
+.dong-sales .hang-nut input { flex: 1; min-width: 140px; min-height: 36px; padding: 6px 10px; }
+.ds-sales { padding-bottom: 24px; }
+.nhan-link { font-weight: 700; }
+.ho-so .hop-kiem.rong { grid-column: 1 / -1; }
+.o-vin input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .5px; }
