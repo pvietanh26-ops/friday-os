@@ -144,14 +144,23 @@
       el("button", { class: "nut nut-nho", type: "button", onclick: () => chep(lk) }, "Chép"));
   }
 
+  const cheDoNhom = () => !!((S.toi || {}).bot || {}).nhom_conv;
+  const nguonChu = (k) => k.nguon === "nhom" ? "Sales " + (k.sales_ten || "") + " gửi trong nhóm Zalo" :
+    k.nguon === "bot" ? "Sales " + (k.sales_ten || "") + " gửi qua bot" : "Nhập tay trên CRM";
+
   function bangBot() {
     const b = S.toi.bot || {};
     const canh = [];
-    if (!b.co_token) canh.push("ZaloBot chưa được nối, sales chưa nhắn lấy mã được.");
-    else if (!b.dang_chay) canh.push("ZaloBot đang không chạy. Nhờ anh Việt Anh kiểm tra.");
-    if (!b.co_chuong_trinh) canh.push("Chưa cài chương trình tính mã: khách sales gửi sẽ nằm ở mục Chờ mã.");
+    if (b.nhom_conv) {
+      if (!b.doc_nhom) canh.push("CRM đang không đọc được nhóm Zalo nhận mã. Nhờ anh Việt Anh kiểm tra.");
+    } else if (!b.co_token) {
+      canh.push("Chưa nối nhóm Zalo nhận mã: khách sales gửi chưa tự vào CRM.");
+    } else {
+      if (!b.dang_chay) canh.push("ZaloBot đang không chạy. Nhờ anh Việt Anh kiểm tra.");
+      if (!b.co_chuong_trinh) canh.push("Chưa cài chương trình tính mã: khách sales gửi sẽ nằm ở mục Chờ mã.");
+    }
     return el("div", { class: "dau-ds" }, canh.map((c) => el("div", { class: "canh-bao", text: c })),
-      linkBot("Link bot cho sales: "));
+      cheDoNhom() ? null : linkBot("Link bot cho sales: "));
   }
 
   function veKhach() {
@@ -204,7 +213,8 @@
     const ul = $("ds"); if (!ul) return;
     if (!S.ds.length) {
       dat(ul, el("li", { class: "trong", text: S.q ? "Không thấy khách nào khớp." :
-        "Chưa có khách. Sales nhắn bot tên khách, số điện thoại, VIN, đời xe là khách hiện ở đây." }));
+        (cheDoNhom() ? "Chưa có khách. Sales gửi tên khách, số điện thoại, VIN, đời xe vào nhóm Zalo nhận mã là khách hiện ở đây."
+          : "Chưa có khách. Sales nhắn bot tên khách, số điện thoại, VIN, đời xe là khách hiện ở đây.") }));
       return;
     }
     dat(ul, S.ds.map((k) => el("li", {},
@@ -214,7 +224,7 @@
           el("span", { class: "gio", text: ngayVn(k.ngay) })),
         el("div", { class: "cuoi", text: [k.sdt, k.xe, k.vin].filter(Boolean).join(" · ") || "Chưa có thông tin" }),
         el("div", { class: "dai" }, theMa(k), theKetQua(k), theThu(k),
-          k.sales_ten ? el("span", { class: "the", text: (k.nguon === "bot" ? "Sales: " : "") + k.sales_ten }) : null)))));
+          k.sales_ten ? el("span", { class: "the", text: (k.nguon === "bot" || k.nguon === "nhom" ? "Sales: " : "") + k.sales_ten }) : null)))));
   }
 
   // ---------- chi tiết / thêm khách ----------
@@ -329,7 +339,7 @@
           } catch (e) { bao(e.message, true); }
         } }, k.an ? "Hiện lại" : "Ẩn khách")),
       moi ? null : el("p", { class: "chu-phu cach-tren", text:
-        (k.nguon === "bot" ? "Sales " + (k.sales_ten || "") + " gửi qua bot" : "Nhập tay trên CRM") + " lúc " + luc(k.tao_luc) +
+        nguonChu(k) + " lúc " + luc(k.tao_luc) +
         (k.ma_luc ? ". Cấp mã lúc " + luc(k.ma_luc) : "") + "." }));
 
     dat(ct,
@@ -396,7 +406,7 @@
     const lam = async (s, viec, ten) => {
       try {
         const r = await goi("api/sales-sua", { method: "POST", body: { user_id: s.user_id, viec, ten: ten || "" } });
-        bao(viec === "duyet" ? "Đã duyệt, bot sẽ nhắn báo cho sales." : "Đã cập nhật."); veBangSales(khung, r.ds);
+        bao(viec === "duyet" && !cheDoNhom() ? "Đã duyệt, bot sẽ nhắn báo cho sales." : "Đã cập nhật."); veBangSales(khung, r.ds);
       } catch (e) { bao(e.message, true); }
     };
     const dong = (s) => {
@@ -414,13 +424,15 @@
             : el("button", { class: "nut nut-nho", type: "button", onclick: () => lam(s, "doi_ten", ten.value) }, "Đổi tên"),
           s.trang_thai !== "chan" ? el("button", { class: "nut nut-nguy nut-nho", type: "button", onclick: () => lam(s, "chan") }, "Chặn") : null,
           el("button", { class: "nut nut-trong nut-nho", type: "button", onclick: () => {
-            if (confirm("Xoá " + s.ten + " khỏi danh sách? Người này nhắn bot lần sau sẽ vào lại mục Chờ duyệt.")) lam(s, "xoa");
+            if (confirm("Xoá " + s.ten + " khỏi danh sách?" + (cheDoNhom() ? "" : " Người này nhắn bot lần sau sẽ vào lại mục Chờ duyệt."))) lam(s, "xoa");
           } }, "Xoá")) : null);
     };
     dat(khung,
-      el("p", { class: "chu-phu", text: "Ai nhắn bot lần đầu sẽ hiện ở đây với trạng thái Chờ duyệt. Chỉ sales đã duyệt mới lấy được mã." }),
-      linkBot("Link bot: "),
-      ds.length ? el("ul", { class: "ds ds-sales" }, ds.map(dong)) : el("p", { class: "trong", text: "Chưa có ai nhắn bot." }));
+      el("p", { class: "chu-phu", text: cheDoNhom()
+        ? "Ai gửi khách vào nhóm Zalo nhận mã sẽ hiện ở đây. Chặn một người thì CRM bỏ qua tin người đó gửi trong nhóm."
+        : "Ai nhắn bot lần đầu sẽ hiện ở đây với trạng thái Chờ duyệt. Chỉ sales đã duyệt mới lấy được mã." }),
+      cheDoNhom() ? null : linkBot("Link bot: "),
+      ds.length ? el("ul", { class: "ds ds-sales" }, ds.map(dong)) : el("p", { class: "trong", text: cheDoNhom() ? "Chưa có ai gửi khách." : "Chưa có ai nhắn bot." }));
   }
 
   // ---------- cài đặt ----------

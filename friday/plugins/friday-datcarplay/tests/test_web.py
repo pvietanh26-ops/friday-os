@@ -15,6 +15,19 @@ TOKEN = "1234567890:abcDEFghiJKLmno"
 GOC = "/ext/friday-datcarplay/"
 
 
+class CongGia:
+    """Hộp thư FRIDAY giả: một nhóm Zalo id 12067."""
+
+    def nhom(self, conv):
+        return {"id": 12067, "ten": "", "chat": "1268878513054889335", "tai_khoan": "Đạt Carplay"} if conv == 12067 else None
+
+    def ds_nhom(self):
+        return [{"id": 12067, "ten": "", "tai_khoan": "Đạt Carplay", "tin_cuoi_luc": 1, "nguoi_gan_day": ["Hùng"]}]
+
+    def nguoi_gui(self, conv):
+        return [{"id": "999", "ten": "Bot DatCarplay", "so_tin": 2}]
+
+
 class CtxGia:
     def __init__(self):
         self.routes = []
@@ -28,7 +41,7 @@ class TestWeb(unittest.TestCase):
     def setUp(self):
         self.m = MoiTruong()
         self.ctx = CtxGia()
-        web.dang_ky(self.ctx, lambda: self.m.nv)
+        web.dang_ky(self.ctx, lambda: self.m.nv, CongGia())
         rs = []
         for path, h, methods, _p, _n in self.ctx.routes:
             async def ep(request, h=h):
@@ -144,6 +157,18 @@ class TestWeb(unittest.TestCase):
         self.assertNotEqual(moi, self.khoa["khoa_sua"])
         self.assertEqual(self.c.get(GOC + "api/toi", headers=cu).status_code, 401)
         self.assertEqual(self.c.get(GOC + "api/toi", headers={"Authorization": "Bearer " + moi}).status_code, 200)
+
+    def test_qt_chon_nhom(self):
+        self.assertEqual(self.c.post(GOC + "qt/cai-dat", json={"nhom_conv": 5}).status_code, 400)
+        self.assertEqual(self.c.post(GOC + "qt/cai-dat", json={"bot_ma_id": "a b"}).status_code, 400)
+        self.assertEqual(self.c.post(GOC + "qt/cai-dat", json={"nhom_conv": 12067, "bot_ma_id": "999"}).status_code, 200)
+        self.assertEqual((self.m.nv.cd()["nhom_conv"], self.m.nv.cd()["bot_ma_id"]), (12067, "999"))
+        d = self.c.get(GOC + "qt/nhom").json()
+        self.assertEqual((d["dang_doc"], d["ds"][0]["id"], d["nguoi_gui"][0]["id"]), (12067, 12067, "999"))
+        bot = self.c.get(GOC + "api/toi", headers=self.h("khoa_xem")).json()["bot"]
+        self.assertEqual(bot["nhom_conv"], 12067)
+        self.assertNotIn("bot_ma_id", bot)
+        self.assertEqual(self.c.post(GOC + "qt/cai-dat", json={"nhom_conv": 0}).status_code, 200)
 
     def test_qt_thu_ma(self):
         self.assertEqual(self.c.post(GOC + "qt/thu-ma", json={"vin": VIN1, "nam_xe": 2016}).json()["ma"], "MA-234567-2016")

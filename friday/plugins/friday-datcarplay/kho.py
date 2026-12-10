@@ -1,14 +1,15 @@
 """Kho dữ liệu riêng của CRM DatCarPlay: một file SQLite trong thư mục dữ liệu plugin (không nằm trong não).
 
-Bản 2 (10/12/2026, anh Việt Anh chốt): CRM KHÔNG đọc nick Zalo cá nhân "Đạt Carplay" nữa. Sales nhắn ZaloBot (bot chính
-thức của Zalo, chạy trong FRIDAY) tên khách, số điện thoại, VIN, đời xe; bot tính mã bằng chương trình của anh, trả mã
-riêng cho sales và ghi khách vào CRM.
+Bản 2.1 (10/12/2026 tối, anh Việt Anh chốt): CRM đọc nhóm Zalo "DatCarplay - Nhận mã" qua nick "Đạt Carplay". Sales gửi
+tên khách, số điện thoại, VIN, đời xe vào nhóm; ZaloBot (chương trình riêng của anh, KHÔNG chạy trong FRIDAY) trả mã
+trong nhóm. CRM chỉ đọc: ghi khách từ tin sales, ghép mã bot trả vào đúng khách theo VIN. Không nhắn gì vào nhóm.
+Đường cũ của bản 2 (FRIDAY tự chạy ZaloBot bằng token, tính mã bằng `tinh_ma.py`) vẫn còn, chỉ chạy khi có token.
 
 Bảng:
 - `ca`          một khách một dòng: thông tin xe, mã kích hoạt, sales lấy mã, đã cài, đã thu tiền.
-- `sales`       người nhắn ZaloBot: chờ duyệt, đã duyệt (được lấy mã), bị chặn.
+- `sales`       người gửi khách (trong nhóm, hoặc nhắn ZaloBot): chờ duyệt, đã duyệt, bị chặn (CRM bỏ qua tin).
 - `nhap_sales`  thông tin sales đang nhắn dở (thiếu SĐT, thiếu VIN...), hết hạn sau ít phút.
-- `tin_bot`     mỗi tin ZaloBot đã xử lý (chống xử lý trùng, tra lại khi cần).
+- `tin_bot`     mỗi tin đã xử lý (ZaloBot, hoặc tin nhóm "nhom:<id>"; "zmsg:<msgId Zalo>" trỏ tin sales sang khách).
 - `thu_cho_gui` tin bot cần nhắn cho sales (báo đã được duyệt...), luồng ZaloBot gửi giúp.
 - `trang_thai`  trạng thái chạy của ZaloBot (tên bot, lỗi cuối, lần nhận tin cuối) cho trang quản trị.
 - `cai_dat`     khoá/giá trị (JSON).
@@ -44,6 +45,10 @@ O_SUA = ("ten", "sdt", "dong_xe", "nam_xe", "vin", "ket_qua", "so_tien", "da_thu
 
 CAI_DAT_MAC_DINH: Dict[str, Any] = {
     "zalo_bot_token": "",       # token ZaloBot (Zalo Bot Creator). Không bao giờ trả về trình duyệt.
+    # Nhóm Zalo nhận mã (id hội thoại trong Hộp thư FRIDAY, nick Đạt Carplay). 0 = không đọc nhóm nào.
+    "nhom_conv": 0,
+    # Id Zalo của bot trả mã trong nhóm. Trống = tự nhận: người gửi có tên bắt đầu bằng "Bot" (Zalo bắt tên bot như vậy).
+    "bot_ma_id": "",
     # Không đăng nhập (anh chốt 10/12/2026: ai có link đều xem được). Link mang một khoá dài ngẫu nhiên sau dấu "#":
     # khoá sửa (anh Đạt, xem và sửa), khoá xem (gửi cho đội, chỉ xem). Đổi khoá ở trang quản trị là link cũ hết tác dụng.
     "khoa_sua": "",
@@ -183,10 +188,11 @@ class Kho:
 
     def them_ca(self, **cot) -> dict:
         t = self.now()
+        tao = cot.pop("tao_luc", None)      # khách từ nhóm: giờ sales gửi tin (đọc bù tin cũ vẫn đúng giờ)
         cho_phep = set(O_SUA) | {"ma", "ma_tt", "ma_loi", "ma_luc", "nguon", "sales_id", "sales_ten", "sales_chat",
                                  "da_bao_sales"}
         cot = {k: v for k, v in cot.items() if k in cho_phep}
-        cot["tao_luc"] = t
+        cot["tao_luc"] = float(tao) if tao else t
         cot["cap_nhat_luc"] = t
         for k in ("da_thu", "da_bao_sales"):
             if k in cot:
@@ -216,8 +222,18 @@ class Kho:
                            (sales_id, tu_luc))[0]["n"])
 
     def ca_can_tinh_ma(self, gioi_han: int = 20) -> List[dict]:
-        return [self._ca_ra(r) for r in self._q("SELECT * FROM ca WHERE ma_tt='cho' AND vin!='' ORDER BY id LIMIT ?",
-                                                (int(gioi_han),))]
+        # Khách từ nhóm: mã do bot trong nhóm trả, FRIDAY không tự tính (tránh hai mã khác nhau cho một khách).
+        return [self._ca_ra(r) for r in self._q(
+            "SELECT * FROM ca WHERE ma_tt='cho' AND vin!='' AND nguon!='nhom' ORDER BY id LIMIT ?", (int(gioi_han),))]
+
+    def ca_moi_nhat_cua_sales(self, sales_id: str, nguon: str, tu_luc: float) -> Optional[dict]:
+        r = self._q("SELECT * FROM ca WHERE sales_id=? AND nguon=? AND tao_luc>=? ORDER BY tao_luc DESC, id DESC LIMIT 1",
+                    (str(sales_id), nguon, float(tu_luc)))
+        return self._ca_ra(r[0] if r else None)
+
+    def ca_nhom_cho_ma(self, tu_luc: float) -> List[dict]:
+        return [self._ca_ra(r) for r in self._q(
+            "SELECT * FROM ca WHERE nguon='nhom' AND ma_tt='cho' AND an=0 AND tao_luc>=? ORDER BY id", (float(tu_luc),))]
 
     def ca_can_bao_sales(self, toi_da_lan: int, gioi_han: int = 20) -> List[dict]:
         return [self._ca_ra(r) for r in self._q(
@@ -233,12 +249,14 @@ class Kho:
         return self._q("SELECT * FROM sales ORDER BY CASE trang_thai WHEN 'cho' THEN 0 WHEN 'duyet' THEN 1 ELSE 2 END,"
                        " tao_luc")
 
-    def dam_bao_sales(self, user_id: str, ten_zalo: str, chat: str) -> dict:
+    def dam_bao_sales(self, user_id: str, ten_zalo: str, chat: str, trang_thai_moi: str = "cho") -> dict:
+        """Thêm sales nếu chưa có (trạng thái `trang_thai_moi`), cập nhật tên Zalo. Không đổi trạng thái người đã có."""
         t = self.now()
-        self._x("INSERT INTO sales(user_id, ten_zalo, chat, tao_luc, cap_nhat_luc) VALUES(?,?,?,?,?)"
+        self._x("INSERT INTO sales(user_id, ten_zalo, chat, trang_thai, tao_luc, cap_nhat_luc) VALUES(?,?,?,?,?,?)"
                 " ON CONFLICT(user_id) DO UPDATE SET ten_zalo=CASE WHEN excluded.ten_zalo!='' THEN excluded.ten_zalo"
                 " ELSE sales.ten_zalo END, chat=CASE WHEN excluded.chat!='' THEN excluded.chat ELSE sales.chat END",
-                (str(user_id), str(ten_zalo or "")[:80], str(chat or "")[:80], t, t))
+                (str(user_id), str(ten_zalo or "")[:80], str(chat or "")[:80],
+                 trang_thai_moi if trang_thai_moi in ("cho", "duyet") else "cho", t, t))
         return self.sales(user_id)
 
     def sua_sales(self, user_id: str, **cot) -> dict:
@@ -286,6 +304,14 @@ class Kho:
     def ket_qua_tin(self, message_id: str, ket_qua: str) -> None:
         if message_id:
             self._x("UPDATE tin_bot SET ket_qua=? WHERE message_id=?", (str(ket_qua)[:200], str(message_id)))
+
+    def tra_tin(self, message_id: str) -> Optional[dict]:
+        r = self._q("SELECT * FROM tin_bot WHERE message_id=?", (str(message_id),))
+        return r[0] if r else None
+
+    def tin_gan_day(self, tien_to: str, gioi_han: int = 30) -> List[dict]:
+        return self._q("SELECT * FROM tin_bot WHERE message_id LIKE ? ORDER BY luc DESC LIMIT ?",
+                       (tien_to + "%", int(gioi_han)))
 
     # ---------- tin chờ ZaloBot gửi ----------
     def them_thu(self, chat: str, text: str) -> None:

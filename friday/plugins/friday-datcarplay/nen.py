@@ -1,7 +1,9 @@
-"""Luồng nền của CRM: nghe ZaloBot (long-poll getUpdates), trả lời sales, tính mã còn chờ, gửi mã cho sales.
+"""Luồng nền của CRM, hai luồng độc lập:
+- ĐỌC NHÓM (bản 2.1): mỗi vài giây đọc tin mới của nhóm Zalo nhận mã trong Hộp thư FRIDAY, ghi khách, ghép mã bot trả.
+- NGHE ZALOBOT (bản 2, chỉ khi có token): long-poll getUpdates, trả lời sales, tính mã còn chờ, gửi mã cho sales.
 
-Friday nạp plugin nhiều lần (mỗi não một bản, thêm một bản cho trang web). Chỉ MỘT luồng nghe bot:
-- khoá file `nen.lock` trong thư mục dữ liệu plugin;
+Friday nạp plugin nhiều lần (mỗi não một bản, thêm một bản cho trang web). Mỗi việc chỉ MỘT luồng:
+- khoá file `nhom.lock` / `nen.lock` trong thư mục dữ liệu plugin;
 - luồng của bản nạp cũ tự thôi khi `sys.modules` đã trỏ sang bản mới, hoặc khi plugin bị tắt.
 Luồng này không đụng vòng sự kiện của FRIDAY: gọi API Zalo bằng httpx đồng bộ, ngay trong luồng riêng.
 """
@@ -25,6 +27,9 @@ from .bot_zalo import MA_CAN_NGUOI, ApiZaloBot, boc_su_kien, la_het_gio_cho, tho
 CHO_DAU_GIAY = 15
 CHO_TIN_GIAY = 25
 NGHI_KHONG_TOKEN = 10
+NGHI_NHOM = 4
+NGHI_KHONG_NHOM = 10
+LO_TIN_NHOM = 200
 
 
 def _plugin_con_bat(plugin_dir: Path) -> bool:
@@ -118,7 +123,41 @@ class NgheBot:
         return nghi
 
 
-def bat(ctx, lay_nv) -> None:
+class DocNhom:
+    """Một vòng đọc nhóm nhận mã. CHỈ ĐỌC Hộp thư FRIDAY qua `cong` (cong_nhom.CongNhom), không gửi gì."""
+
+    def __init__(self, lay_nv, cong):
+        self.lay_nv = lay_nv
+        self.cong = cong
+
+    def dong(self) -> None:
+        pass
+
+    def nhip(self) -> float:
+        nv = self.lay_nv()
+        nv.kho.dat_trang_thai(nhom_nhip=time.time())
+        conv = int(nv.cd().get("nhom_conv") or 0)
+        if not conv:
+            return NGHI_KHONG_NHOM
+        khoa = f"nhom_sau_{conv}"
+        sau = int(nv.kho.trang_thai().get(khoa) or 0)
+        try:
+            ds = self.cong.tin_moi(conv, sau, LO_TIN_NHOM)
+        except Exception as e:      # noqa: BLE001
+            nv.kho.dat_trang_thai(nhom_loi=f"Không đọc được Hộp thư FRIDAY ({type(e).__name__}).")
+            _ghi_loi("đọc nhóm lỗi:\n" + traceback.format_exc()[-1200:])
+            return 30
+        for m in ds:
+            try:
+                nv.xu_ly_tin_nhom(m)
+            except Exception:      # noqa: BLE001
+                _ghi_loi("xử lý tin nhóm lỗi:\n" + traceback.format_exc()[-1200:])
+            sau = max(sau, int(m.get("id") or 0))
+        nv.kho.dat_trang_thai(**{khoa: sau, "nhom_loi": ""}, **({"nhom_doc_luc": time.time()} if ds else {}))
+        return 0.5 if len(ds) >= LO_TIN_NHOM else NGHI_NHOM
+
+
+def bat(ctx, lay_nv, cong=None) -> None:
     goi = sys.modules.get(__package__)
     dung = threading.Event()
     ctx.on_unload(dung.set)
@@ -127,36 +166,40 @@ def bat(ctx, lay_nv) -> None:
         return (not dung.is_set() and goi is not None and sys.modules.get(__package__) is goi
                 and _plugin_con_bat(ctx.dir))
 
-    def chay():
-        if dung.wait(CHO_DAU_GIAY):
-            return
-        f = None
-        nghe = NgheBot(lay_nv)
-        try:
-            while con_chay():
-                if f is None:
-                    f = _giu_khoa(Path(ctx.data_dir) / "nen.lock")
-                    if f is None:           # bản nạp khác đang nghe bot
-                        dung.wait(30)
-                        continue
-                try:
-                    nghi = nghe.nhip()
-                except Exception:      # noqa: BLE001
-                    _ghi_loi("nghe bot lỗi:\n" + traceback.format_exc()[-1500:])
-                    nghi = 15
-                if nghi:
-                    dung.wait(nghi)
-        finally:
-            nghe.dong()
-            if f is not None:
-                try:
-                    if fcntl:
-                        fcntl.flock(f.fileno(), fcntl.LOCK_UN)
-                    f.close()
-                except OSError:
-                    pass
+    def luong(ten: str, tep_khoa: str, viec) -> None:
+        def chay():
+            if dung.wait(CHO_DAU_GIAY):
+                return
+            f = None
+            try:
+                while con_chay():
+                    if f is None:
+                        f = _giu_khoa(Path(ctx.data_dir) / tep_khoa)
+                        if f is None:           # bản nạp khác đang làm việc này
+                            dung.wait(30)
+                            continue
+                    try:
+                        nghi = viec.nhip()
+                    except Exception:      # noqa: BLE001
+                        _ghi_loi(f"{ten} lỗi:\n" + traceback.format_exc()[-1500:])
+                        nghi = 15
+                    if nghi:
+                        dung.wait(nghi)
+            finally:
+                viec.dong()
+                if f is not None:
+                    try:
+                        if fcntl:
+                            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+                        f.close()
+                    except OSError:
+                        pass
 
-    threading.Thread(target=chay, name="friday-datcarplay-zalobot", daemon=True).start()
+        threading.Thread(target=chay, name=f"friday-datcarplay-{ten}", daemon=True).start()
+
+    luong("zalobot", "nen.lock", NgheBot(lay_nv))
+    if cong is not None:
+        luong("nhom", "nhom.lock", DocNhom(lay_nv, cong))
 
 
 def _giu_khoa(p: Path):
