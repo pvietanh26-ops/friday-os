@@ -140,6 +140,17 @@ class CongGia:
         self.goi.append(("lich_su", chat, tu_ms, den_ms))
         return [m for m in self.lich_su_zalo if tu_ms <= m["created_at"] * 1000 <= den_ms], self.lich_su_du
 
+    async def gui_zalo(self, conn_id, chat, text, la_nhom):
+        self.goi.append(("gui_zalo", chat, text, la_nhom))
+        return (not self.loi_gui), self.loi_gui
+
+    def chan_bot_o_chat(self, conn_id, chat, la_nhom):
+        self.goi.append(("chan_bot", chat, la_nhom))
+        return ["bot_x"]
+
+    def ds_chat_tat_ca(self, conn_id, limit=300):
+        return [dict(c) for c in self.conv.values() if c["channel_account_id"] == f"zalo_personal:{conn_id}"][:limit]
+
     def ghi_bao_mat(self, su_kien, **kw):
         self.goi.append(("bao_mat", su_kien, kw.get("user", "")))
 

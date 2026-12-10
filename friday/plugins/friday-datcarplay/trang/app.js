@@ -175,7 +175,10 @@
     const xe = [k.dong_xe, k.nam_xe].filter(Boolean).join(" · ");
     the.push(el("span", { class: "the " + (xe ? "co" : "thieu"), text: xe || "Chưa rõ xe" }));
     the.push(el("span", { class: "the " + (k.co_vin ? "co" : "thieu"), text: k.co_vin ? "VIN ✓" : "VIN ✗" }));
-    if (k.co_ma) the.push(el("span", { class: "the co", text: "Mã ✓" }));
+    if (k.co_ma_kh) the.push(el("span", { class: "the co", text: "Mã ✓" }));
+    else if (k.ma_tt === "dang_xin") the.push(el("span", { class: "the", text: "Đang xin mã" }));
+    else if (k.ma_tt === "loi" || k.ma_tt === "het_gio") the.push(el("span", { class: "the nhac", text: "Lỗi mã" }));
+    else if (k.co_vin && !k.du_thong_tin) the.push(el("span", { class: "the thieu", text: "Thiếu thông tin" }));
     const usb = { chua: "USB ✗", dang_tim: "USB đang tìm", san_sang: "USB ✓" }[k.usb] || "USB ✗";
     the.push(el("span", { class: "the " + (k.usb === "san_sang" ? "co" : "thieu"), text: usb }));
     if (k.can_nhac) the.push(el("span", { class: "the nhac", text: "Cần nhắc USB" }));
@@ -277,7 +280,7 @@
     const k = S.chat.khach || {}; const gd = S.chat.giai_doan;
     const thuTu = ["moi", "cho_vin", "cho_usb", "cho_cai", "da_cai", "da_thu"];
     const viTri = thuTu.indexOf(gd);
-    const buoc = [["Xe", !!(k.dong_xe && k.nam_xe)], ["VIN", !!k.vin], ["Mã", !!S.chat.co_ma],
+    const buoc = [["Xe", !!(k.dong_xe && k.nam_xe)], ["VIN", !!k.vin], ["SĐT", !!k.sdt], ["Mã", !!k.ma],
       ["USB", k.usb === "san_sang"], ["Đã cài", viTri >= 4], ["Thu tiền", !!k.da_thu]];
     const dangO = buoc.findIndex(([, xong]) => !xong);
     b.replaceChildren(...buoc.map(([nhan, xong], i) => el("span", { class: xong ? "xong" : (i === dangO ? "dang" : "") },
@@ -476,6 +479,23 @@
     const sdt = el("input", { type: "tel", id: "hs-sdt", inputmode: "tel", maxlength: "20", value: k.sdt || "" });
     const tenKh = S.chat.tay ? el("input", { type: "text", id: "hs-ten", maxlength: "80", value: k.ten || "" }) : null;
     const luu = el("button", { class: "nut nut-chinh", type: "submit" }, "Lưu hồ sơ");
+    // Mã kích hoạt: bot mã trả về (anh tự tạo mã từ 10/12/2026).
+    const ttMa = ({ "": k.du_thong_tin ? "Chờ xin mã" : "Chưa đủ tên, SĐT, VIN, đời xe", dang_xin: "Đang xin mã…",
+      co_ma: "Đã có mã", loi: "Lỗi", het_gio: "Bot mã chưa trả lời" })[k.ma_tt || ""] || "";
+    const hopMa = el("div", { class: "hop-ma" },
+      el("div", { class: "nhan-ma", text: "Mã kích hoạt · " + ttMa }),
+      k.ma ? el("div", { class: "gia-tri-ma", text: k.ma }) : null,
+      k.ma_loi ? el("div", { class: "chu-phu", text: k.ma_loi }) : null,
+      el("div", { class: "hang-nut" },
+        k.ma ? el("button", { type: "button", class: "nut nut-nho", onclick: () => {
+          try { navigator.clipboard.writeText(k.ma).then(() => bao("Đã chép mã."), () => bao("Không chép được, anh giữ tay để chép.", true)); }
+          catch (e) { bao("Không chép được, anh giữ tay để chép.", true); }
+        } }, "Chép mã") : null,
+        (k.ma_tt === "loi" || k.ma_tt === "het_gio") ? el("button", { type: "button", class: "nut nut-nho nut-chinh", onclick: async () => {
+          if (!confirm("Xin lại mã cho khách này?")) return;
+          try { await goi("api/xin-lai-ma", { method: "POST", body: { id: S.cid } }); bao("Đã đưa vào hàng xin mã."); moChat(S.cid, true); }
+          catch (e) { bao(e.message, true); }
+        } }, "Xin lại mã") : null));
     return el("form", { class: "ho-so", onsubmit: async (ev) => {
       ev.preventDefault(); luu.disabled = true;
       // Chỉ gửi ô anh Đạt thật sự đổi: ô gửi lên bị coi là "sửa tay" và máy thôi tự cập nhật ô đó.
@@ -492,6 +512,7 @@
         S.chat.khach = d.khach; S.chat.giai_doan = d.giai_doan; bao("Đã lưu."); veChat();
       } catch (e) { bao(e.message, true); luu.disabled = false; }
     } },
+      hopMa,
       el("div", { class: "luoi" },
         tenKh ? el("label", { class: "o rong" }, el("span", { text: "Tên khách" }), tenKh) : null,
         el("label", { class: "o rong" }, el("span", { text: "Số điện thoại" }), sdt),
@@ -533,64 +554,19 @@
     try { d = await goi("api/doanh-thu?ky=" + S.ky + "&tu=" + encodeURIComponent(S.tu) + "&den=" + encodeURIComponent(S.den)); }
     catch (e) { dat(nd, khoang || "", el("p", { class: "loi", text: e.message })); return; }
     S.dt = d;
-    if (d.doi_chieu.chua_khop.length) {
-      try { S.dsTatCa = (await goi("api/khach?loc=tat_ca")).ds; } catch (e) { S.dsTatCa = []; }
-    }
-    const theSo =(nhan, giaTri, ghi, lop) => el("div", { class: "the-so " + (lop || "") },
+    const theSo = (nhan, giaTri, ghi, lop) => el("div", { class: "the-so " + (lop || "") },
       el("div", { class: "nhan", text: nhan }), el("div", { class: "gia-tri", text: giaTri }), ghi ? el("div", { class: "ghi", text: ghi }) : null);
     const canhBao = [];
-    if (d.gia_moi_ma === null) canhBao.push("Chưa nhập giá mỗi mã nên chưa tính được chi phí và lợi nhuận. Vào Cài đặt để nhập.");
     if (d.ca_thieu_so_tien.length) canhBao.push(d.ca_thieu_so_tien.length + " ca đã thu tiền nhưng chưa ghi số tiền.");
-    if (d.ngay_co_the_thieu.length) canhBao.push("Ngày " + d.ngay_co_the_thieu.join(", ") + ": Zalo báo có lúc mất kết nối, có thể thiếu tin gửi anh Luyện. Bấm Đối chiếu lại sau.");
-    if (d.ngay_loi.length) canhBao.push("Đối chiếu lỗi ngày " + d.ngay_loi.join(", ") + ".");
-    const ngayDs = el("input", { type: "date", value: d.den });
-    dat(nd, 
+    dat(nd,
       khoang || "",
       el("div", { class: "chu-phu cach-tren", text: "Từ " + d.tu + " đến " + d.den }),
       el("div", { class: "so-lieu" },
-        theSo("Lợi nhuận", tien(d.loi_nhuan), "Doanh thu trừ chi phí mã", "lon"),
-        theSo("Doanh thu", tien(d.doanh_thu), d.so_ca_thu_tien + " ca"),
-        theSo("Chi phí mã", tien(d.chi_phi), d.so_ma + " mã × " + (d.gia_moi_ma === null ? "?" : tien(d.gia_moi_ma))),
+        theSo("Doanh thu", tien(d.doanh_thu), d.so_ca_thu_tien + " ca đã thu tiền", "lon"),
         theSo("Ca cài thành công", String(d.so_ca_thanh_cong), ""),
-        theSo("Mã gửi anh Luyện", String(d.so_ma), "")),
-      canhBao.map((c) => el("div", { class: "canh-bao", text: c })),
-      el("section", { class: "muc" },
-        el("h3", { text: "Đối chiếu mã gửi anh Luyện" }),
-        el("p", { class: "phu", text: S.toi.co_chat_luyen ? "Máy tự đối chiếu mỗi tối. Bấm để chạy ngay cho một ngày." : "Chưa chọn chat anh Luyện ở trang quản trị." }),
-        el("div", { class: "hang" }, el("label", { class: "o" }, el("span", { text: "Ngày" }), ngayDs),
-          el("button", { class: "nut", disabled: !S.toi.co_chat_luyen, onclick: async (ev) => {
-            ev.target.disabled = true; bao("Đang đối chiếu…");
-            try {
-              const r = await goi("api/doi-soat", { method: "POST", body: { ngay: ngayDs.value } });
-              bao(r.dang_chay ? "Đang có lượt đối chiếu khác chạy." : ("Xong: " + r.so_tin + " tin, " + r.so_ma_moi + " mã mới" +
-                (r.so_anh ? ", " + r.so_anh + " ảnh cần đếm tay" : "") + (r.co_the_thieu ? ", có thể thiếu tin" : "") + "."));
-              veDoanhThu2();
-            } catch (e) { bao(e.message, true); ev.target.disabled = false; }
-          } }, "Đối chiếu ngay"))),
-      bangMa("Mã chưa khớp ca nào", "Ghép tay với khách nếu đúng.", d.doi_chieu.chua_khop, true),
-      bangCa("Ca thành công chưa có mã", d.doi_chieu.ca_khong_ma),
-      bangMa("Mã đã khớp", "", d.doi_chieu.khop, false));
-  }
-
-  function bangMa(tieuDe, phu, ds, choGhep) {
-    if (!ds.length) return null;
-    const khachDs = S.dsTatCa || [];
-    return el("section", { class: "muc" }, el("h3", { text: tieuDe + " (" + ds.length + ")" }), phu ? el("p", { class: "phu", text: phu }) : null,
-      el("table", { class: "bang" },
-        el("thead", {}, el("tr", {}, el("th", { text: "Mã" }), el("th", { text: "Ngày" }), el("th", { text: "Lần gửi" }), el("th", { text: "Khách" }))),
-        el("tbody", {}, ds.map((m) => el("tr", {},
-          el("td", { class: "ma", text: m.ma }), el("td", { text: m.ngay }), el("td", { text: String(m.so_lan) }),
-          el("td", {}, choGhep && khachDs.length ? el("select", { "aria-label": "Ghép mã với khách", onchange: async (ev) => {
-            try { await goi("api/ghep-ma", { method: "POST", body: { ma_id: m.ma_id, id: ev.target.value || 0 } }); bao("Đã ghép."); veDoanhThu2(); }
-            catch (e) { bao(e.message, true); }
-          } }, el("option", { value: "" }, "Chọn khách…"), khachDs.map((k) => el("option", { value: String(k.id) }, k.ten)))
-            : (m.khach ? m.khach.ten : "—")))))));
-  }
-
-  function bangCa(tieuDe, ds) {
-    if (!ds.length) return null;
-    return el("section", { class: "muc" }, el("h3", { text: tieuDe + " (" + ds.length + ")" }),
-      el("table", { class: "bang" }, el("tbody", {}, ds.map((k) => el("tr", {}, el("td", { text: k.ten || "Khách" }), el("td", { text: k.ngay_cai })))))) ;
+        theSo("Mã đã cấp", String(d.so_ma_cap), "Bot mã trả trong kỳ"),
+        theSo("Đã cài, chưa thu tiền", String(d.so_ca_chua_thu) + " ca", d.tien_chua_thu ? tien(d.tien_chua_thu) : "")),
+      canhBao.map((c) => el("div", { class: "canh-bao", text: c })));
   }
 
   // ---------- cài đặt ----------
@@ -600,14 +576,9 @@
     try { d = (await goi("api/cai-dat")).cai_dat; } catch (e) { trang.append(el("p", { class: "loi", text: e.message })); return; }
     const so = (v) => v === null || v === undefined ? "" : String(v);
     const f = {
-      gia_moi_ma: el("input", { type: "text", inputmode: "numeric", value: so(d.gia_moi_ma), placeholder: "Chưa có" }),
       gia_ban: el("input", { type: "text", inputmode: "numeric", value: so(d.gia_ban), placeholder: "Chưa có" }),
-      tinh_phi_theo: el("select", {}, el("option", { value: "ma_khac_nhau", selected: d.tinh_phi_theo === "ma_khac_nhau" ? "selected" : null }, "Mỗi mã khác nhau tính một lần"),
-        el("option", { value: "moi_lan_gui", selected: d.tinh_phi_theo === "moi_lan_gui" ? "selected" : null }, "Mỗi lần gửi tính một lần")),
       doanh_thu_theo: el("select", {}, el("option", { value: "ngay_thu", selected: d.doanh_thu_theo === "ngay_thu" ? "selected" : null }, "Theo ngày thu tiền"),
         el("option", { value: "ngay_cai", selected: d.doanh_thu_theo === "ngay_cai" ? "selected" : null }, "Theo ngày cài")),
-      kieu_ma: el("select", {}, Object.entries(S.toi.lua_chon.kieu_ma).map(([ma, nhan]) => el("option", { value: ma, selected: d.kieu_ma === ma ? "selected" : null }, nhan))),
-      gio_doi_soat: el("input", { type: "time", value: d.gio_doi_soat }),
       nhac_sau_gio: el("input", { type: "number", min: "1", max: "720", value: so(d.nhac_sau_gio) }),
       nhac_cach_ngay: el("input", { type: "number", min: "1", max: "60", value: so(d.nhac_cach_ngay) }),
       link_nhom: el("input", { type: "text", value: d.link_nhom || "", placeholder: "https://zalo.me/g/..." }),
@@ -626,11 +597,8 @@
         catch (e) { bao(e.message, true); }
       } },
         el("h3", { text: "Tiền" }),
-        o("Giá mỗi mã anh Luyện tính (đồng)", "gia_moi_ma", "Để trống nếu chưa chốt; khi đó chi phí, lợi nhuận hiện dấu ?"),
         o("Giá bán mặc định mỗi ca (đồng)", "gia_ban", "Tự điền vào ca khi đánh dấu Đã cài"),
-        o("Tính phí mã", "tinh_phi_theo"), o("Tính doanh thu", "doanh_thu_theo"),
-        el("h3", { text: "Đối chiếu mã" }),
-        o("Kiểu mã gửi anh Luyện", "kieu_ma"), o("Giờ tự đối chiếu mỗi tối", "gio_doi_soat"),
+        o("Tính doanh thu", "doanh_thu_theo"),
         el("h3", { text: "Chăm khách" }),
         S.toi.ai_tu_tra_loi ? el("p", { class: "chu-phu", text: "AI đang tự trả lời khách trên Zalo. Muốn đổi sang chế độ AI chỉ soạn nháp, nhờ anh Việt Anh đổi ở trang quản trị." })
           : el("label", { class: "hop-kiem" }, f.tu_soan, "AI tự soạn nháp khi khách nhắn (anh vẫn bấm gửi)"),

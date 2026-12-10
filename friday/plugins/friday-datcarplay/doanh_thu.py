@@ -59,10 +59,15 @@ def tong_hop(kho: Kho, tk: str, tu: str, den: str, cd: dict) -> Dict[str, object
                    if k["id"] not in co_ma and not str(k.get("chat") or "").startswith("tay:")]
 
     ngay_doi_soat = kho.ds_doi_soat(tu, den)
+    chua_thu = [k for k in ds if k["ket_qua"] == "da_cai" and not k["da_thu"]]
+    so_ma_cap = sum(1 for k in ds if k.get("ma_luc") and _trong(ngay_cua(float(k["ma_luc"])), tu, den))
     return {
         "tu": tu, "den": den,
         "so_ca_thanh_cong": len(ca_cai),
         "so_ca_thu_tien": len(ca_tien),
+        "so_ca_chua_thu": len(chua_thu),
+        "tien_chua_thu": sum(int(k.get("so_tien") or 0) for k in chua_thu),
+        "so_ma_cap": so_ma_cap,
         "doanh_thu": doanh_thu,
         "ca_thieu_so_tien": thieu_tien,
         "so_ma": so_ma,

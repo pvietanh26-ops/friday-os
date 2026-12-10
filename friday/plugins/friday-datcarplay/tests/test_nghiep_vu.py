@@ -321,6 +321,145 @@ class TestKhachThemTay(unittest.TestCase):
         k2.dong()
 
 
+class TestXinMa(unittest.TestCase):
+    """Đủ tên, SĐT, VIN, đời xe thì nick nhắn bot mã, nhận mã, nhắn nhóm (anh chốt 10/12/2026)."""
+
+    VIN1, VIN2 = "JM7BN327101234567", "JM7KF4W7A00123456"
+
+    def setUp(self):
+        self.mt = MoiTruong(now=ts(2026, 12, 10, 10))
+        self.nv, self.cong, self.kho = self.mt.nv, self.mt.cong, self.mt.kho
+        self.kho.luu_cai_dat({"bot_ma_chat": "botma", "nhom_nhan_ma": "nhom1", "mau_xin_ma": "VIN {vin}"})
+        self.cong.them_chat(50, "botma", "Bot mã", last_sender_type="human")
+        self.cong.them_chat(51, "nhom1", "Nhóm mã", chat_type="group")
+        self.cong.them_chat(1, "c1", "Anh Hùng")
+        self.cong.them_chat(2, "c2", "Chị Lan")
+
+    def tearDown(self):
+        self.mt.don()
+
+    def chay(self):
+        return asyncio.run(self.nv.vong_nen())
+
+    def gui(self, chat=None):
+        return [g for g in self.cong.goi if g[0] == "gui_zalo" and (chat is None or g[1] == chat)]
+
+    def khach(self, chat):
+        return self.kho.khach_theo_chat(TK, chat)
+
+    def du(self, cid, vin, sdt="0912 345 678"):
+        self.cong.them_tin(cid, f"Xe em CX5 2018, VIN {vin}, sđt {sdt}", luc=self.mt.dong.t - 100)
+
+    def tra(self, text):
+        self.cong.them_tin(50, text, ai="customer", luc=self.mt.dong.t)
+
+    def test_thieu_sdt_khong_xin(self):
+        self.cong.them_tin(1, f"Xe em CX5 2018, VIN {self.VIN1}", luc=self.mt.dong.t - 100)
+        self.chay()
+        self.assertEqual(self.gui(), [])
+        self.assertIn("xin số điện thoại", self.nv.goi_y("zalo_personal", CONN, "c1", "private", False))
+
+    def test_du_thong_tin_xin_roi_nhan_ma_nhan_nhom(self):
+        self.du(1, self.VIN1)
+        self.chay()
+        self.assertEqual(self.khach("c1")["sdt"], "0912345678")
+        self.assertEqual(self.gui("botma"), [("gui_zalo", "botma", "VIN " + self.VIN1, False)])
+        self.assertEqual(self.khach("c1")["ma_tt"], "dang_xin")
+        self.tra("Mã: ABC-123-XYZ")
+        self.chay()
+        k = self.khach("c1")
+        self.assertEqual((k["ma_tt"], k["ma"], k["ma_nhom"]), ("co_ma", "Mã: ABC-123-XYZ", 1))
+        tin_nhom = self.gui("nhom1")
+        self.assertEqual(len(tin_nhom), 1)
+        self.assertIn("Anh Hùng", tin_nhom[0][2])
+        self.assertIn("Mã: ABC-123-XYZ", tin_nhom[0][2])
+        self.assertTrue(tin_nhom[0][3], "nhắn nhóm")
+        self.assertNotIn("botma", [x["id"] for x in self.nv.ds_khach()["ds"]], "chat bot mã không phải khách")
+        self.assertNotIn(50, [x["id"] for x in self.nv.ds_khach()["ds"]])
+
+    def test_moi_lan_mot_vin(self):
+        self.du(1, self.VIN1)
+        self.du(2, self.VIN2, "0987654321")
+        self.chay()
+        self.chay()
+        self.assertEqual(len(self.gui("botma")), 1, "chưa có trả lời thì không gửi VIN thứ hai")
+        self.tra("MA1")
+        self.chay()
+        self.chay()
+        self.assertEqual(len(self.gui("botma")), 2)
+        self.tra("MA2")
+        self.chay()
+        self.assertEqual((self.khach("c1")["ma"], self.khach("c2")["ma"]), ("MA1", "MA2"), "mã gắn đúng khách")
+
+    def test_trung_vin_dung_lai_ma(self):
+        self.du(1, self.VIN1)
+        self.chay()
+        self.tra("MA1")
+        self.chay()
+        self.du(2, self.VIN1, "0987654321")
+        self.chay()
+        self.assertEqual(len(self.gui("botma")), 1, "VIN trùng: không xin lại")
+        self.assertEqual((self.khach("c2")["ma"], self.khach("c2")["ma_tt"]), ("MA1", "co_ma"))
+
+    def test_het_gio_khong_tu_gui_lai_va_xin_lai(self):
+        self.du(1, self.VIN1)
+        self.chay()
+        self.mt.dong.t += 200
+        self.chay()
+        self.assertEqual(self.khach("c1")["ma_tt"], "het_gio")
+        self.chay()
+        self.assertEqual(len(self.gui("botma")), 1, "hết giờ: không tự gửi lại")
+        self.nv.xin_lai(1)
+        self.chay()
+        self.assertEqual(len(self.gui("botma")), 2)
+        with self.assertRaises(kho_mod.LoiKho):
+            self.nv.xin_lai(1)          # đang xin, không phải lỗi
+
+    def test_gui_loi_khong_thu_lai(self):
+        self.cong.loi_gui = "mất kết nối"
+        self.du(1, self.VIN1)
+        self.chay()
+        self.chay()
+        self.assertEqual(self.khach("c1")["ma_tt"], "loi")
+        self.assertIn("mất kết nối", self.khach("c1")["ma_loi"])
+        self.assertEqual(len(self.gui("botma")), 1)
+
+    def test_tran_moi_ngay(self):
+        self.kho.luu_cai_dat({"tran_ma_moi_ngay": 1})
+        self.du(1, self.VIN1)
+        self.du(2, self.VIN2, "0987654321")
+        self.chay()
+        self.tra("MA1")
+        self.chay()
+        self.chay()
+        self.assertEqual(len(self.gui("botma")), 1, "quá trần mỗi ngày thì chờ hôm sau")
+        self.mt.dong.t += 86400
+        self.chay()
+        self.assertEqual(len(self.gui("botma")), 2)
+
+    def test_chua_chon_bot_ma_hoac_tat_tu_dong(self):
+        self.kho.luu_cai_dat({"xin_ma_tu_dong": False})
+        self.du(1, self.VIN1)
+        self.chay()
+        self.kho.luu_cai_dat({"xin_ma_tu_dong": True, "bot_ma_chat": ""})
+        self.chay()
+        self.assertEqual(self.gui(), [])
+
+    def test_khach_them_tay_cung_duoc_xin_ma(self):
+        d = self.nv.them_khach({"ten": "Anh Minh", "sdt": "0901234567", "vin": self.VIN2, "dong_xe": "Mazda 3",
+                                "nam_xe": "2016", "ket_qua": "dang_lam"})
+        self.chay()
+        self.assertEqual(self.gui("botma")[0][2], "VIN " + self.VIN2)
+        self.tra("MA9")
+        self.chay()
+        self.assertEqual(self.nv.chat(d["id"])["khach"]["ma"], "MA9")
+
+    def test_chan_bot_o_chat_noi_bo(self):
+        self.assertEqual(self.nv.chan_bot_noi_bo(), ["bot_x", "bot_x"])
+        self.assertIn(("chan_bot", "botma", False), self.cong.goi)
+        self.assertIn(("chan_bot", "nhom1", True), self.cong.goi)
+
+
 class TestDoiSoatDoanhThu(unittest.TestCase):
     def setUp(self):
         self.mt = MoiTruong(now=ts(2026, 11, 26, 23))
@@ -373,12 +512,11 @@ class TestDoiSoatDoanhThu(unittest.TestCase):
         with self.assertRaises(kho_mod.LoiKho):
             asyncio.run(self.nv.doi_soat_ngay("2026-12-01"))       # ngày tương lai
 
-    def test_doi_soat_tu_dong_mot_lan_sau_gio(self):
+    def test_khong_con_tu_doi_soat_anh_luyen(self):
+        # Anh tự tạo mã từ 10/12/2026: vòng nền không đối soát chat anh Luyện nữa.
         self.cong.them_tin(3, "JM7BN327101234567", ai="human", luc=ts(2026, 11, 26, 10), ext="a1")
-        r1 = asyncio.run(self.nv.vong_nen())
-        r2 = asyncio.run(self.nv.vong_nen())
-        self.assertEqual((r1["doi_soat"], r2["doi_soat"]), (1, 0))
-        self.assertEqual(sum(1 for g in self.cong.goi if g[0] == "lich_su"), 1)
+        asyncio.run(self.nv.vong_nen())
+        self.assertFalse(any(g[0] == "lich_su" for g in self.cong.goi))
 
     def test_doanh_thu_loi_nhuan(self):
         c = self.cong

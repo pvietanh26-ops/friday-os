@@ -33,6 +33,11 @@ def giai_doan(k: dict) -> str:
     return "moi"
 
 
+def du_thong_tin(k: dict) -> bool:
+    """Đủ 4 thông tin để xin mã: tên, số điện thoại, VIN, đời xe (dòng xe + năm)."""
+    return bool(str(k.get("ten") or "").strip() and k.get("sdt") and k.get("vin") and k.get("dong_xe") and k.get("nam_xe"))
+
+
 def can_nhac_usb(k: dict, lan_cuoi_ai_nhan: float, now: float, cd: dict) -> bool:
     """Đã có VIN, USB chưa sẵn, chưa cài; cả hai bên im quá `nhac_sau_gio`; lần nhắc trước cách quá `nhac_cach_ngay`."""
     if giai_doan(k) != "cho_usb":
@@ -56,6 +61,7 @@ def dong_goi_y(k: Optional[dict], khach_lan_tan: bool, co_link_nhom: bool) -> st
     phan.append("đã có VIN" if k.get("vin") else "chưa có VIN")
     phan.append({"chua": "chưa có USB", "dang_tim": "khách đang tìm USB", "san_sang": "USB đã sẵn"}.get(k.get("usb") or "chua",
                                                                                                          "chưa có USB"))
+    phan.append("đã có số điện thoại" if k.get("sdt") else "chưa có số điện thoại")
     phan.append(f"tiến độ: {GIAI_DOAN[gd]}.")
     buoc = {
         "moi": "Bước kế: hỏi dòng xe và năm sản xuất.",
@@ -66,6 +72,10 @@ def dong_goi_y(k: Optional[dict], khach_lan_tan: bool, co_link_nhom: bool) -> st
         "da_thu": "Khách đã xong: hỏi thăm, cảm ơn.",
         "that_bai": "Ca này không cài được: không hứa hẹn, để anh Đạt xử lý.",
     }[gd]
+    if gd in ("cho_usb", "cho_cai") and not k.get("sdt"):
+        buoc = "Bước kế: xin số điện thoại của khách để bên em liên hệ khi cài."
+    elif gd in ("cho_usb", "cho_cai") and k.get("ma"):
+        buoc = "Mã kích hoạt cho xe này đã được cấp. " + buoc
     phan.append(buoc)
     if khach_lan_tan and gd in ("moi", "cho_vin", "cho_usb"):
         phan.append("Khách đang lăn tăn: mời xem video, ảnh feedback" + (" hoặc vào nhóm Zalo hỗ trợ." if co_link_nhom else "."))

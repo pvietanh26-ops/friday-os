@@ -99,6 +99,21 @@ def lan_tan(text: str) -> bool:
     return bool(_LAN_TAN.search(chuan_hoa(text)))
 
 
+_SDT = re.compile(r"(?<![\d+])(?:\+?84|0)(?:[\s.\-]?\d){9}(?!\d)")
+
+
+def tim_sdt(text: str) -> str:
+    """Số di động Việt Nam đầu tiên trong tin (0xxxxxxxxx, đầu 03/05/07/08/09), hoặc "". Chấp nhận +84, dấu cách, chấm, gạch."""
+    t = chuan_hoa(text)
+    for m in _SDT.finditer(t):
+        so = re.sub(r"[\s.\-+]", "", m.group(0))
+        if so.startswith("84"):
+            so = "0" + so[2:]
+        if re.match(r"^0[35789]\d{8}$", so):
+            return so
+    return ""
+
+
 def doc_tin_khach(text: str) -> Dict[str, object]:
     """Những gì đọc được từ MỘT tin khách: {dong_xe, nam_xe, vin, usb}, chỉ gồm khoá tìm thấy."""
     ra: Dict[str, object] = {}
@@ -114,6 +129,9 @@ def doc_tin_khach(text: str) -> Dict[str, object]:
     u = tim_usb(text)
     if u:
         ra["usb"] = u
+    so = tim_sdt(text)
+    if so:
+        ra["sdt"] = so
     return ra
 
 

@@ -1,8 +1,8 @@
 name: CRM DatCarPlay
 name_en: "DatCarPlay CRM"
 slug: friday-datcarplay
-version: 1.0.0
-description: "CRM cho anh Đạt (DatCarPlay) trên tin Zalo cá nhân đã lưu: tiến độ từng khách (xe, VIN, mã, USB), AI soạn nháp và anh Đạt bấm gửi, video/ảnh feedback, đối soát mã anh Luyện, doanh thu, lợi nhuận. Anh Đạt đăng nhập riêng, không dùng tài khoản FRIDAY. Không bao giờ tự gửi tin."
+version: 1.1.0
+description: "CRM cho anh Đạt (DatCarPlay) trên tin Zalo cá nhân đã lưu: tiến độ từng khách (xe, VIN, mã, USB), AI soạn nháp và anh Đạt bấm gửi, video/ảnh feedback, tự xin mã từ bot mã khi khách đủ tên, SĐT, VIN, đời xe rồi nhắn mã lên nhóm Zalo, doanh thu. Anh Đạt đăng nhập riêng, không dùng tài khoản FRIDAY. Không bao giờ tự gửi tin."
 description_en: "CRM for DatCarPlay on the stored personal Zalo chats: per-customer progress (car, VIN, code, USB), AI drafts that the owner sends, feedback media, supplier code reconciliation, revenue and profit. Separate login, never auto-sends."
 author: FRIDAY OS (Phạm Việt Anh)
 enabled: false
