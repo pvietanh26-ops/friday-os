@@ -53,6 +53,11 @@ class CongThat:
         import conversations
         return conversations.danh_sach(account_ids=[tk_key(conn_id)], chat_type="private", limit=limit)
 
+    def ds_chat_tat_ca(self, conn_id: str, limit: int = 300) -> List[dict]:
+        """Mọi cuộc chat (riêng và nhóm) của nick, cho ô chọn chat bot mã và nhóm nhận mã."""
+        import conversations
+        return conversations.danh_sach(account_ids=[tk_key(conn_id)], limit=limit)
+
     def chi_tiet(self, cid: int) -> Optional[dict]:
         import conversations
         return conversations.chi_tiet(int(cid))
@@ -114,6 +119,34 @@ class CongThat:
     async def gui_tay(self, cid: int, text: str) -> dict:
         ep = self._endpoint("/conversations/{conv_id}/reply")
         return _ket_qua(await ep(conv_id=int(cid), text=str(text)))
+
+    # ---------- nhắn bot mã, nhắn nhóm nhận mã ----------
+    async def gui_zalo(self, conn_id: str, chat: str, text: str, la_nhom: bool) -> Tuple[bool, str]:
+        """Nhắn một tin chữ từ nick vào một chat (bot mã, nhóm nhận mã) qua năng lực gửi của kênh Zalo cá nhân.
+        Tin quay về vòng đọc như tin của chính nick (`human`), nên bot tư vấn coi như chủ đã nhắn ở chat đó."""
+        import channels
+        kq = await channels.gui(KENH, {"id": conn_id, "channel": KENH}, str(chat), str(text), "group" if la_nhom else "private")
+        ok = bool(kq and kq[0])
+        return ok, ("" if ok else str((kq or [None, "không gửi được"])[1] or "không gửi được"))
+
+    def chan_bot_o_chat(self, conn_id: str, chat: str, la_nhom: bool) -> List[str]:
+        """Không cho bot tư vấn khách nào của nick trả lời trong chat này (bot mã, nhóm nhận mã). Trả id bot đã chặn."""
+        import chatbot_store
+        import chatbot_runtime
+        da_chan = []
+        for b in chatbot_store.list_bots():
+            tks = [str(x.get("id") if isinstance(x, dict) else x) for x in (b.get("accounts") or [])]
+            if not any(t == conn_id or t.endswith(":" + conn_id) for t in tks):
+                continue
+            if str(chat) in [str(x) for x in (b.get("blocked") or [])]:
+                continue
+            ok, _loi = chatbot_store.update_bot(b["id"], chatbot_store.allow_patch(b, "group" if la_nhom else "private",
+                                                                                   str(chat), False))
+            if ok:
+                da_chan.append(b["id"])
+                if b["id"] in getattr(chatbot_runtime, "_RUNNING", {}):
+                    chatbot_runtime.start_bot(b["id"])      # bot đang chạy: nạp lại để luật chặn có hiệu lực ngay
+        return da_chan
 
     # ---------- gửi file ----------
     async def gui_tep(self, conn_id: str, chat: str, tep: Path, la_anh: bool) -> Tuple[bool, str]:

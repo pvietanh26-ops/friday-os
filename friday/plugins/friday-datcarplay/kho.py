@@ -37,7 +37,7 @@ O_SUA = ("dong_xe", "nam_xe", "vin", "usb", "ket_qua", "so_tien", "da_thu", "nga
 # Khách anh Đạt thêm tay (khách đã chốt trước khi nối Zalo): chat = "tay:<mã>", không có cuộc chat Zalo.
 TIEN_TO_TAY = "tay:"
 # Ô máy tự điền từ tin khách (sửa tay rồi thì máy không ghi đè).
-O_TU_DIEN = ("dong_xe", "nam_xe", "vin", "usb")
+O_TU_DIEN = ("dong_xe", "nam_xe", "vin", "usb", "sdt")
 
 CAI_DAT_MAC_DINH: Dict[str, Any] = {
     "conn_id": "",              # id kết nối Zalo "Đạt Carplay" (trang Kết nối của FRIDAY)
@@ -55,6 +55,16 @@ CAI_DAT_MAC_DINH: Dict[str, Any] = {
     "ai_tu_tra_loi": True,      # bot của nick tự trả lời khách (anh chốt 27/11/2026); False = AI chỉ soạn nháp
     "tu_soan": True,            # (khi AI chỉ soạn nháp) tự soạn nháp khi khách nhắn
     "tran_nhap_moi_gio": 20,
+    # Bot mã (anh tự tạo mã, 10/12/2026): đủ tên, SĐT, VIN, đời xe là nick Đạt Carplay nhắn cho bot mã, bot mã trả mã,
+    # CRM ghi mã vào hồ sơ và nhắn lên nhóm Zalo nhận mã. Chưa chọn chat bot mã thì không chạy.
+    "bot_ma_chat": "",          # id chat với bot mã (riêng hoặc nhóm)
+    "bot_ma_nhom": False,       # chat bot mã là nhóm
+    "mau_xin_ma": "{vin}",
+    "nhom_nhan_ma": "",         # id nhóm Zalo nhận mã
+    "mau_tra_ma": "Mã kích hoạt cho {ten} - {sdt} - {xe} - VIN {vin}: {ma}",
+    "xin_ma_tu_dong": True,
+    "tran_ma_moi_ngay": 50,     # chặn chạy lố (khách gửi hàng loạt VIN...)
+    "cho_ma_giay": 120,
     "loi_nhac_usb": ("Nhắc khách nhẹ nhàng chuẩn bị một USB định dạng FAT32, dung lượng dưới 64GB để cài, "
                      "hỏi khách đã tìm được chưa. Ngắn gọn, lễ phép."),
 }
@@ -123,8 +133,12 @@ class Kho:
         self._db.executescript(_SCHEMA)
         # Nâng cấp kho cũ: cột số điện thoại (thêm 27/11/2026).
         cot = {r[1] for r in self._db.execute("PRAGMA table_info(khach)").fetchall()}
-        if "sdt" not in cot:
-            self._db.execute("ALTER TABLE khach ADD COLUMN sdt TEXT NOT NULL DEFAULT ''")
+        for ten_cot, kieu in (("sdt", "TEXT NOT NULL DEFAULT ''"), ("ma", "TEXT NOT NULL DEFAULT ''"),
+                              ("ma_tt", "TEXT NOT NULL DEFAULT ''"), ("ma_xin_luc", "REAL"), ("ma_luc", "REAL"),
+                              ("ma_moc", "INTEGER NOT NULL DEFAULT 0"), ("ma_loi", "TEXT NOT NULL DEFAULT ''"),
+                              ("ma_nhom", "INTEGER NOT NULL DEFAULT 0")):
+            if ten_cot not in cot:
+                self._db.execute(f"ALTER TABLE khach ADD COLUMN {ten_cot} {kieu}")
 
     # ---------- tiện ích ----------
     def _q(self, sql: str, args: Iterable = ()) -> List[dict]:
@@ -235,7 +249,8 @@ class Kho:
 
     def dat_cot(self, kid: int, **cot) -> None:
         """Cột nội bộ (không phải ô hồ sơ): an, quet_den, ai_da_soan_cho, lan_nhac_cuoi, so_lan_nhac."""
-        cho_phep = {"an", "quet_den", "ai_da_soan_cho", "lan_nhac_cuoi", "so_lan_nhac"}
+        cho_phep = {"an", "quet_den", "ai_da_soan_cho", "lan_nhac_cuoi", "so_lan_nhac", "ma", "ma_tt", "ma_xin_luc",
+                    "ma_luc", "ma_moc", "ma_loi", "ma_nhom"}
         cot = {k: v for k, v in cot.items() if k in cho_phep}
         if not cot:
             return

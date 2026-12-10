@@ -121,11 +121,11 @@ class TestWeb(unittest.TestCase):
 
     def test_dat_khong_doi_duoc_nick_va_chat_luyen(self):
         r = self.c.post("/ext/friday-datcarplay/api/cai-dat", headers=self.h,
-                        json={"conn_id": "nick-khac", "luyen_chat": "c1", "gia_moi_ma": "300.000", "ai_tu_tra_loi": False})
+                        json={"conn_id": "nick-khac", "bot_ma_chat": "c1", "gia_ban": "800.000", "ai_tu_tra_loi": False})
         self.assertTrue(self.mt.kho.cai_dat()["ai_tu_tra_loi"], "anh Đạt không tự đổi được chế độ bot")
         self.assertEqual(r.status_code, 200)
         cd = self.mt.kho.cai_dat()
-        self.assertEqual((cd["conn_id"], cd["gia_moi_ma"]), (CONN, 300000))
+        self.assertEqual((cd["conn_id"], cd["bot_ma_chat"], cd["gia_ban"]), (CONN, "", 800000))
         r = self.c.post("/ext/friday-datcarplay/api/cai-dat", headers=self.h, json={"link_nhom": "https://lua.com/x"})
         self.assertEqual(r.status_code, 400)
 
@@ -160,6 +160,15 @@ class TestWeb(unittest.TestCase):
         r = self.c.post("/ext/friday-datcarplay/api/luu-khach", headers=self.h,
                         content=b'{"id":1,"ghi_chu":"' + b"x" * 70000 + b'"}')
         self.assertEqual(r.status_code, 400)
+
+    def test_quan_tri_cai_bot_ma_va_chan_bot(self):
+        r = self.qt.post("/ext/friday-datcarplay/qt/cai-dat", json={"bot_ma_chat": "botma", "nhom_nhan_ma": "nhom1",
+                                                                     "mau_xin_ma": "{vin}", "mau_tra_ma": "{ten}: {ma}"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn(("chan_bot", "botma", False), self.mt.cong.goi)
+        self.assertIn(("chan_bot", "nhom1", True), self.mt.cong.goi)
+        self.assertEqual(self.qt.post("/ext/friday-datcarplay/qt/cai-dat", json={"mau_xin_ma": "xin mã"}).status_code, 400)
+        self.assertEqual(self.qt.post("/ext/friday-datcarplay/qt/cai-dat", json={"mau_tra_ma": "xong"}).status_code, 400)
 
     def test_quan_tri_doi_che_do_bot(self):
         r = self.qt.post("/ext/friday-datcarplay/qt/cai-dat", json={"ai_tu_tra_loi": False})

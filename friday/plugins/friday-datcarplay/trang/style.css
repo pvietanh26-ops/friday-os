@@ -207,3 +207,9 @@ form > h3:first-child { margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 .lien-ket { color: var(--xanh); }
+
+/* mã kích hoạt trong hồ sơ */
+.hop-ma { border: 1px solid rgba(52,199,89,.45); background: var(--xanh-nhat); border-radius: var(--bo); padding: 12px; margin-bottom: 12px; }
+.hop-ma .nhan-ma { font-size: 13px; color: var(--xanh); font-weight: 700; }
+.hop-ma .gia-tri-ma { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 18px; font-weight: 700; margin: 6px 0;
+  white-space: pre-wrap; word-break: break-all; user-select: all; }

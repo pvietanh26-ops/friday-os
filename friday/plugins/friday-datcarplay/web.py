@@ -32,9 +32,11 @@ TRAN_THAN = 64 * 1024
 TRAN_TAI_LEN = 101 * 1024 * 1024
 
 # Cài đặt anh Đạt tự đổi được trên trang của mình (nick Zalo, chat anh Luyện, chat bỏ qua: chỉ trang quản trị).
-CAI_DAT_DAT = ("link_nhom", "kieu_ma", "tinh_phi_theo", "gia_moi_ma", "gia_ban", "doanh_thu_theo", "gio_doi_soat",
-               "nhac_sau_gio", "nhac_cach_ngay", "tu_soan", "tran_nhap_moi_gio", "loi_nhac_usb")
-CAI_DAT_QUAN_TRI = ("conn_id", "luyen_chat", "bo_qua_chat", "ai_tu_tra_loi") + CAI_DAT_DAT
+# Anh tự tạo mã từ 10/12/2026: bỏ các ô về anh Luyện (chat, giá mỗi mã, cách tính phí, kiểu mã, giờ đối chiếu).
+CAI_DAT_DAT = ("link_nhom", "gia_ban", "doanh_thu_theo", "nhac_sau_gio", "nhac_cach_ngay", "tu_soan",
+               "tran_nhap_moi_gio", "loi_nhac_usb")
+CAI_DAT_QUAN_TRI = ("conn_id", "bo_qua_chat", "ai_tu_tra_loi", "bot_ma_chat", "bot_ma_nhom", "mau_xin_ma",
+                    "nhom_nhan_ma", "mau_tra_ma", "xin_ma_tu_dong", "tran_ma_moi_ngay", "cho_ma_giay") + CAI_DAT_DAT
 
 
 def kiem_cai_dat(d: dict, cho_phep) -> dict:
@@ -54,13 +56,15 @@ def kiem_cai_dat(d: dict, cho_phep) -> dict:
                     raise LoiKho("Giá phải là số (đồng).")
                 if not 0 <= v <= 1_000_000_000:
                     raise LoiKho("Giá không hợp lệ.")
-        elif k in ("nhac_sau_gio", "nhac_cach_ngay", "tran_nhap_moi_gio"):
+        elif k in ("nhac_sau_gio", "nhac_cach_ngay", "tran_nhap_moi_gio", "tran_ma_moi_ngay", "cho_ma_giay"):
             try:
                 v = int(v)
             except (TypeError, ValueError):
                 raise LoiKho("Giá trị phải là số.")
-            v = max(1, min(v, 720 if k == "nhac_sau_gio" else 60 if k == "nhac_cach_ngay" else 200))
-        elif k in ("tu_soan", "ai_tu_tra_loi"):
+            tran = {"nhac_sau_gio": (1, 720), "nhac_cach_ngay": (1, 60), "tran_nhap_moi_gio": (1, 200),
+                    "tran_ma_moi_ngay": (1, 500), "cho_ma_giay": (30, 1800)}[k]
+            v = max(tran[0], min(v, tran[1]))
+        elif k in ("tu_soan", "ai_tu_tra_loi", "bot_ma_nhom", "xin_ma_tu_dong"):
             v = bool(v)
         elif k == "kieu_ma":
             if v not in KIEU_MA:
@@ -86,7 +90,15 @@ def kiem_cai_dat(d: dict, cho_phep) -> dict:
                 raise LoiKho("Link nhóm phải bắt đầu bằng https://zalo.me/")
         elif k == "loi_nhac_usb":
             v = str(v or "").strip()[:500] or CAI_DAT_MAC_DINH["loi_nhac_usb"]
-        elif k in ("conn_id", "luyen_chat"):
+        elif k == "mau_xin_ma":
+            v = str(v or "").strip()[:500]
+            if "{vin}" not in v:
+                raise LoiKho("Mẫu tin xin mã phải có {vin}.")
+        elif k == "mau_tra_ma":
+            v = str(v or "").strip()[:1000]
+            if "{ma}" not in v:
+                raise LoiKho("Mẫu tin trả mã phải có {ma}.")
+        elif k in ("conn_id", "luyen_chat", "bot_ma_chat", "nhom_nhan_ma"):
             v = str(v or "").strip()[:80]
         elif k == "bo_qua_chat":
             v = [str(x).strip()[:80] for x in (v or []) if str(x).strip()][:100]
@@ -206,6 +218,11 @@ def dang_ky(ctx, lay_nv: Callable, lay_xt: Callable) -> None:
         return lay_nv().luu_khach(d.get("id"), {k: v for k, v in d.items() if k != "id"})
 
     @can_dang_nhap
+    async def xin_lai(request, ten):
+        d = await _than(request)
+        return lay_nv().xin_lai(d.get("id"))
+
+    @can_dang_nhap
     async def them_khach(request, ten):
         return lay_nv().them_khach(await _than(request))
 
@@ -280,6 +297,7 @@ def dang_ky(ctx, lay_nv: Callable, lay_xt: Callable) -> None:
                           ("api/soan", soan, ("POST",)), ("api/gui", gui, ("POST",)),
                           ("api/bo-nhap", bo_nhap, ("POST",)), ("api/gui-media", gui_media, ("POST",)),
                           ("api/che-do", che_do, ("POST",)), ("api/them-khach", them_khach, ("POST",)),
+                          ("api/xin-lai-ma", xin_lai, ("POST",)),
                           ("api/doanh-thu", doanh_thu, ("GET",)), ("api/doi-soat", doi_soat, ("POST",)),
                           ("api/ghep-ma", ghep_ma, ("POST",)), ("api/cai-dat", cai_dat, ("GET", "POST")),
                           ("api/doi-mat-khau", doi_mat_khau, ("POST",))):
@@ -297,21 +315,30 @@ def dang_ky(ctx, lay_nv: Callable, lay_xt: Callable) -> None:
         except Exception as e:      # noqa: BLE001
             nicks, chat_rieng = [], []
             print(f"[friday-datcarplay] đọc nick Zalo lỗi: {type(e).__name__}: {e}")
+        tat_ca_chat = []
         if conn:
             try:
                 chat_rieng = [{"chat": str(c["external_chat_id"]), "ten": str(c.get("title") or "")}
                               for c in nv.cong.ds_chat(conn, 200)]
+                tat_ca_chat = [{"chat": str(c["external_chat_id"]), "ten": str(c.get("title") or ""),
+                                "nhom": c.get("chat_type") == "group"} for c in nv.cong.ds_chat_tat_ca(conn, 300)]
                 bot = nv.cong.bot_cua_tk(conn)
             except Exception as e:      # noqa: BLE001
                 print(f"[friday-datcarplay] đọc chat lỗi: {type(e).__name__}: {e}")
         return {"cai_dat": {k: cd.get(k) for k in CAI_DAT_QUAN_TRI}, "nick": nicks, "chat_rieng": chat_rieng,
+                "tat_ca_chat": tat_ca_chat,
                 "bot": bot, "nguoi_dung": lay_xt().ds_nguoi_dung(), "media": nv.ds_media(), "kieu_ma": KIEU_MA}
 
     @quan_tri
     async def qt_cai_dat(request):
         nv = lay_nv()
         nv.kho.luu_cai_dat(kiem_cai_dat(await _than(request), CAI_DAT_QUAN_TRI))
-        return {"ok": True}
+        # Bot tư vấn khách không được trả lời trong chat bot mã và nhóm nhận mã.
+        try:
+            da_chan = nv.chan_bot_noi_bo()
+        except Exception as e:      # noqa: BLE001
+            return {"ok": True, "canh_bao": f"Đã lưu, nhưng chưa chặn được bot ở chat bot mã/nhóm: {type(e).__name__}"}
+        return {"ok": True, "da_chan": da_chan}
 
     @quan_tri
     async def qt_nguoi_dung(request):

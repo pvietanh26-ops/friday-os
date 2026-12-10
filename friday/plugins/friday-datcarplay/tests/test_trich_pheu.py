@@ -36,6 +36,14 @@ class TestTrich(unittest.TestCase):
         self.assertEqual(trich.tim_usb("mai em đi mua usb"), "dang_tim")
         self.assertEqual(trich.tim_usb("ok bác"), "")
 
+    def test_sdt(self):
+        self.assertEqual(trich.tim_sdt("sđt em 0912 345 678 nhé"), "0912345678")
+        self.assertEqual(trich.tim_sdt("+84 912.345.678"), "0912345678")
+        self.assertEqual(trich.tim_sdt("0387654321"), "0387654321")
+        self.assertEqual(trich.tim_sdt("VIN JM7BN327101234567"), "")
+        self.assertEqual(trich.tim_sdt("số tk 01234567890123"), "")
+        self.assertEqual(trich.tim_sdt("0212345678"), "", "đầu số bàn không nhận")
+
     def test_lan_tan(self):
         self.assertTrue(trich.lan_tan("cài vào có sao không bác, có mất zin không"))
         self.assertFalse(trich.lan_tan("cx5 2018 ạ"))

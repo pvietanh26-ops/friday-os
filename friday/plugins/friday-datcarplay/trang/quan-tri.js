@@ -53,8 +53,27 @@
     const nick = el("select", {}, el("option", { value: "" }, "Chọn nick Zalo…"),
       nickDs.map((n) => el("option", { value: n.id, selected: cd.conn_id === n.id ? "selected" : null },
         n.label + (n.theo_doi ? "" : " (chưa bật ghi hội thoại)"))));
-    const luyen = el("select", {}, el("option", { value: "" }, "Chưa chọn"),
-      d.chat_rieng.map((c) => el("option", { value: c.chat, selected: cd.luyen_chat === c.chat ? "selected" : null }, c.ten || c.chat)));
+    // Bot mã: chat để nick nhắn VIN và nhận mã; nhóm Zalo nhận mã.
+    const tatCa = d.tat_ca_chat || [];
+    const nhanChat = (c) => (c.ten || c.chat) + (c.nhom ? " (nhóm)" : "");
+    const botMa = el("select", {}, el("option", { value: "" }, "Chưa chọn (chưa tự xin mã)"),
+      tatCa.map((c) => el("option", { value: c.chat, selected: cd.bot_ma_chat === c.chat ? "selected" : null }, nhanChat(c))));
+    const nhomMa = el("select", {}, el("option", { value: "" }, "Chưa chọn"),
+      tatCa.filter((c) => c.nhom).map((c) => el("option", { value: c.chat, selected: cd.nhom_nhan_ma === c.chat ? "selected" : null }, nhanChat(c))));
+    const mauXin = el("input", { type: "text", value: cd.mau_xin_ma || "{vin}" });
+    const mauTra = el("textarea", { rows: "2", value: cd.mau_tra_ma || "" });
+    const tuXin = el("input", { type: "checkbox", checked: cd.xin_ma_tu_dong !== false });
+    const tranMa = el("input", { type: "number", min: "1", max: "500", value: String(cd.tran_ma_moi_ngay || 50) });
+    const choMa = el("input", { type: "number", min: "30", max: "1800", value: String(cd.cho_ma_giay || 120) });
+    const luuMa = el("button", { class: "nut nut-chinh", onclick: async () => {
+      const c = tatCa.find((x) => x.chat === botMa.value);
+      try {
+        const r = await goi("qt/cai-dat", { method: "POST", body: { bot_ma_chat: botMa.value, bot_ma_nhom: !!(c && c.nhom),
+          nhom_nhan_ma: nhomMa.value, mau_xin_ma: mauXin.value, mau_tra_ma: mauTra.value, xin_ma_tu_dong: tuXin.checked,
+          tran_ma_moi_ngay: tranMa.value, cho_ma_giay: choMa.value } });
+        bao(r.canh_bao || "Đã lưu. Bot tư vấn không trả lời trong chat bot mã và nhóm nhận mã."); ve();
+      } catch (e) { bao(e.message, true); }
+    } }, "Lưu");
     const boQua = new Set(cd.bo_qua_chat || []);
     const dsBoQua = el("div", { class: "khung-cuon" },
       d.chat_rieng.length ? d.chat_rieng.map((c) => el("label", { class: "hop-kiem" },
@@ -63,7 +82,7 @@
         : el("p", { class: "phu", text: "Chọn nick và lưu trước, danh sách chat sẽ hiện ở đây." }));
     const tuTraLoi = el("input", { type: "checkbox", checked: cd.ai_tu_tra_loi !== false });
     const luuNoi = el("button", { class: "nut nut-chinh", onclick: async () => {
-      try { await goi("qt/cai-dat", { method: "POST", body: { conn_id: nick.value, luyen_chat: luyen.value, bo_qua_chat: [...boQua], ai_tu_tra_loi: tuTraLoi.checked } }); bao("Đã lưu."); ve(); }
+      try { await goi("qt/cai-dat", { method: "POST", body: { conn_id: nick.value, bo_qua_chat: [...boQua], ai_tu_tra_loi: tuTraLoi.checked } }); bao("Đã lưu."); ve(); }
       catch (e) { bao(e.message, true); }
     } }, "Lưu");
 
@@ -89,12 +108,20 @@
       el("p", { class: "chu-phu" }, "Trang CRM: ", el("a", { href: BASE, target: "_blank", rel: "noopener", class: "lien-ket", text: linkTrang }),
         " ", el("a", { href: BASE, target: "_blank", rel: "noopener", class: "nut nut-nho nut-chinh" }, "Mở trang CRM"),
         ". Anh và anh Đạt đăng nhập bằng tài khoản ở mục 3."),
-      muc("1. Nick Zalo và chat anh Luyện", "Nick là nick Zalo cá nhân của anh Đạt đã nối ở trang Kết nối của FRIDAY.",
+      muc("1. Nick Zalo", "Nick là nick Zalo cá nhân của anh Đạt đã nối ở trang Kết nối của FRIDAY.",
         el("label", { class: "o" }, el("span", { text: "Nick Zalo" }), nick),
-        el("label", { class: "o" }, el("span", { text: "Chat riêng với anh Luyện (để đếm mã)" }), luyen),
         el("div", { class: "o" }, el("span", { text: "Chat không phải khách (người nhà, bạn bè): CRM bỏ qua" }), dsBoQua),
         el("label", { class: "hop-kiem" }, tuTraLoi, "Bot tự trả lời khách (bỏ tick: AI chỉ soạn nháp, anh Đạt bấm gửi)"),
         luuNoi),
+      muc("Bot mã", "Đủ tên, số điện thoại, VIN, đời xe là nick tự nhắn cho bot mã (mỗi lần một VIN), nhận mã, ghi vào hồ sơ khách và nhắn lên nhóm nhận mã.",
+        el("label", { class: "o" }, el("span", { text: "Chat với bot mã" }), botMa),
+        el("label", { class: "o" }, el("span", { text: "Mẫu tin xin mã (bắt buộc có {vin}; dùng được {ten} {sdt} {dong_xe} {nam_xe} {xe})" }), mauXin),
+        el("label", { class: "o" }, el("span", { text: "Nhóm Zalo nhận mã" }), nhomMa),
+        el("label", { class: "o" }, el("span", { text: "Mẫu tin trả mã lên nhóm (bắt buộc có {ma})" }), mauTra),
+        el("label", { class: "hop-kiem" }, tuXin, "Tự xin mã khi khách đủ thông tin"),
+        el("div", { class: "hang" }, el("label", { class: "o" }, el("span", { text: "Tối đa mã mỗi ngày" }), tranMa),
+          el("label", { class: "o" }, el("span", { text: "Chờ bot mã trả lời (giây)" }), choMa)),
+        luuMa),
       muc("2. Bot của nick", cd.ai_tu_tra_loi === false ? "Chế độ AI chỉ soạn nháp: bot chỉ cần có, nên TẮT." : "Chế độ bot tự trả lời: bot phải BẬT. CRM gợi ý bước kế tiếp của từng khách cho bot.",
         d.bot.length ? el("table", { class: "bang" }, el("tbody", {}, d.bot.map((b) => el("tr", {},
           el("td", { text: b.name }), el("td", { text: b.enabled ? "Đang bật" : "Tắt" }), el("td", { text: b.muc_quyen || "" }), el("td", { text: b.brain || "" })))))
