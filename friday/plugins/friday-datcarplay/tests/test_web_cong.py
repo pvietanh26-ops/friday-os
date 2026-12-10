@@ -167,6 +167,7 @@ class TestWeb(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertIn(("chan_bot", "botma", False), self.mt.cong.goi)
         self.assertIn(("chan_bot", "nhom1", True), self.mt.cong.goi)
+        self.assertGreater(self.mt.kho.cai_dat()["xin_ma_tu_luc"], 0, "mới bật bot mã thì ghi mốc thời gian")
         self.assertEqual(self.qt.post("/ext/friday-datcarplay/qt/cai-dat", json={"mau_xin_ma": "xin mã"}).status_code, 400)
         self.assertEqual(self.qt.post("/ext/friday-datcarplay/qt/cai-dat", json={"mau_tra_ma": "xong"}).status_code, 400)
 

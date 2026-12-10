@@ -413,7 +413,7 @@ class TestXinMa(unittest.TestCase):
         self.chay()
         self.assertEqual(len(self.gui("botma")), 2)
         with self.assertRaises(kho_mod.LoiKho):
-            self.nv.xin_lai(1)          # đang xin, không phải lỗi
+            self.nv.xin_lai(1)          # đang xin
 
     def test_gui_loi_khong_thu_lai(self):
         self.cong.loi_gui = "mất kết nối"
@@ -453,6 +453,17 @@ class TestXinMa(unittest.TestCase):
         self.tra("MA9")
         self.chay()
         self.assertEqual(self.nv.chat(d["id"])["khach"]["ma"], "MA9")
+
+    def test_moi_bat_bot_ma_khong_xin_cho_khach_cu(self):
+        self.kho.luu_cai_dat({"xin_ma_tu_luc": self.mt.dong.t + 10})     # bật bot mã SAU khi khách đã đủ thông tin
+        self.du(1, self.VIN1)
+        self.chay()
+        self.assertEqual(self.gui("botma"), [], "khách cũ không bị xin hàng loạt")
+        self.nv.xin_lai(1)                                                # anh Đạt bấm "Xin mã"
+        self.mt.dong.t += 20
+        self.nv.xin_lai(1)
+        self.chay()
+        self.assertEqual(len(self.gui("botma")), 1)
 
     def test_chan_bot_o_chat_noi_bo(self):
         self.assertEqual(self.nv.chan_bot_noi_bo(), ["bot_x", "bot_x"])

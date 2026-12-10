@@ -65,6 +65,7 @@ CAI_DAT_MAC_DINH: Dict[str, Any] = {
     "xin_ma_tu_dong": True,
     "tran_ma_moi_ngay": 50,     # chặn chạy lố (khách gửi hàng loạt VIN...)
     "cho_ma_giay": 120,
+    "xin_ma_tu_luc": 0,         # lúc anh bật bot mã: chỉ tự xin cho khách có hoạt động từ lúc này (không xin hàng loạt khách cũ)
     "loi_nhac_usb": ("Nhắc khách nhẹ nhàng chuẩn bị một USB định dạng FAT32, dung lượng dưới 64GB để cài, "
                      "hỏi khách đã tìm được chưa. Ngắn gọn, lễ phép."),
 }
