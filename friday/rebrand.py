@@ -30,7 +30,9 @@ SAFE_JAVIS = re.compile(r"(?<![/\\\-_.\w])Javis(?![/\\\-_:\w]|\.\w| Core)")
 # - image_gen.py: nhan tac gia goc gan vao anh (ton trong ghi cong tac gia).
 # - transcript_fix.py, nghe_sua.py: luat sua loi nghe "Jarvis -> Javis" cua giong noi; doi tran
 #   lan se thanh "Jarvis OS -> FRIDAY OS" (sai). Goi giong bang ten Friday lam rieng sau.
-SKIP_FILES = {"image_gen.py", "transcript_fix.py", "nghe_sua.py"}
+# - claude_sdk_engine.py: tac gia khoa file nay bang ma bam (bang chung kiem dinh native, PROFILE_SOURCES);
+#   doi mot chu la 3 bai kiem thu do va che do Claude native tren Windows tu choi chay (11/12/2026).
+SKIP_FILES = {"image_gen.py", "transcript_fix.py", "nghe_sua.py", "claude_sdk_engine.py"}
 
 # (mau, thay bang) - thu tu quan trong: cum dai truoc, tu don sau.
 RULES_UI = [
@@ -283,8 +285,17 @@ PATCHES = [
     # Ghi cong dung: ban goc ghi "by Javis Foundation", qua buoc doi ten thanh "by Friday Foundation" la sai tac gia.
     ("dashboard/index.html",
      'rel="noopener">by Friday Foundation</a>',
-     'rel="noopener">dựa trên JavisOS</a>',
+     'rel="noopener" data-i18n="rail.based_on">dựa trên JavisOS</a>',
      "ghi cong tac gia goc o chan thanh ben"),
+    # Chu "dua tren JavisOS" di qua tu dien (test_i18n doi moi chu tieng Viet trong index.html co data-i18n).
+    ("dashboard/i18n/vi.json",
+     '  "page.share.label": "Link chia sẻ",\n',
+     '  "page.share.label": "Link chia sẻ",\n  "page.crm_datcarplay.label": "CRM Đạt",\n  "rail.based_on": "dựa trên JavisOS",\n',
+     "tu dien: nhan CRM Dat va dong ghi cong tac gia goc"),
+    ("dashboard/i18n/en.json",
+     '  "page.share.label": "Share links",\n',
+     '  "page.share.label": "Share links",\n  "page.crm_datcarplay.label": "DatCarPlay CRM",\n  "rail.based_on": "based on JavisOS",\n',
+     "tu dien: nhan CRM Dat va dong ghi cong tac gia goc (en)"),
     # O nhap: Friday xung "em", cau goi y khong dung "toi" nua.
     ("dashboard/i18n/vi.json",
      '"bar.input_ph": "Bạn muốn tôi làm điều gì?",',
@@ -377,9 +388,27 @@ PATCHES = [
      '    "packs", "logs", "account", "usage", "logins", "pet", "share",\n'
      '  ].map(id => ({ id, icon: ICON[id], get label() { return t(`page.${id}.label`); } }));\n'
      '  // FRIDAY OS (27/11/2026): loi vao CRM DatCarPlay, mo tab moi. Muc co launch() nen go() khong doi trang.\n'
-     '  RAIL_ITEMS.push({ id: "crm_datcarplay", icon: ICON.conversations, label: "CRM Đạt",\n'
+     '  RAIL_ITEMS.push({ id: "crm_datcarplay", icon: ICON.conversations, get label() { return t("page.crm_datcarplay.label"); },\n'
      '    launch() { window.open("/ext/friday-datcarplay/", "_blank", "noopener"); } });\n',
      "thanh ben: muc CRM DatCarPlay"),
+    # CI (.github/workflows/ci.yml) cua ban goc gia dinh nhanh chinh ten "main" va moi PR them file changelog.d/.
+    # FRIDAY dung nhanh "friday" va ghi thay doi trong friday/README.md, nen job Changelog luon do
+    # ("couldn't find remote ref main"), moi PR tu 26/11 den 10/12/2026 deu bao loi. Anh chon sua 11/12/2026.
+    (".github/workflows/ci.yml",
+     "    branches: [ main, 'claude/**' ]\n",
+     "    # FRIDAY OS: nhanh chinh cua FRIDAY la friday\n    branches: [ main, friday, 'claude/**' ]\n",
+     "CI chay khi gop vao nhanh friday"),
+    (".github/workflows/ci.yml",
+     "  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n",
+     "  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/friday' }}\n",
+     "CI khong huy luot kiem cua nhanh friday"),
+    (".github/workflows/ci.yml",
+     '          if [ "$GITHUB_REF" = "refs/heads/main" ]; then echo "main: nothing to check"; exit 0; fi\n',
+     '          if [ "$GITHUB_REF" = "refs/heads/main" ]; then echo "main: nothing to check"; exit 0; fi\n'
+     '          # FRIDAY OS: khong co nhanh main, khong dung changelog.d (ghi thay doi o friday/README.md).\n'
+     '          if [ "$GITHUB_REF" = "refs/heads/friday" ] || [ "$GITHUB_BASE_REF" = "friday" ]; then\n'
+     '            echo "FRIDAY OS: bo kiem changelog.d"; exit 0; fi\n',
+     "CI bo kiem changelog.d tren nhanh friday"),
     ("dashboard/console.js",
      'ids: ["workspace", "teams", "conversations", "skills", "plugins", "terminal"] },',
      'ids: ["workspace", "teams", "conversations", "crm_datcarplay", "skills", "plugins", "terminal"] },',

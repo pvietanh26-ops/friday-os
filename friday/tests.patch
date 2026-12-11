@@ -1,5 +1,32 @@
+diff --git a/tests/fixtures/context_compiler_contract.json b/tests/fixtures/context_compiler_contract.json
+index 60ba6d5..194ea24 100644
+--- a/tests/fixtures/context_compiler_contract.json
++++ b/tests/fixtures/context_compiler_contract.json
+@@ -7,7 +7,7 @@
+     "openai-oauth"
+   ],
+   "required_terms": [
+-    "Bạn là Javis",
++    "Bạn là Friday",
+     "Không bịa capability",
+     "Dữ liệu live",
+     "Memory chỉ là nguồn tham khảo",
+diff --git a/tests/js/test_i18n.mjs b/tests/js/test_i18n.mjs
+index 274373a..53e084c 100644
+--- a/tests/js/test_i18n.mjs
++++ b/tests/js/test_i18n.mjs
+@@ -219,6 +219,9 @@ for (const [ten, o] of [["vi.json", vi], ["en.json", en]]) {
+ const NGOAI_LE_DU_LIEU = {
+   "app.js": { tran: 12, vi_sao: "khối ngữ cảnh gửi cho AI (file đính kèm, FILE ĐANG MỞ) và tiền tố để bóc chúng khỏi bong bóng" },
+   "chat-slash.js": { tran: 5, vi_sao: "lời dặn dùng skill gửi cho AI, và gập dấu tên skill" },
++  // FRIDAY OS: màn chào chép từ friday/brand/dashboard/, tự mang cả bản Việt (VI) lẫn bản Anh (EN) và chọn theo
++  // ngôn ngữ trang, nên chữ Việt ở đây là một nửa của từ điển riêng chứ không phải chữ quên dịch.
++  "friday-welcome.js": { tran: 6, vi_sao: "màn chào FRIDAY tự mang từ điển Việt và Anh riêng, chọn theo ngôn ngữ trang" },
+   "console.js": { tran: 8, vi_sao: "từ khoá xếp loại nhật ký thay đổi, đơn vị thời gian người dùng gõ, tên danh mục làm khoá lọc, gập dấu" },
+   "packs.js": { tran: 11, vi_sao: "tên nhóm của kho gói là khoá lọc data-kho-nhom, nhãn hiện ra đã dịch qua tw()" },
+   "ui-context.js": { tran: 4, vi_sao: "khối [NGỮ CẢNH GIAO DIỆN: ...] gửi cho AI, server đọc đúng các nhãn này" },
 diff --git a/tests/js/test_linh_vat.js b/tests/js/test_linh_vat.js
-index c459a1b0..45bda40e 100644
+index c459a1b..45bda40 100644
 --- a/tests/js/test_linh_vat.js
 +++ b/tests/js/test_linh_vat.js
 @@ -112,9 +112,9 @@ check("tắt dấu ấn thì trả lại thẻ <img> nguyên bản", /o\.innerHT
@@ -15,7 +42,7 @@ index c459a1b0..45bda40e 100644
    /\.rail\.collapsed \.rail-brand-text \{ display: none; \}/.test(railCss));
  // Quầng sáng cam phải ở ô DẤU ẤN chứ không ở cả khối: filter của cha ăn xuống cả cây con và
 diff --git a/tests/js/test_pet_cam_xuc.js b/tests/js/test_pet_cam_xuc.js
-index d82f354a..c968d2d2 100644
+index d82f354..c968d2d 100644
 --- a/tests/js/test_pet_cam_xuc.js
 +++ b/tests/js/test_pet_cam_xuc.js
 @@ -53,7 +53,7 @@ const doc = {
@@ -28,7 +55,7 @@ index d82f354a..c968d2d2 100644
    function () {}, function () { this.append = () => {}; }, henGio, () => {});
  const P = win.JavisPet;
 diff --git a/tests/js/test_pet_huong_liec.js b/tests/js/test_pet_huong_liec.js
-index cf1ab122..f4adb219 100644
+index cf1ab12..f4adb21 100644
 --- a/tests/js/test_pet_huong_liec.js
 +++ b/tests/js/test_pet_huong_liec.js
 @@ -59,7 +59,7 @@ global.document = {
@@ -41,7 +68,7 @@ index cf1ab122..f4adb219 100644
  global.requestAnimationFrame = window.requestAnimationFrame;
  global.cancelAnimationFrame = window.cancelAnimationFrame;
 diff --git a/tests/js/test_pet_mat_dang_nghi.js b/tests/js/test_pet_mat_dang_nghi.js
-index 89e37461..3bd0eaf8 100644
+index 89e3746..3bd0eaf 100644
 --- a/tests/js/test_pet_mat_dang_nghi.js
 +++ b/tests/js/test_pet_mat_dang_nghi.js
 @@ -66,7 +66,7 @@ global.document = {
@@ -54,7 +81,7 @@ index 89e37461..3bd0eaf8 100644
  global.requestAnimationFrame = window.requestAnimationFrame;
  global.cancelAnimationFrame = window.cancelAnimationFrame;
 diff --git a/tests/js/test_pet_menu.js b/tests/js/test_pet_menu.js
-index 78bc8319..4be921f9 100644
+index 78bc831..4be921f 100644
 --- a/tests/js/test_pet_menu.js
 +++ b/tests/js/test_pet_menu.js
 @@ -162,7 +162,7 @@ check("the module exposes JavisPetMenu", !!(PM && PM.renderSettings && PM.menuEn
@@ -67,7 +94,7 @@ index 78bc8319..4be921f9 100644
    const pickBtn = (id) => ({ disabled: false, getAttribute: () => id });
    pick.listeners.click[0]({ target: { closest: (s) => (s === "[data-pm-pick]" ? pickBtn("teams") : null) } });
 diff --git a/tests/js/test_pet_nghi_yen.js b/tests/js/test_pet_nghi_yen.js
-index 73f098dc..2a70529e 100644
+index 73f098d..2a70529 100644
 --- a/tests/js/test_pet_nghi_yen.js
 +++ b/tests/js/test_pet_nghi_yen.js
 @@ -52,7 +52,7 @@ global.document = {
@@ -80,7 +107,7 @@ index 73f098dc..2a70529e 100644
  global.requestAnimationFrame = window.requestAnimationFrame;
  global.cancelAnimationFrame = window.cancelAnimationFrame;
 diff --git a/tests/js/test_tab_model_local.js b/tests/js/test_tab_model_local.js
-index 5506fb6b..edd9da05 100644
+index 5506fb6..edd9da0 100644
 --- a/tests/js/test_tab_model_local.js
 +++ b/tests/js/test_tab_model_local.js
 @@ -131,8 +131,8 @@ check("nói thẳng VPS chạy model local sẽ chậm",
@@ -95,7 +122,7 @@ index 5506fb6b..edd9da05 100644
  // /api/show. Đoán qua tên ở giao diện trượt đúng những cái phổ biến nhất (all-minilm, bge-m3).
  check("giao diện đọc cờ của server chứ không tự đoán",
 diff --git a/tests/js/test_tasks_stats_0428.js b/tests/js/test_tasks_stats_0428.js
-index abac9ff9..60a03832 100644
+index abac9ff..60a0383 100644
 --- a/tests/js/test_tasks_stats_0428.js
 +++ b/tests/js/test_tasks_stats_0428.js
 @@ -1,5 +1,5 @@
@@ -139,7 +166,7 @@ index abac9ff9..60a03832 100644
    check("every stats string in both languages", [...keys].every((k) => vi[k] && en[k]), [...keys].filter((k) => !vi[k] || !en[k]).join(","));
    check("no long dashes in them", [...keys].every((k) => !/[–—]/.test(vi[k] + en[k])));
 diff --git a/tests/js/test_the_viec_nen.js b/tests/js/test_the_viec_nen.js
-index dc2dde74..8ea59248 100644
+index dc2dde7..8ea5924 100644
 --- a/tests/js/test_the_viec_nen.js
 +++ b/tests/js/test_the_viec_nen.js
 @@ -74,9 +74,9 @@ check("tên việc được escape", m._bubble._html.indexOf("<b>tên</b>") ===
@@ -156,7 +183,7 @@ index dc2dde74..8ea59248 100644
  // ---- 3. ve: dòng đã giao (giọng nói) nằm DƯỚI bong bóng, không biến bong bóng thành thẻ ----
  m = msgGia("Ừ, để xem ngay.");
 diff --git a/tests/js/test_theme_schedule.js b/tests/js/test_theme_schedule.js
-index e4fcbed6..ab988d75 100644
+index e4fcbed..ab988d7 100644
 --- a/tests/js/test_theme_schedule.js
 +++ b/tests/js/test_theme_schedule.js
 @@ -89,7 +89,7 @@ const at = (h, m) => new Date(2026, 9, 4, h, m || 0).getTime();
@@ -168,8 +195,23 @@ index e4fcbed6..ab988d75 100644
    b.T.setMode("bogus");
    check("unknown mode falls back to Auto", b.store["javis.theme"] === "auto" && b.light());
  }
+diff --git a/tests/python/test_agy_dan_ma_tu_terminal.py b/tests/python/test_agy_dan_ma_tu_terminal.py
+index 41477e6..43e3c42 100644
+--- a/tests/python/test_agy_dan_ma_tu_terminal.py
++++ b/tests/python/test_agy_dan_ma_tu_terminal.py
+@@ -106,8 +106,8 @@ finally:
+ hd = antigravity_cli.login_huong_dan()
+ check("hướng dẫn nói phải DÁN địa chỉ ngược vào terminal", "dán" in hd["ghi_chu"].lower())
+ check("nói trước rằng localhost báo lỗi là bước ĐÚNG", "localhost" in hd["ghi_chu"].lower())
+-check("vẫn giữ lời cảnh báo đăng nhập đúng user (trang Code trong Javis)",
+-      "NGAY TRONG Javis" in hd["ghi_chu"] and "root" in hd["ghi_chu"])
++check("vẫn giữ lời cảnh báo đăng nhập đúng user (trang Code trong Friday)",
++      "NGAY TRONG Friday" in hd["ghi_chu"] and "root" in hd["ghi_chu"])
+ check("có đường cứu hộ bằng curl cho bản agy cũ",
+       "curl" in (hd.get("cuu_ho") or ""))
+ 
 diff --git a/tests/python/test_cai_go_goi.py b/tests/python/test_cai_go_goi.py
-index dfc67508..828f55bf 100644
+index dfc6750..828f55b 100644
 --- a/tests/python/test_cai_go_goi.py
 +++ b/tests/python/test_cai_go_goi.py
 @@ -199,7 +199,7 @@ with tempfile.TemporaryDirectory() as td:
@@ -191,7 +233,7 @@ index dfc67508..828f55bf 100644
  src_c = (DASHBOARD / "console.js").read_text(encoding="utf-8")
  check("trang Gói đăng ký trong rail", '"packs"' in src_c and "JavisPacks" in src_c)
 diff --git a/tests/python/test_engine_ngang_quyen.py b/tests/python/test_engine_ngang_quyen.py
-index 5472114a..7c1b9fb4 100644
+index 5472114..7c1b9fb 100644
 --- a/tests/python/test_engine_ngang_quyen.py
 +++ b/tests/python/test_engine_ngang_quyen.py
 @@ -123,12 +123,12 @@ for name, text in (("system prompt (CLAUDE.md)", CLAUDE_MD),
@@ -211,8 +253,63 @@ index 5472114a..7c1b9fb4 100644
  
  # Gemini từng bị sót khỏi MCP_PROVIDERS nên trang Kết nối báo nhầm "chưa hỗ trợ gọi công cụ"
  # dù _api_stream_mcp đã phục vụ nó. Danh sách trên UI phải khớp danh sách thật ở server.
+diff --git a/tests/python/test_improvement_query_dispatch.py b/tests/python/test_improvement_query_dispatch.py
+index 108be46..04bece8 100644
+--- a/tests/python/test_improvement_query_dispatch.py
++++ b/tests/python/test_improvement_query_dispatch.py
+@@ -56,6 +56,32 @@ def expected(prompt=PROMPT, effort="medium"):
+             "prompt_hash": sha(prompt), "cwd": CWD, "tools": list(TOOLS)}
+ 
+ 
++# The options the SDK116 grammar reads as an option token followed by a value token.
++SDK116_VALUE_FLAGS = ("--system-prompt", "--tools", "--allowedTools", "--model", "--permission-prompt-tool",
++                      "--permission-mode", "--settings", "--mcp-config", "--effort")
++
++
++def sdk116_shape(argv):
++    """The SDK's argv in the SDK116 layout the validator reads.
++
++    The native path runs only on SDK 0.2.116 and refuses any other version (native_sdk_version_drift), but the
++    installed SDK floats on 0.2.x. From 0.2.190 an option and its value go out as one `--flag=value` argument
++    instead of two. Splitting that back is the identity on SDK116's own argv, so these tests keep checking that
++    the profile's options say the right prompt, tools, model, effort, settings and MCP config on either SDK.
++    `--setting-sources=` stays as it is: it is a single argument in SDK116 too.
++    """
++    shaped, values = [], iter(argv)
++    for arg in values:
++        flag, eq, value = arg.partition("=")
++        if arg in SDK116_VALUE_FLAGS:
++            shaped += [arg, next(values)]
++        elif eq and flag in SDK116_VALUE_FLAGS:
++            shaped += [flag, value]
++        else:
++            shaped.append(arg)
++    return shaped
++
++
+ def replace_flag(argv, flag, value):
+     changed = list(argv)
+     changed[changed.index(flag) + 1] = value
+@@ -82,7 +108,7 @@ class QueryDispatchTests(unittest.TestCase):
+             options = profile.options(SimpleNamespace(session_id=None, cwd=CWD, _on_stderr=lambda _: None))
+             options = replace(options, permission_prompt_tool_name='stdio')
+             transport = SubprocessCLITransport(prompt='', options=options)
+-            args = transport._build_command()
++            args = sdk116_shape(transport._build_command())
+             pin = expected(effort=effort) | {'version': 2, 'tool_policy': 'fixture_only', 'tools': TOOLS[:1]}
+             with self.subTest(effort=effort):
+                 result = self.validate(args, expected=pin)
+@@ -147,7 +173,7 @@ class QueryDispatchTests(unittest.TestCase):
+                             patch.object(SubprocessCLITransport, "connect", side_effect=AssertionError("Connect forbidden")), \
+                             patch("anyio.open_process", side_effect=AssertionError("Process forbidden")):
+                         transport = SubprocessCLITransport(prompt="", options=options)
+-                        argv = transport._build_command()
++                        argv = sdk116_shape(transport._build_command())
+                         result = self.validate(argv, expected=expected(options.system_prompt, effort))
+                     self.assertEqual(result["prompt_hash"], sha(trial_system_prompt(value)))
+                     self.assertEqual(result["reasoning"], effort)
 diff --git a/tests/python/test_loi_go_duoc.py b/tests/python/test_loi_go_duoc.py
-index 5f66b26b..9fe4436c 100644
+index 5f66b26..9fe4436 100644
 --- a/tests/python/test_loi_go_duoc.py
 +++ b/tests/python/test_loi_go_duoc.py
 @@ -1,11 +1,11 @@
@@ -268,7 +365,7 @@ index 5f66b26b..9fe4436c 100644
  # Lỗi THẬT ở bản dựng đầu: khoá loại gõ "connector" số ít trong khi `core_off.LOAI` là
  # "connectors" số nhiều. `da_go` trả rỗng hoàn toàn im lặng, nên MỌI connector mãi mãi hiện là
 diff --git a/tests/python/test_muc_dung_moi.py b/tests/python/test_muc_dung_moi.py
-index 3f3a71f5..586894e3 100644
+index 3f3a71f..586894e 100644
 --- a/tests/python/test_muc_dung_moi.py
 +++ b/tests/python/test_muc_dung_moi.py
 @@ -533,8 +533,8 @@ check("CANARY: thông báo tan sau khi hiện, không dính lại mãi",
@@ -282,8 +379,86 @@ index 3f3a71f5..586894e3 100644
  
  # Việc nền chạy bằng API key phải ghi mức dùng, không thì trần tiền không thấy chính khoản
  # chi mà nó sinh ra để chặn.
+diff --git a/tests/python/test_raw_system_prompt_file.py b/tests/python/test_raw_system_prompt_file.py
+index 32003ae..a093a22 100644
+--- a/tests/python/test_raw_system_prompt_file.py
++++ b/tests/python/test_raw_system_prompt_file.py
+@@ -60,8 +60,19 @@ t._cli_path = t._cli_path or "claude"
+ cmd = t._build_command()
+ longest = max(len(str(a).encode("utf-8")) for a in cmd)
+ check("no argv entry crosses MAX_ARG_STRLEN", longest < MAX_ARG_STRLEN, longest)
+-check("command uses --system-prompt-file", "--system-prompt-file" in cmd)
+-check("command does not inline the prompt", big not in cmd)
++# SDK 0.2.190 sends an option and its value as one `--flag=value` argument; earlier ones as two. Either form names
++# the same file, so the check reads both, and the prompt must not sit inside any argument in either form.
++def _value_of(flag):
++    for i, a in enumerate(cmd):
++        if a == flag and i + 1 < len(cmd):
++            return cmd[i + 1]
++        if str(a).startswith(flag + "="):
++            return str(a)[len(flag) + 1:]
++    return None
++
++
++check("command uses --system-prompt-file", _value_of("--system-prompt-file") == path, _value_of("--system-prompt-file"))
++check("command does not inline the prompt", not any(big in str(a) for a in cmd))
+ 
+ cli._cleanup_tmp()
+ check("cleanup removes the temp file", not os.path.exists(path))
+diff --git a/tests/python/test_tao_file_tu_chat.py b/tests/python/test_tao_file_tu_chat.py
+index 3f795cc..c067d58 100644
+--- a/tests/python/test_tao_file_tu_chat.py
++++ b/tests/python/test_tao_file_tu_chat.py
+@@ -194,7 +194,7 @@ check("engine: id chết bị bỏ ngay trong vòng đọc sự kiện",
+       (ROOT / "server" / "claude_sdk_engine.py").read_text(encoding="utf-8"))
+ check("dashboard: mất mạch thì mồi lại từ kho phiên (cùng cách Codex)",
+       "_resume_failed = await _consume_claude(" in MAIN
+-      and "Javis đang khôi phục ngữ cảnh từ lịch sử đã lưu" in MAIN)
++      and "Friday đang khôi phục ngữ cảnh từ lịch sử đã lưu" in MAIN)
+ check("telegram: mất mạch thì mồi lại", "_rf = await _chay_claude(_cli_prompt)" in MAIN)
+ 
+ # ============================================================
+diff --git a/tests/python/test_team_core_dispatch.py b/tests/python/test_team_core_dispatch.py
+index 5890629..86827f1 100644
+--- a/tests/python/test_team_core_dispatch.py
++++ b/tests/python/test_team_core_dispatch.py
+@@ -200,7 +200,7 @@ check("kênh hỏng: không đánh dấu đã báo", asyncio.run(api.core_report
+ REPORT_OK[0] = True
+ SENT.clear()
+ n = asyncio.run(api.core_reports())
+-check("chờ chủ quyết: báo về, nói rõ Javis không tự duyệt", n == 1 and "Javis không tự duyệt" in SENT[0]["text"]
++check("chờ chủ quyết: báo về, nói rõ Friday không tự duyệt", n == 1 and "Friday không tự duyệt" in SENT[0]["text"]
+       and "cần chủ duyệt đăng bài" in SENT[0]["text"], SENT)
+ check("cổng duyệt vẫn là của chủ: việc vẫn bị chặn sau khi báo", store.get_task(t2["id"])["status"] == "team_blocked")
+ check("việc còn chờ chủ: vẫn theo dõi tiếp", any(t["id"] == t2["id"] for t in store.team_core_watch()))
+diff --git a/tests/python/test_telegram_agent.py b/tests/python/test_telegram_agent.py
+index 9d3fff7..373487b 100644
+--- a/tests/python/test_telegram_agent.py
++++ b/tests/python/test_telegram_agent.py
+@@ -222,7 +222,7 @@ _k = OWNER + "@test-tham-dinh-vien"
+ check("/reset also starts the agent conversation over", not main._TG_SID_MAP.get(_k)
+       and main._tg_session(_k).get("sid") is None)
+ res = command("agent", "off")
+-check("/agent off: back to Javis", OWNER not in main._TG_AGENT_MAP and "Javis" in res.get("reply", ""), res)
++check("/agent off: back to Friday", OWNER not in main._TG_AGENT_MAP and "Friday" in res.get("reply", ""), res)
+ answer("after off")
+ check("/agent off: Javis answers", "JAVIS MAIN PROMPT" in FakeClaude.runs[-1]["system_prompt"])
+ 
+diff --git a/tests/python/test_terminal_cmd_goc.py b/tests/python/test_terminal_cmd_goc.py
+index e55dba3..f7b6629 100644
+--- a/tests/python/test_terminal_cmd_goc.py
++++ b/tests/python/test_terminal_cmd_goc.py
+@@ -73,7 +73,7 @@ check("Phien nhận extra_env và trộn vào env lúc mở shell",
+ # ---- 4. Hướng dẫn agy nói thẳng chuyện ĐÚNG USER ----
+ import antigravity_cli  # noqa: E402
+ hd = antigravity_cli.login_huong_dan()
+-check("hướng dẫn chỉ vào trang Code NGAY TRONG Javis", "NGAY TRONG Javis" in hd["ghi_chu"])
++check("hướng dẫn chỉ vào trang Code NGAY TRONG Friday", "NGAY TRONG Friday" in hd["ghi_chu"])
+ check("cảnh báo đăng nhập bằng user khác (root) là Javis không thấy",
+       "root" in hd["ghi_chu"])
+ src_a = (SERVER / "antigravity_cli.py").read_text(encoding="utf-8")
 diff --git a/tests/python/test_voice_persona.py b/tests/python/test_voice_persona.py
-index 0864d9f4..0b88d744 100644
+index 0864d9f..0b88d74 100644
 --- a/tests/python/test_voice_persona.py
 +++ b/tests/python/test_voice_persona.py
 @@ -40,7 +40,7 @@ for label, base in (("voice_live.SYSTEM_PROMPT", voice_live.SYSTEM_PROMPT),
@@ -305,7 +480,7 @@ index 0864d9f4..0b88d744 100644
  # --- every call path reads it (code reading: these paths run engines) ---
  src = (SERVER / "main.py").read_text(encoding="utf-8")
 diff --git a/tests/python/test_voice_persona_payload.py b/tests/python/test_voice_persona_payload.py
-index a8f394af..a161f9b5 100644
+index a8f394a..a161f9b 100644
 --- a/tests/python/test_voice_persona_payload.py
 +++ b/tests/python/test_voice_persona_payload.py
 @@ -28,11 +28,11 @@ prompt = voice_persona.apply(voice_live.CHATGPT_LIVE_PROMPT, name, block)
