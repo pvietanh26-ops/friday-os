@@ -396,7 +396,7 @@ PATCHES = [
     # ("couldn't find remote ref main"), moi PR tu 26/11 den 10/12/2026 deu bao loi. Anh chon sua 11/12/2026.
     (".github/workflows/ci.yml",
      "    branches: [ main, 'claude/**' ]\n",
-     "    branches: [ main, friday, 'claude/**' ]   # FRIDAY OS: nhanh chinh cua FRIDAY la friday\n",
+     "    # FRIDAY OS: nhanh chinh cua FRIDAY la friday\n    branches: [ main, friday, 'claude/**' ]\n",
      "CI chay khi gop vao nhanh friday"),
     (".github/workflows/ci.yml",
      "  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n",

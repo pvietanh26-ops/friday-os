@@ -9,7 +9,8 @@ on:
     # vừa lên là CI chạy ngay.
     # Nhánh có PR mở sẽ chạy hai lần (một do push, một do pull_request). Chấp nhận: repo public
     # nên Actions không tính phút, và hai run xanh đọc rõ hơn là một run bị huỷ giữa chừng.
-    branches: [ main, friday, 'claude/**' ]   # FRIDAY OS: nhanh chinh cua FRIDAY la friday
+    # FRIDAY OS: nhanh chinh cua FRIDAY la friday
+    branches: [ main, friday, 'claude/**' ]
   # BẮT BUỘC giữ: PR từ fork KHÔNG sinh sự kiện `push` ở repo này, chỉ `pull_request` mới bắt
   # được. Repo đang có hơn 100 fork nên bỏ dòng này là đóng CI với mọi đóng góp bên ngoài.
   pull_request:
