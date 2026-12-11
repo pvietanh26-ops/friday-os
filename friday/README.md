@@ -38,6 +38,15 @@ Tính năng mới đặt trong plugin vì `update.sh` thay NGUYÊN mã lõi bằ
 - tên đối tác "Javis Core" (lưu trong dữ liệu)
 - luật sửa nghe nhầm giọng nói "Jarvis → Javis" (`transcript_fix.py`, `nghe_sua.py`)
 - nhãn tác giả gốc gắn trong ảnh tạo ra (`image_gen.py`)
+- `server/claude_sdk_engine.py`: tác giả khoá file này bằng mã băm (bằng chứng kiểm định native). Đổi dù một chữ là
+  3 bài kiểm thử đỏ và chế độ Claude native trên Windows tự chối chạy, nên `rebrand.py` để nguyên file này.
+
+## Kiểm tra tự động trên GitHub (CI)
+
+CI chép từ bản gốc nên vốn gọi nhánh chính là `main` và đòi mỗi PR thêm file `changelog.d/`. FRIDAY dùng nhánh
+`friday` và ghi thay đổi ngay trong file này, nên `rebrand.py` vá `.github/workflows/ci.yml`: chạy CI khi gộp vào
+`friday`, bỏ bước kiểm `changelog.d/` trên nhánh `friday`. Các bài kiểm thử đòi chữ "Javis" được chỉnh trong
+`tests.patch`. Từ 26/11 đến 10/12/2026 mọi PR đều báo đỏ vì những chỗ này (sửa 11/12/2026).
 
 ## Lấy bản mới của tác giả về
 

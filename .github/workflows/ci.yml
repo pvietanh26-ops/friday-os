@@ -9,7 +9,7 @@ on:
     # vừa lên là CI chạy ngay.
     # Nhánh có PR mở sẽ chạy hai lần (một do push, một do pull_request). Chấp nhận: repo public
     # nên Actions không tính phút, và hai run xanh đọc rõ hơn là một run bị huỷ giữa chừng.
-    branches: [ main, 'claude/**' ]
+    branches: [ main, friday, 'claude/**' ]   # FRIDAY OS: nhanh chinh cua FRIDAY la friday
   # BẮT BUỘC giữ: PR từ fork KHÔNG sinh sự kiện `push` ở repo này, chỉ `pull_request` mới bắt
   # được. Repo đang có hơn 100 fork nên bỏ dòng này là đóng CI với mọi đóng góp bên ngoài.
   pull_request:
@@ -24,7 +24,7 @@ on:
 #   riêng, nên nhóm ở đây không chạm tới.
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/friday' }}
 
 jobs:
   # Test Python chia 4 máy, mỗi máy chạy 4 file cùng lúc. Lịch sử: 1 máy chạy lần lượt 940 file mất ~67 phút (trước 0.344.0);
@@ -186,6 +186,9 @@ jobs:
         run: |
           python tools/release.py check
           if [ "$GITHUB_REF" = "refs/heads/main" ]; then echo "main: nothing to check"; exit 0; fi
+          # FRIDAY OS: khong co nhanh main, khong dung changelog.d (ghi thay doi o friday/README.md).
+          if [ "$GITHUB_REF" = "refs/heads/friday" ] || [ "$GITHUB_BASE_REF" = "friday" ]; then
+            echo "FRIDAY OS: bo kiem changelog.d"; exit 0; fi
           git fetch -q origin main
           if [ "$IS_FORK" = "true" ]; then opt=--optional; else opt=; fi
           python tools/release.py pr-check --base origin/main $opt
