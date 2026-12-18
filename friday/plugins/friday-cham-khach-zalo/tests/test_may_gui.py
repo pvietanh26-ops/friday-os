@@ -122,6 +122,22 @@ def test_doc_tep_va_mau():
         "Chào anh chị ạ. Anh chị cần gì?"
 
 
+def test_tep_co_dong_tieu_de_phia_tren_va_cot_gioi_tinh():
+    # Kiểu tệp data thật: vài dòng tiêu đề, tên cột ở dòng 4, giới tính viết tắt "GT", tên không dấu.
+    hang = [["", "", ""], ["", "DANH SÁCH 6000 GIÁM ĐỐC CÁC DOANH NGHIỆP", ""], ["", "", ""],
+            ["STT", "HO VA TEN", "GT", "CHUC VU", "DI DONG", "DOANH NGHIEP", "TEL 1"],
+            ["1", "NGO NAM HAI", "NAM", "GIAM DOC", "0912.000.001", "CTY A", "0243000000"],
+            ["2", "TRAN THU HA", "NU", "GIAM DOC", "0912000002", "CTY B", ""],
+            ["3", "LE QUANG", "", "GIAM DOC", "0912000003", "CTY C", ""],
+            ["4", "Nguyễn Thị Lan", "NU", "GIAM DOC", "0912000004", "CTY D", ""]]
+    ds = doc_m.dung_danh_sach(hang)
+    assert ds["cot"]["sdt"] == 4 and ds["cot"]["xung_ho"] == 2 and ds["cot"]["ten"] == 1
+    assert [(k["dong"], k["xung_ho"], k["ten_goi"]) for k in ds["khach"]] == \
+        [(5, "anh", ""), (6, "chị", ""), (7, "anh chị", ""), (8, "chị", "Lan")]
+    assert not ds["sai"]
+    assert mau_m.dien("Chào {xung_ho} {ten} ạ, em là Tâm An.", ds["khach"][0]) == "Chào anh ạ, em là Tâm An."
+
+
 # ---------------------------------------------------------------- luồng chuẩn
 def test_tra_roi_gui_buoc_dau_va_ket_ban():
     kho, cd, z, h, bao, dh, may = dung()

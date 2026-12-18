@@ -211,7 +211,7 @@ def doc_tep(ten_tep: str, du_lieu: bytes) -> List[List[str]]:
 # ============================================================
 _MAU_COT = {
     "sdt": r"(sđt|sdt|đt|dt|điện thoại|dien thoai|phone|mobile|tel|số đt|so dt|di động|di dong|zalo)",
-    "xung_ho": r"(xưng hô|xung ho|danh xưng|danh xung|giới tính|gioi tinh)",
+    "xung_ho": r"(xưng hô|xung ho|danh xưng|danh xung|giới tính|gioi tinh|^gt$|^g/t$|^phái$|^phai$)",
     "ten_goi": r"(tên gọi|ten goi)",
     "noi_dung_rieng": r"(nội dung|noi dung|lời chào|loi chao|tin nhắn|tin nhan)",
     "ghi_chu": r"(ghi chú|ghi chu|note|tình trạng|tinh trang)",
@@ -219,12 +219,28 @@ _MAU_COT = {
 }
 
 
+def _diem_tieu_de(dong: List[str]) -> int:
+    """Số vai cột nhận ra được trong một dòng; 0 nếu dòng trống hoặc có số điện thoại (là dòng dữ liệu)."""
+    dau = [str(x or "").strip().lower() for x in dong]
+    if not any(dau) or any(tach_nhieu_so(x) for x in dau):
+        return 0
+    return sum(1 for vai in _MAU_COT if any(x and re.search(_MAU_COT[vai], x) for x in dau))
+
+
 def nhan_cot(hang: List[List[str]]) -> Tuple[Dict[str, int], int]:
-    """({vai: chỉ số cột}, số dòng tiêu đề). Dòng đầu có số điện thoại hợp lệ thì coi như không có tiêu đề."""
+    """({vai: chỉ số cột}, số dòng bỏ qua ở đầu tệp: các dòng tiêu đề và dòng tên cột).
+    Tên cột tìm trong 20 dòng đầu (tệp data hay có vài dòng tiêu đề phía trên): dòng đầu tiên nhận ra
+    ít nhất 2 vai cột. Không có thì xét dòng đầu như trước: có số điện thoại hợp lệ là không có tiêu đề."""
     if not hang:
         return {}, 0
-    dau = [str(x or "").strip() for x in hang[0]]
-    co_tieu_de = not any(tach_nhieu_so(x) for x in dau) and any(dau)
+    vi_tri = next((i for i, h in enumerate(hang[:20]) if _diem_tieu_de(h) >= 2), None)
+    if vi_tri is None:
+        vi_tri = 0
+        dau0 = [str(x or "").strip() for x in hang[0]]
+        co_tieu_de = not any(tach_nhieu_so(x) for x in dau0) and any(dau0)
+    else:
+        co_tieu_de = True
+    dau = [str(x or "").strip() for x in hang[vi_tri]]
     cot: Dict[str, int] = {}
     if co_tieu_de:
         for i, t in enumerate(dau):
@@ -237,7 +253,8 @@ def nhan_cot(hang: List[List[str]]) -> Tuple[Dict[str, int], int]:
                         continue
                     cot[vai] = i
                     break
-    du_lieu = hang[1:] if co_tieu_de else hang
+    bo = vi_tri + 1 if co_tieu_de else 0
+    du_lieu = hang[bo:]
     mau = du_lieu[:300]
     so_cot = max((len(h) for h in mau), default=0)
     if "sdt" not in cot and so_cot:
@@ -254,7 +271,7 @@ def nhan_cot(hang: List[List[str]]) -> Tuple[Dict[str, int], int]:
         tot = max(range(so_cot), key=lambda i: diem[i])
         if diem[tot] >= max(1, len(mau) // 3):
             cot["ten"] = tot
-    return cot, (1 if co_tieu_de else 0)
+    return cot, bo
 
 
 def dung_danh_sach(hang: List[List[str]], cot: Optional[Dict[str, int]] = None) -> dict:
@@ -293,11 +310,13 @@ def dung_danh_sach(hang: List[List[str]], cot: Optional[Dict[str, int]] = None) 
                 xh = "anh"
             elif gt in ("nữ", "nu", "female"):
                 xh = "chị"
-        if xh and not tg and ten and xh != "anh chị":
+        # Tên viết không dấu ("NGO NAM HAI") không đoán được tên gọi đúng dấu: chỉ chào theo xưng hô.
+        khong_dau = bool(ten) and ten.isascii()
+        if xh and not tg and ten and xh != "anh chị" and not khong_dau:
             tg = ten.split(" ")[-1]
         if not xh:
             xh, tg2 = doan_xung_ho(ten)
-            tg = tg or tg2
+            tg = tg or ("" if khong_dau else tg2)
         if xh == "anh chị":
             tg = ""
         khach.append({"dong": i, "sdt": so, "ten": ten, "xung_ho": xh, "ten_goi": tg,
