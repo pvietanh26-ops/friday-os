@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Callable
 
 from .kho import CAI_DAT_MAC_DINH, KET_THUC, TRANG_THAI, TT_CHIEN_DICH, KhongThay, LoiKho
-from . import nguon
+from . import nguon, tien_do
 from .nen import doc_trang_thai
 
 THU_MUC_TRANG = Path(__file__).parent / "trang"
@@ -117,7 +117,8 @@ def dang_ky(ctx, lay_kho: Callable, cong, hop_thu, lay_may: Callable, goc_nao: C
         return {"id": c["id"], "ten": c["ten"], "trang_thai": c["trang_thai"],
                 "trang_thai_chu": TT_CHIEN_DICH.get(c["trang_thai"], c["trang_thai"]),
                 "tai_khoan": c["tai_khoan"], "so_buoc": len(c["buoc"]), "dem": dem, "tong": sum(dem.values()),
-                "tao_luc": c["tao_luc"], "duyet_luc": c["duyet_luc"], "ghi_chu": c["ghi_chu"]}
+                "tao_luc": c["tao_luc"], "duyet_luc": c["duyet_luc"], "ghi_chu": c["ghi_chu"],
+                "tien_do": tien_do.tong_hop(kho, c)}
 
     # ---------------- tổng quan, cài đặt ----------------
     @api
@@ -132,7 +133,7 @@ def dang_ky(ctx, lay_kho: Callable, cong, hop_thu, lay_may: Callable, goc_nao: C
         return {"cai_dat": kho.cai_dat(), "mac_dinh": CAI_DAT_MAC_DINH, "tai_khoan": tk,
                 "chien_dich": [_tom_tat_cd(kho, c) for c in kho.ds_chien_dich()],
                 "trang_thai_khach": TRANG_THAI, "ket_thuc": list(KET_THUC), "may": doc_trang_thai(ctx.data_dir),
-                "bat": True}
+                "mau": kho.ds_mau(), "bat": True}
 
     @api
     async def cai_dat(request, kho):
@@ -231,8 +232,9 @@ def dang_ky(ctx, lay_kho: Callable, cong, hop_thu, lay_may: Callable, goc_nao: C
         tt = str(p.get("loc") or "")
         if tt and tt not in TRANG_THAI:
             tt = ""
+        mk = kho.mau_khop(c)
         return {**_tom_tat_cd(kho, c), "buoc": c["buoc"], "ket_ban": c["ket_ban"], "loi_moi": c["loi_moi"],
-                "kiem_cu": c["kiem_cu"],
+                "kiem_cu": c["kiem_cu"], "mau_khop": {"id": mk["id"], "ten": mk["ten"]} if mk else None,
                 "khach": kho.ds_khach(c["id"], tt, str(p.get("q") or "")[:60], gioi_han=500),
                 "su_kien": kho.su_kien(60, cd_id=c["id"])}
 
@@ -289,6 +291,24 @@ def dang_ky(ctx, lay_kho: Callable, cong, hop_thu, lay_may: Callable, goc_nao: C
         else:
             raise LoiKho("Việc không hợp lệ.")
         return _tom_tat_cd(kho, c)
+
+    # ---------------- mẫu tin đã duyệt (trợ lý chỉ chạy theo các mẫu này) ----------------
+    @api
+    async def luu_mau(request, kho):
+        """Anh lưu lời tin của một chiến dịch thành mẫu đã duyệt (bấm trên trang = anh duyệt)."""
+        d = await _than(request)
+        c = kho.chien_dich(int(d.get("id") or 0))
+        if not c["buoc"]:
+            raise LoiKho("Chiến dịch chưa có bước tin.")
+        mau_id = kho.luu_mau(d.get("ten") or c["ten"], c["tai_khoan"], c["ket_ban"], c["loi_moi"], c["kiem_cu"],
+                             c["buoc"], f"trang (chiến dịch {c['id']})")
+        return {"mau": kho.mau_duyet(mau_id)}
+
+    @api
+    async def xoa_mau(request, kho):
+        d = await _than(request)
+        kho.xoa_mau(int(d.get("id") or 0))
+        return {"mau": kho.ds_mau()}
 
     @api
     async def sua_khach(request, kho):
@@ -347,7 +367,8 @@ def dang_ky(ctx, lay_kho: Callable, cong, hop_thu, lay_may: Callable, goc_nao: C
                           ("api/tao", tao, ("POST",)), ("api/chien-dich", chien_dich, ("GET",)),
                           ("api/sua-chien-dich", sua_chien_dich, ("POST",)),
                           ("api/trang-thai", trang_thai_cd, ("POST",)), ("api/sua-khach", sua_khach, ("POST",)),
-                          ("api/xem-tin", xem_tin, ("POST",)), ("api/xuat", xuat, ("GET",))):
+                          ("api/xem-tin", xem_tin, ("POST",)), ("api/xuat", xuat, ("GET",)),
+                          ("api/luu-mau", luu_mau, ("POST",)), ("api/xoa-mau", xoa_mau, ("POST",))):
         ctx.register_http(duong, fn, methods=mt)
 
 

@@ -6,7 +6,8 @@ Chăm khách qua Zalo cá nhân bằng MÁY, không dùng AI cho từng tin:
 - chuỗi nhiều bước (ngày 1, ngày 2 kèm ảnh...), dừng khi khách trả lời; nhiều tài khoản chia việc;
 - tự nghỉ khi Zalo chặn, dừng hẳn khi tài khoản bị hạn chế; báo anh vào hộp thông báo FRIDAY.
 Trang `/ext/friday-cham-khach-zalo/` chỉ cho chủ FRIDAY đã đăng nhập. Chiến dịch tạo ra là NHÁP; máy chỉ gửi sau khi anh bấm
-"Duyệt và chạy". Không đăng ký tool hay hook nào cho các bộ não AI.
+"Duyệt và chạy", hoặc khi anh bảo trợ lý chạy trong khung chat FRIDAY và lời tin trùng một mẫu anh đã duyệt.
+Công cụ cho trợ lý (`tro_ly.py`, tên `zalo_auto_*`): chỉ phiên của anh gọi được, bot trả lời khách luôn bị từ chối.
 Mã gốc nằm ở `friday/plugins/friday-cham-khach-zalo/`; `friday/plugins/cai-dat.sh` chép sang `server/plugins/`.
 """
 from __future__ import annotations
@@ -20,7 +21,7 @@ from pathlib import Path
 for _m in [_m for _m in list(_sys.modules) if _m.startswith(__name__ + ".")]:
     _sys.modules.pop(_m, None)
 
-from . import nen, web
+from . import nen, tro_ly, web
 from .cong_zalo import CongZalo, HopThu
 from .kho import Kho
 from .may_gui import MayGui
@@ -53,6 +54,23 @@ def _tim_nao(ctx, kho_hay_none) -> str:
     return str(ds[0]) if ds else ""
 
 
+def _la_chu() -> bool:
+    """Lượt đang gọi công cụ có phải của anh không (khung chat FRIDAY, kênh quản trị). Không rõ là ai thì KHÔNG phải."""
+    try:
+        import turn_context
+    except ImportError:
+        return False
+    t = turn_context.current()
+    return isinstance(t, dict) and t.get("la_chu") is True
+
+
+def _thu_muc_doc(ctx) -> list:
+    """Chỗ trợ lý được đọc tệp danh sách: tệp đính kèm của khung chat (`.staging` của FRIDAY) và thư mục các não."""
+    state = Path(ctx.data_dir).resolve().parent.parent
+    brains = Path(os.getenv("BRAINS_DIR") or (Path(ctx.dir).resolve().parent.parent.parent / "brains"))
+    return [state / ".staging", brains]
+
+
 def register(ctx):
     cache = {}
     cong, hop_thu = CongZalo(), HopThu()
@@ -78,4 +96,6 @@ def register(ctx):
         return cache["kho"]
 
     web.dang_ky(ctx, lay_kho, cong, hop_thu, lay_may, lambda: _tim_nao(ctx, lay_kho()))
+    tro_ly.dang_ky(ctx, tro_ly.TroLy(lay_kho, cong.ket_noi, lambda: _tim_nao(ctx, lay_kho()), ctx.data_dir,
+                                     lambda: _thu_muc_doc(ctx), _bao_anh, _la_chu))
     nen.bat(ctx, lay_may)

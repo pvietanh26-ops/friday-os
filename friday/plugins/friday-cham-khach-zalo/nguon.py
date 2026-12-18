@@ -92,7 +92,7 @@ def uid_da_lien_he(kho: Kho, conn_id: str, uids: Iterable[str]) -> Dict[str, str
         phan = uids[i:i + 500]
         for r in kho._nhieu(
                 "SELECT k.uid, c.ten FROM khach k JOIN chien_dich c ON c.id=k.cd_id WHERE k.conn_id=? AND k.uid IN (%s) "
-                "AND c.trang_thai != 'huy' AND (k.da_gui > 0 OR k.trang_thai NOT IN ('cho_tra', 'cho_gui', 'bo'))"
+                "AND c.trang_thai != 'huy' AND (k.da_gui > 0 OR k.trang_thai != 'bo')"
                 % ",".join("?" * len(phan)), [conn_id] + phan):
             ra.setdefault(r["uid"], r["ten"])
     return ra
@@ -109,7 +109,7 @@ def xem_truoc_tep(kho: Kho, vault_root: str, ten_tep: str, du_lieu: bytes) -> di
     moi, bo = [], []
     for k in ds["khach"]:
         if k["sdt"] in da:
-            bo.append({**k, "ly_do": f"Đã liên hệ trong chiến dịch \"{da[k['sdt']]}\""})
+            bo.append({**k, "ly_do": f"Đã có trong chiến dịch \"{da[k['sdt']]}\""})
         elif k["sdt"] in cu:
             bo.append({**k, "ly_do": f"Đã có trong hàng đợi cũ \"{cu[k['sdt']]}\""})
         else:
@@ -131,7 +131,7 @@ def xem_truoc_uid(kho: Kho, conn_id: str, nguon: str, ten_nguon: str, nguoi: Lis
         k = {"uid": uid, "conn_id": conn_id, "zalo_ten": str(n.get("ten") or ""), "ten": str(n.get("ten") or ""),
              "xung_ho": xh, "ten_goi": tg, "sdt": "", "trang_thai": "cho_gui", "bo_kiem_cu": int(bool(bo_kiem_cu))}
         if uid in da:
-            bo.append({**k, "ly_do": f"Đã liên hệ trong chiến dịch \"{da[uid]}\""})
+            bo.append({**k, "ly_do": f"Đã có trong chiến dịch \"{da[uid]}\""})
         else:
             moi.append(k)
     return {"nguon": nguon, "ten_nguon": ten_nguon, "conn_id": conn_id, "khach": moi, "bo": bo, "sai": [],

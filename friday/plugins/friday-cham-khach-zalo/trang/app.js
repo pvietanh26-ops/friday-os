@@ -45,6 +45,28 @@
     phu ? el("p", { class: "phu", text: phu }) : null, ...con);
   const nutBam = (chu, fn, lop) => el("button", { class: "nut " + (lop || ""), type: "button", onclick: function () { fn(this); } }, chu);
 
+  // Thanh tiến độ. Bề rộng đặt qua CSSOM (e.style), vì CSP của trang chặn thuộc tính style viết trong thẻ.
+  function thanhTienDo(td, lon) {
+    const pt = Math.max(0, Math.min(100, Number((td || {}).phan_tram) || 0));
+    const day = el("div", { class: "tien-do-day" + (pt >= 100 ? " xong" : "") });
+    day.style.width = pt + "%";
+    return el("div", { class: "tien-do" + (lon ? " lon" : ""), title: pt + "% hoàn thành" },
+      el("div", { class: "tien-do-ray" }, day), el("span", { class: "tien-do-so", text: pt + "%" }));
+  }
+  function oTienDo(td) {
+    const so = (nhan, v, lop) => el("div", { class: "o-so " + (lop || "") }, el("b", { text: String(v) }), el("span", { text: nhan }));
+    return el("div", { class: "o-tien-do" },
+      thanhTienDo(td, true),
+      el("div", { class: "luoi-so" },
+        so("đã nhận tin đầu", td.da_nhan_tin_dau + "/" + td.tong), so("khách trả lời", td.tra_loi, "xanh"),
+        so("gửi đủ " + td.so_buoc + " bước", td.gui_du), so("chờ bước sau", td.dang_cham),
+        so("chờ tra Zalo", td.cho_tra), so("chờ gửi tin đầu", td.cho_gui),
+        so("không tới được", td.khong_toi, "cam"), so("chờ anh xem", td.cho_anh, td.cho_anh ? "cam" : "")),
+      el("p", { class: "mo", text: "Hôm nay đã gửi " + td.gui_hom_nay + " tin · tổng đã gửi " + td.tin_da_gui + " tin · " +
+        ((td.uoc_tinh || {}).chu || "") }),
+      el("p", { class: "mo", text: "% hoàn thành tính theo số tin: mỗi khách có " + td.so_buoc + " phần (mỗi bước một phần); khách đã xong việc (gửi đủ, trả lời, không tới được, bỏ) tính đủ phần." }));
+  }
+
   let TQ = null;            // tổng quan lần cuối
   const MAU_NHAN = { dang_cham: "xanh", xong: "xanh", tra_loi: "xanh", cho_gui: "", cho_tra: "", khong_zalo: "",
     chan_la: "cam", tu_choi: "cam", cho_anh: "cam", loi: "do", bo: "" };
@@ -111,18 +133,30 @@
 
     const ds = muc("Chiến dịch", "Bấm một dòng để xem từng khách, duyệt, tạm dừng hay tải báo cáo.",
       TQ.chien_dich.length ? el("table", {},
-        el("thead", {}, el("tr", {}, ["Tên", "Trạng thái", "Khách", "Đã nhắn", "Đã trả lời", "Chờ", "Không tới được"].map((x) => el("th", { text: x })))),
+        el("thead", {}, el("tr", {}, ["Tên", "Trạng thái", "Tiến độ", "Khách", "Đã nhận tin", "Đã trả lời", "Chờ", "Không tới được"].map((x) => el("th", { text: x })))),
         el("tbody", {}, TQ.chien_dich.map((c) => {
           const d = c.dem || {};
           const n = (...k) => k.reduce((s, x) => s + (d[x] || 0), 0);
           return el("tr", { class: "bam", onclick: () => ve(c.id) },
             el("td", {}, c.ten), el("td", {}, el("span", { class: "nhan " + (c.trang_thai === "chay" ? "xanh" : c.trang_thai === "nhap" ? "cam" : ""), text: c.trang_thai_chu })),
+            el("td", { class: "cot-tien-do" }, thanhTienDo(c.tien_do)),
             el("td", { class: "so", text: c.tong }), el("td", { class: "so", text: n("dang_cham", "xong", "tra_loi") }),
             el("td", { class: "so", text: n("tra_loi") }), el("td", { class: "so", text: n("cho_tra", "cho_gui", "cho_anh") }),
             el("td", { class: "so", text: n("khong_zalo", "chan_la", "tu_choi", "loi") }));
         })))
         : el("p", { class: "phu", text: "Chưa có chiến dịch nào. Bấm \"Tạo chiến dịch\" ở trên." }));
-    $("trang").replaceChildren(dau, tk, ds);
+    const tenTk = (id) => (TQ.tai_khoan.find((t) => t.conn_id === id) || {}).ten || id;
+    const mau = muc("Mẫu tin đã duyệt",
+      "Trợ lý FRIDAY chỉ cho chạy chiến dịch theo các mẫu này. Anh gửi tệp danh sách trong khung chat FRIDAY, nói tên mẫu (ví dụ \"chạy mẫu Thiên Phúc\") là trợ lý làm hết. Thêm mẫu: mở một chiến dịch, bấm \"Lưu lời tin làm mẫu đã duyệt\"; hoặc duyệt lời tin trợ lý soạn trong chat.",
+      (TQ.mau || []).length ? (TQ.mau || []).map((m) => el("div", { class: "buoc" },
+        el("div", { class: "hang" }, el("b", { text: m.id + ". " + m.ten }),
+          el("span", { class: "mo", text: m.buoc.length + " bước · gửi bằng " + (m.tai_khoan.map(tenTk).join(", ") || "chưa chọn") +
+            (m.ket_ban ? " · kết bạn" : "") + " · " + (m.nguon === "tro_ly" ? "duyệt trong chat" : "duyệt trên trang") + " " + luc(m.tao_luc) }),
+          nutBam("Xoá mẫu", (n) => { if (confirm("Xoá mẫu \"" + m.ten + "\"? Trợ lý sẽ không dùng mẫu này nữa. Chiến dịch đang chạy không bị ảnh hưởng.")) lam(n, async () => { await goi("api/xoa-mau", { id: m.id }); bao("Đã xoá mẫu."); ve(); }); }, "nho do")),
+        el("div", { class: "xem-tin" }, (m.buoc[0] || {}).noi_dung || ""),
+        m.buoc.length > 1 ? el("div", { class: "mo", text: m.buoc.slice(1).map((b, i) => "Bước " + (i + 2) + ": sau " + b.sau_ngay + " ngày" + (b.gio ? ", từ " + b.gio : "") + (b.anh.length ? ", " + b.anh.length + " ảnh" : "")).join(" · ") }) : null))
+        : el("p", { class: "phu", text: "Chưa có mẫu nào." }));
+    $("trang").replaceChildren(dau, tk, ds, mau);
   }
   function soSua(t, k) {
     const i = el("input", { type: "number", min: 0, max: k === "tran_gui" ? 200 : 100, value: t[k], style: "width:70px" });
@@ -285,6 +319,9 @@
     const dau = muc(c.ten, c.trang_thai_chu + " · tài khoản: " + c.tai_khoan.map(tenTk).join(", ") +
       (c.duyet_luc ? " · duyệt lúc " + luc(c.duyet_luc) : " · chưa duyệt") + (c.ghi_chu ? " · " + c.ghi_chu : ""),
       el("div", { class: "hang" }, nutBam("← Tổng quan", () => { LOC = ""; ve(); }, "phu-nut"), nut, xuat),
+      el("h3", { text: "Tiến độ" }),
+      oTienDo(c.tien_do),
+      el("h3", { text: "Lọc khách theo trạng thái" }),
       el("div", { class: "dem" }, dem),
       el("h3", { text: "Các bước" }),
       c.buoc.map((b, i) => el("div", { class: "buoc" },
@@ -292,6 +329,12 @@
         el("div", { class: "xem-tin" }, b.noi_dung), b.anh.length ? el("div", { class: "mo", text: "Ảnh: " + b.anh.join(", ") }) : null)),
       el("p", { class: "mo", text: (c.ket_ban ? "Gửi lời mời kết bạn sau tin đầu: \"" + c.loi_moi + "\"" : "Không gửi lời mời kết bạn") +
         (c.kiem_cu ? " · khách cũ để anh xem trước" : "") }),
+      c.mau_khop ? el("p", { class: "mo", text: "Lời tin đúng mẫu đã duyệt: " + c.mau_khop.ten + " (trợ lý được cho chạy theo lệnh của anh)." })
+        : el("div", { class: "hang" }, el("span", { class: "mo", text: "Lời tin này chưa là mẫu đã duyệt: trợ lý không tự cho chạy." }),
+          nutBam("Lưu lời tin làm mẫu đã duyệt", (n) => {
+            const ten = prompt("Tên mẫu (trợ lý tìm mẫu theo tên này):", c.ten);
+            if (ten) lam(n, async () => { await goi("api/luu-mau", { id: c.id, ten }); bao("Đã lưu mẫu. Trợ lý dùng được mẫu này."); ve(c.id); });
+          }, "nho phu-nut")),
       (c.trang_thai === "nhap" || c.trang_thai === "tam_dung") ? veSua(c) : null);
     const bang = muc("Khách" + (LOC ? " · " + (TQ.trang_thai_khach[LOC] || LOC) : ""), "Tối đa 500 dòng; tải báo cáo để xem đủ.",
       el("table", {}, el("thead", {}, el("tr", {}, ["#", "Khách", "Số", "Tên Zalo", "Trạng thái", "Bước", "Gửi cuối", "Ghi chú", ""].map((x) => el("th", { text: x })))),

@@ -40,6 +40,10 @@ class CtxGia:
         self._data.mkdir(parents=True, exist_ok=True)
         return self._data
 
+    def register_tool(self, name, description, handler, schema=None, min_mode="readonly", **kw):
+        self.tools = getattr(self, "tools", [])
+        self.tools.append((name, min_mode))
+
     def register_http(self, path, handler, methods=("GET",), public=False, no_cookie=False):
         assert not public, "trang này không được có đường công khai"
         self.http.append((path, handler, methods))
@@ -141,7 +145,7 @@ def test_luong_trang_tu_tep_toi_duyet():
     assert r.status_code == 200
     assert c.post("/api/trang-thai", json={"id": cd, "viec": "duyet_chay"}).status_code == 400   # đã dừng hẳn
 
-    # nhập lại cùng tệp: chưa ai được nhắn nên không bỏ ai vì chiến dịch cũ (chiến dịch đã huỷ không tính)
+    # nhập lại cùng tệp: chiến dịch cũ đã huỷ nên không bỏ ai (chiến dịch huỷ không tính)
     d2 = c.post("/api/xem-truoc-tep", json={"ten": "ds.xlsx", "du_lieu": base64.b64encode(tep).decode()}).json()
     cd2 = c.post("/api/tao", json={"ma": d2["ma"], "ten": "Thử 2", "tai_khoan": ["tk1"], "buoc": buoc}).json()["id"]
     assert c.post("/api/trang-thai", json={"id": cd2, "viec": "duyet_chay"}).json()["trang_thai"] == "chay"
@@ -152,6 +156,25 @@ def test_luong_trang_tu_tep_toi_duyet():
     assert c.post("/api/cai-dat", json={"lo_tra": 50}).status_code == 400
     assert c.post("/api/cai-dat", json={"lo_tra": 4, "gio_bat_dau": "08:30"}).json()["cai_dat"]["lo_tra"] == 4
     assert c.post("/api/tai-khoan", json={"conn_id": "tk1", "dung": 1}).json()["tai_khoan"]["dung"] == 1
+
+    # Tiến độ có trong tổng quan và trang chiến dịch; lưu lời tin làm mẫu đã duyệt, xoá mẫu.
+    tq = c.get("/api/tong-quan").json()
+    hang = [x for x in tq["chien_dich"] if x["id"] == cd2][0]
+    assert hang["tien_do"]["phan_tram"] == 0 and hang["tien_do"]["tong"] == 2 and tq["mau"] == []
+    ct = c.get(f"/api/chien-dich?id={cd2}").json()
+    assert ct["mau_khop"] is None and ct["tien_do"]["cho_tra"] == 2
+    r = c.post("/api/luu-mau", json={"id": cd2, "ten": "Mẫu thử"})
+    assert r.status_code == 200 and r.json()["mau"]["ten"] == "Mẫu thử", r.text
+    assert c.post("/api/luu-mau", json={"id": cd2, "ten": "Mẫu thử"}).status_code == 400          # trùng tên
+    assert c.get(f"/api/chien-dich?id={cd2}").json()["mau_khop"]["ten"] == "Mẫu thử"
+    mid = r.json()["mau"]["id"]
+    assert c.post("/api/xoa-mau", json={"id": mid}).json()["mau"] == []
+
+    # Công cụ cho trợ lý: đủ 5, đọc là readonly, việc làm thay đổi là safe; ngoài lượt của anh thì từ chối.
+    assert sorted(ctx.tools) == sorted([("zalo_auto_tinh_hinh", "readonly"), ("zalo_auto_xem_truoc_tep", "readonly"),
+                                        ("zalo_auto_tao_chien_dich", "safe"), ("zalo_auto_dieu_khien", "safe"),
+                                        ("zalo_auto_luu_mau", "safe")]), ctx.tools
+    assert m._la_chu() is False                                       # không có ngữ cảnh lượt: không phải anh
     for fn in ctx.unload:
         fn()
 

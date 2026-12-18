@@ -8,6 +8,7 @@ Bảng:
   khach       khách trong chiến dịch và tiến độ của từng người
   so_zalo     số điện thoại đã tra ra tài khoản Zalo nào (theo từng tài khoản gửi), để không tra lại
   su_kien     nhật ký: tra số, gửi tin, gửi ảnh, kết bạn, tài khoản phải nghỉ, lỗi
+  mau_duyet   mẫu tin anh đã duyệt (các bước, ảnh, kết bạn): trợ lý FRIDAY chỉ được cho chạy chiến dịch theo mẫu này
 """
 from __future__ import annotations
 
@@ -100,7 +101,23 @@ CREATE TABLE IF NOT EXISTS su_kien (
     chi_tiet TEXT NOT NULL DEFAULT '', message_id TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS su_kien_luc ON su_kien(luc);
 CREATE INDEX IF NOT EXISTS su_kien_khach ON su_kien(khach_id);
+CREATE INDEX IF NOT EXISTS su_kien_cd ON su_kien(cd_id, loai, luc);
+CREATE TABLE IF NOT EXISTS mau_duyet (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, ten TEXT NOT NULL UNIQUE, tai_khoan TEXT NOT NULL DEFAULT '[]',
+    ket_ban INTEGER NOT NULL DEFAULT 0, loi_moi TEXT NOT NULL DEFAULT '', kiem_cu INTEGER NOT NULL DEFAULT 1,
+    buoc TEXT NOT NULL DEFAULT '[]', nguon TEXT NOT NULL DEFAULT '', tao_luc REAL NOT NULL);
 """
+
+
+def _buoc_chuan(b: dict) -> dict:
+    return {"sau_ngay": int(b.get("sau_ngay") or 0), "gio": str(b.get("gio") or ""),
+            "noi_dung": str(b.get("noi_dung") or "").strip(), "anh": [str(a) for a in (b.get("anh") or [])]}
+
+
+def _dau_van(buoc: List[dict], ket_ban, loi_moi) -> str:
+    """Dấu vân của nội dung đi ra ngoài: hai chiến dịch, mẫu cùng dấu vân thì khách nhận đúng những tin giống nhau."""
+    return json.dumps([[_buoc_chuan(b) for b in buoc], int(bool(ket_ban)), str(loi_moi or "").strip() if ket_ban else ""],
+                      ensure_ascii=False, sort_keys=True)
 
 
 def _dict(r) -> dict:
@@ -330,14 +347,16 @@ class Kho:
         return n
 
     def da_lien_he(self, cac_so: List[str]) -> Dict[str, str]:
-        """Số nào đã có ở chiến dịch khác mà máy đã nhắn hoặc đã kết luận (không còn chỉ là chờ). {sdt: tên chiến dịch}."""
+        """Số nào đã có ở chiến dịch khác chưa huỷ: đã nhắn, đã kết luận, hoặc đang chờ nhắn (kể cả chiến dịch nháp).
+        Máy gửi không kiểm trùng giữa các chiến dịch, nên chặn ngay lúc nhập để khách không bị nhắn hai lần
+        (anh hoặc trợ lý nhập lại cùng tệp). {sdt: tên chiến dịch}."""
         ra: Dict[str, str] = {}
         cac_so = [s for s in cac_so if s]
         for i in range(0, len(cac_so), 500):
             phan = cac_so[i:i + 500]
             for r in self._nhieu(
                     "SELECT k.sdt, c.ten FROM khach k JOIN chien_dich c ON c.id=k.cd_id WHERE k.sdt IN (%s) "
-                    "AND c.trang_thai != 'huy' AND (k.da_gui > 0 OR k.trang_thai NOT IN ('cho_tra', 'cho_gui', 'bo'))"
+                    "AND c.trang_thai != 'huy' AND (k.da_gui > 0 OR k.trang_thai != 'bo')"
                     % ",".join("?" * len(phan)), phan):
                 ra.setdefault(r["sdt"], r["ten"])
         return ra
@@ -381,6 +400,78 @@ class Kho:
         sql += " ORDER BY id DESC LIMIT ?"
         tham.append(int(gioi_han))
         return self._nhieu(sql, tham)
+
+    def tom_tat_khach(self, cd_id: int) -> Dict[str, dict]:
+        """{trạng thái: {"n": số khách, "tin": tổng số bước đã gửi}} để tính tiến độ."""
+        return {r["trang_thai"]: {"n": int(r["n"]), "tin": int(r["tin"] or 0)} for r in self._nhieu(
+            "SELECT trang_thai, COUNT(*) n, SUM(da_gui) tin FROM khach WHERE cd_id=? GROUP BY trang_thai", (int(cd_id),))}
+
+    def gui_cua_chien_dich(self, cd_id: int, tu_luc: float) -> int:
+        r = self._mot("SELECT COUNT(*) n FROM su_kien WHERE cd_id=? AND loai='gui' AND ok=1 AND luc>=?",
+                      (int(cd_id), tu_luc))
+        return int(r.get("n") or 0)
+
+    # ---------------- mẫu tin anh đã duyệt ----------------
+    def _mau(self, r: dict) -> dict:
+        r["tai_khoan"] = json.loads(r["tai_khoan"] or "[]")
+        r["buoc"] = json.loads(r["buoc"] or "[]")
+        return r
+
+    def ds_mau(self) -> List[dict]:
+        return [self._mau(r) for r in self._nhieu("SELECT * FROM mau_duyet ORDER BY id")]
+
+    def mau_duyet(self, mau_id: int) -> dict:
+        r = self._mot("SELECT * FROM mau_duyet WHERE id=?", (int(mau_id),))
+        if not r:
+            raise KhongThay("Không có mẫu này.")
+        return self._mau(r)
+
+    def tim_mau(self, chu) -> dict:
+        """Tìm mẫu theo số thứ tự hoặc tên (không phân biệt hoa thường, chỉ cần một phần tên nếu chỉ khớp một mẫu)."""
+        ds = self.ds_mau()
+        if not ds:
+            raise LoiKho("Chưa có mẫu tin nào được duyệt. Anh duyệt lời tin trước (trên trang hoặc trong chat).")
+        g = " ".join(str(chu or "").split()).lower()
+        if g.isdigit():
+            for m in ds:
+                if m["id"] == int(g):
+                    return m
+        for m in ds:
+            if m["ten"].lower() == g:
+                return m
+        khop = [m for m in ds if g and g in m["ten"].lower()]
+        if len(khop) == 1:
+            return khop[0]
+        ten = "; ".join(f"{m['id']}. {m['ten']}" for m in ds)
+        if not g:
+            raise LoiKho("Chưa nói dùng mẫu nào. Các mẫu đã duyệt: " + ten)
+        raise LoiKho(f"Không xác định được mẫu \"{chu}\". Các mẫu đã duyệt: " + ten)
+
+    def luu_mau(self, ten: str, tai_khoan: List[str], ket_ban: bool, loi_moi: str, kiem_cu: bool, buoc: List[dict],
+                nguon: str) -> int:
+        ten = " ".join(str(ten or "").split())[:120]
+        if not ten:
+            raise LoiKho("Đặt tên mẫu.")
+        if self._mot("SELECT id FROM mau_duyet WHERE lower(ten)=lower(?)", (ten,)):
+            raise LoiKho(f"Đã có mẫu tên \"{ten}\". Đặt tên khác.")
+        cur = self._chay(
+            "INSERT INTO mau_duyet(ten, tai_khoan, ket_ban, loi_moi, kiem_cu, buoc, nguon, tao_luc) "
+            "VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
+            (ten, json.dumps(list(tai_khoan)), int(bool(ket_ban)), str(loi_moi or ""), int(bool(kiem_cu)),
+             json.dumps([_buoc_chuan(b) for b in buoc], ensure_ascii=False), str(nguon or ""), time.time()))
+        return int(cur.lastrowid)
+
+    def xoa_mau(self, mau_id: int) -> None:
+        self.mau_duyet(mau_id)
+        self._chay("DELETE FROM mau_duyet WHERE id=?", (int(mau_id),))
+
+    def mau_khop(self, cd: dict) -> dict:
+        """Mẫu đã duyệt có đúng lời tin, ảnh, giờ, kết bạn của chiến dịch này ({} nếu không có)."""
+        dau = _dau_van(cd["buoc"], cd["ket_ban"], cd["loi_moi"])
+        for m in self.ds_mau():
+            if _dau_van(m["buoc"], m["ket_ban"], m["loi_moi"]) == dau:
+                return m
+        return {}
 
     def gui_thanh_cong_sau(self, sau_id: int, gioi_han: int = 200) -> List[dict]:
         """Các tin đã gửi được (để chép sang Notion Lịch sử liên hệ), kèm thông tin khách."""
