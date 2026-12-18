@@ -1,0 +1,82 @@
+"""FRIDAY OS - plugin "Chăm khách Zalo" (friday-cham-khach-zalo), bản 1.0 (anh Việt Anh duyệt phương án A + B, 18/12/2026).
+
+Chăm khách qua Zalo cá nhân bằng MÁY, không dùng AI cho từng tin:
+- A: nhập danh sách từ tệp Excel/CSV, làm sạch số, bỏ khách đã liên hệ, tra số ra Zalo từng lô nhỏ, nhớ số đã tra;
+- B: lấy khách không cần tra số: thành viên nhóm Zalo, khách đã nhắn riêng, người đang gửi lời mời kết bạn;
+- chuỗi nhiều bước (ngày 1, ngày 2 kèm ảnh...), dừng khi khách trả lời; nhiều tài khoản chia việc;
+- tự nghỉ khi Zalo chặn, dừng hẳn khi tài khoản bị hạn chế; báo anh vào hộp thông báo FRIDAY.
+Trang `/ext/friday-cham-khach-zalo/` chỉ cho chủ FRIDAY đã đăng nhập. Chiến dịch tạo ra là NHÁP; máy chỉ gửi sau khi anh bấm
+"Duyệt và chạy". Không đăng ký tool hay hook nào cho các bộ não AI.
+Mã gốc nằm ở `friday/plugins/friday-cham-khach-zalo/`; `friday/plugins/cai-dat.sh` chép sang `server/plugins/`.
+"""
+from __future__ import annotations
+
+import os
+import sys as _sys
+import threading
+from pathlib import Path
+
+# Nạp lại plugin: xoá module con cũ để luôn nạp mã mới trên đĩa.
+for _m in [_m for _m in list(_sys.modules) if _m.startswith(__name__ + ".")]:
+    _sys.modules.pop(_m, None)
+
+from . import nen, web
+from .cong_zalo import CongZalo, HopThu
+from .kho import Kho
+from .may_gui import MayGui
+
+_KHOA = threading.Lock()
+
+
+def _bao_anh(chu: str) -> None:
+    """Bỏ một thư vào hộp thông báo FRIDAY (chuông). Lỗi thì in ra nhật ký, không làm hỏng nhịp gửi."""
+    try:
+        import inbox
+        inbox.add(chu, kind="system", source="friday-cham-khach-zalo", title="Chăm khách Zalo")
+    except Exception as e:  # noqa: BLE001
+        nen.ghi_loi(f"không báo được vào hộp thông báo: {e}; nội dung: {chu}")
+
+
+def _tim_nao(ctx, kho_hay_none) -> str:
+    """Thư mục não để tìm ảnh và hàng đợi cũ. Trang web của plugin không gắn với não nào (ctx.vault_root rỗng), nên:
+    cài đặt `goc_nao` nếu có, rồi não của bản nạp này, rồi "Brain Default" trong thư mục brains của FRIDAY."""
+    if kho_hay_none is not None:
+        g = str(kho_hay_none.cai_dat().get("goc_nao") or "")
+        if g and Path(g).is_dir():
+            return g
+    if ctx.vault_root and Path(ctx.vault_root).is_dir():
+        return str(ctx.vault_root)
+    brains = Path(os.getenv("BRAINS_DIR") or (Path(ctx.dir).resolve().parent.parent.parent / "brains"))
+    mac_dinh = brains / "Brain Default"
+    if mac_dinh.is_dir():
+        return str(mac_dinh)
+    ds = sorted(p for p in brains.glob("*") if p.is_dir()) if brains.is_dir() else []
+    return str(ds[0]) if ds else ""
+
+
+def register(ctx):
+    cache = {}
+    cong, hop_thu = CongZalo(), HopThu()
+
+    def lay_kho() -> Kho:
+        with _KHOA:
+            if "kho" not in cache:
+                cache["kho"] = Kho(ctx.data_dir / "cham-khach.sqlite3")
+                ctx.on_unload(cache["kho"].dong)
+            return cache["kho"]
+
+    def lay_may() -> MayGui:
+        with _KHOA:
+            if "may" not in cache:
+                kho = lay_kho_khong_khoa()
+                cache["may"] = MayGui(kho, cong, hop_thu, _bao_anh, vault_root=lambda: _tim_nao(ctx, kho))
+            return cache["may"]
+
+    def lay_kho_khong_khoa() -> Kho:
+        if "kho" not in cache:
+            cache["kho"] = Kho(ctx.data_dir / "cham-khach.sqlite3")
+            ctx.on_unload(cache["kho"].dong)
+        return cache["kho"]
+
+    web.dang_ky(ctx, lay_kho, cong, hop_thu, lay_may, lambda: _tim_nao(ctx, lay_kho()))
+    nen.bat(ctx, lay_may)
