@@ -369,6 +369,15 @@ PATCHES = [
      '$SUDO apt-get install -y git ripgrep ffmpeg curl >/dev/null',
      '$SUDO apt-get install -y git ripgrep ffmpeg curl python3-venv >/dev/null',
      "cai python3-venv tren Ubuntu trang"),
+    # 18/12/2026: loi vao Friday Zalo Auto (plugin friday-cham-khach-zalo) tren thanh ben, canh Chatbot.
+    ("dashboard/console.js",
+     '    "packs", "logs", "account", "usage", "logins", "pet", "share",\n  ].map(id => ({ id, icon: ICON[id], get label() { return t(`page.${id}.label`); } }));\n',
+     '    "packs", "logs", "account", "usage", "logins", "pet", "share",\n  ].map(id => ({ id, icon: ICON[id], get label() { return t(`page.${id}.label`); } }));\n  // FRIDAY OS (18/12/2026): loi vao Friday Zalo Auto (plugin friday-cham-khach-zalo), mo tab moi.\n  RAIL_ITEMS.push({ id: "zalo_auto", icon: ICON.channels, label: "Friday Zalo Auto",\n    launch() { window.open("/ext/friday-cham-khach-zalo/", "_blank", "noopener"); } });\n',
+     "thanh ben: muc Friday Zalo Auto"),
+    ("dashboard/console.js",
+     'ids: ["workspace", "teams", "conversations", "skills", "plugins", "terminal"] },',
+     'ids: ["workspace", "teams", "conversations", "zalo_auto", "skills", "plugins", "terminal"] },',
+     "thanh ben: dat Friday Zalo Auto canh Chatbot"),
 ]
 
 

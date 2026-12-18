@@ -1,4 +1,4 @@
-"""Kho dữ liệu của mục Chăm khách Zalo (SQLite trong thư mục dữ liệu riêng của plugin).
+"""Kho dữ liệu của mục Friday Zalo Auto (SQLite trong thư mục dữ liệu riêng của plugin).
 
 Bảng:
   cai_dat     cài đặt chung (giờ chạy, nhịp, công tắc dừng tất cả)

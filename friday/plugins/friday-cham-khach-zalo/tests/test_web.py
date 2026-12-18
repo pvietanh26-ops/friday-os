@@ -112,7 +112,7 @@ def test_luong_trang_tu_tep_toi_duyet():
     tmp = Path(tempfile.mkdtemp())
     m, ctx = _nap(tmp)
     c = _client(ctx)
-    assert c.get("/").status_code == 200 and "Chăm khách" in c.get("/").text
+    assert c.get("/").status_code == 200 and "Friday Zalo <b>Auto</b>" in c.get("/").text
     tq = c.get("/api/tong-quan").json()
     assert tq["tai_khoan"][0]["conn_id"] == "tk1" and tq["chien_dich"] == []
 

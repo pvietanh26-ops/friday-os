@@ -1,4 +1,4 @@
-"""Trang Chăm khách Zalo: `/ext/friday-cham-khach-zalo/` (chỉ chủ FRIDAY đã đăng nhập; lõi FRIDAY lo đăng nhập và CSRF).
+"""Trang Friday Zalo Auto: `/ext/friday-cham-khach-zalo/` (chỉ chủ FRIDAY đã đăng nhập; lõi FRIDAY lo đăng nhập và CSRF).
 
 Không có đường nào công khai. Trang không bao giờ nhận hay trả mật khẩu, mã phiên Zalo.
 """

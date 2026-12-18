@@ -1,4 +1,4 @@
-/* Trang Chăm khách Zalo (chỉ chủ FRIDAY, đã đăng nhập).
+/* Trang Friday Zalo Auto (chỉ chủ FRIDAY, đã đăng nhập).
  * Không dùng innerHTML: tên Zalo, tên khách trong tệp là chữ người ngoài đặt. */
 "use strict";
 (function () {
@@ -59,10 +59,13 @@
   }
   document.querySelectorAll(".the button").forEach((b) => b.addEventListener("click", () => chuyen(b.dataset.the)));
 
+  // Bấm nhanh nhiều thẻ: chỉ lần vẽ mới nhất được hiện, lần cũ về muộn thì bỏ.
+  let luotVe = 0;
   async function ve(idCd) {
-    const t = $("trang");
-    try { TQ = await goi("api/tong-quan"); } catch (e) { t.replaceChildren(el("p", { class: "loi", text: e.message })); return; }
-    if (idCd) return veChienDich(idCd);
+    const t = $("trang"), luot = ++luotVe;
+    try { TQ = await goi("api/tong-quan"); } catch (e) { if (luot === luotVe) t.replaceChildren(el("p", { class: "loi", text: e.message })); return; }
+    if (luot !== luotVe) return;
+    if (idCd) return veChienDich(idCd, luot);
     if (theHienTai === "moi") return veTao();
     if (theHienTai === "cai") return veCaiDat();
     return veTong();
@@ -265,9 +268,9 @@
 
   // ======================= MỘT CHIẾN DỊCH =======================
   let LOC = "";
-  async function veChienDich(id) {
+  async function veChienDich(id, luot) {
     const c = await lam(null, () => goi("api/chien-dich?id=" + id + "&loc=" + encodeURIComponent(LOC)));
-    if (!c) return;
+    if (!c || (luot && luot !== luotVe)) return;
     const viec = (v, hoi) => (n) => { if (hoi && !confirm(hoi)) return; lam(n, async () => { await goi("api/trang-thai", { id: c.id, viec: v }); bao("Đã cập nhật."); ve(c.id); }); };
     const nut = [];
     if (c.trang_thai === "nhap" || c.trang_thai === "tam_dung")

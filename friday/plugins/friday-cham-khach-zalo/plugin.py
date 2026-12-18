@@ -1,4 +1,4 @@
-"""FRIDAY OS - plugin "Chăm khách Zalo" (friday-cham-khach-zalo), bản 1.0 (anh Việt Anh duyệt phương án A + B, 18/12/2026).
+"""FRIDAY OS - plugin "Friday Zalo Auto" (friday-cham-khach-zalo), bản 1.0 (anh Việt Anh duyệt phương án A + B, 18/12/2026).
 
 Chăm khách qua Zalo cá nhân bằng MÁY, không dùng AI cho từng tin:
 - A: nhập danh sách từ tệp Excel/CSV, làm sạch số, bỏ khách đã liên hệ, tra số ra Zalo từng lô nhỏ, nhớ số đã tra;
@@ -32,7 +32,7 @@ def _bao_anh(chu: str) -> None:
     """Bỏ một thư vào hộp thông báo FRIDAY (chuông). Lỗi thì in ra nhật ký, không làm hỏng nhịp gửi."""
     try:
         import inbox
-        inbox.add(chu, kind="system", source="friday-cham-khach-zalo", title="Chăm khách Zalo")
+        inbox.add(chu, kind="system", source="friday-cham-khach-zalo", title="Friday Zalo Auto")
     except Exception as e:  # noqa: BLE001
         nen.ghi_loi(f"không báo được vào hộp thông báo: {e}; nội dung: {chu}")
 

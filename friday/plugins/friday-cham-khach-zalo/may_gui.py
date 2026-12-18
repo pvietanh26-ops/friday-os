@@ -1,4 +1,4 @@
-"""Bộ máy gửi của mục Chăm khách Zalo. Chạy máy, không dùng AI cho từng tin.
+"""Bộ máy gửi của mục Friday Zalo Auto. Chạy máy, không dùng AI cho từng tin.
 
 Mỗi nhịp (khoảng 20 giây một lần), với từng tài khoản Zalo đang được chiến dịch dùng, máy làm NHIỀU NHẤT một việc:
   1. Gửi bước kế cho một khách đã tới hẹn (khách đang chăm trước, khách mới sau), nếu tài khoản đã qua khoảng nghỉ giữa
@@ -321,7 +321,7 @@ class MayGui:
         if thieu:
             # Thiếu ảnh mà vẫn gửi chữ là gửi lệch nội dung đã duyệt: dừng chiến dịch, báo anh.
             self.kho.sua_chien_dich(c["id"], trang_thai="tam_dung")
-            self.bao(f"Chăm khách Zalo: chiến dịch \"{c['ten']}\" tạm dừng vì không thấy ảnh của bước {i + 1}: "
+            self.bao(f"Friday Zalo Auto: chiến dịch \"{c['ten']}\" tạm dừng vì không thấy ảnh của bước {i + 1}: "
                      + ", ".join(thieu[:3]))
             return f"dung {c['ten']}: thieu anh"
         # Đặt lịch tin kế TRƯỚC khi gửi: lỗi giữa chừng cũng không làm tài khoản gửi dồn.
@@ -385,7 +385,7 @@ class MayGui:
         if loai in ("gioi_han", "khoa"):
             # Lời mời kết bạn quá giới hạn: ngừng kết bạn tới mai, vẫn gửi tin (luật anh duyệt 16/12/2026).
             self.kho.sua_tai_khoan(tid, nghi_kb_den=sang_mai(bay_gio, cd.get("gio_bat_dau") or "08:00"))
-            self.bao(f"Chăm khách Zalo: tài khoản {tk['ten']} ngừng gửi lời mời kết bạn tới sáng mai (Zalo báo: "
+            self.bao(f"Friday Zalo Auto: tài khoản {tk['ten']} ngừng gửi lời mời kết bạn tới sáng mai (Zalo báo: "
                      f"{str(err)[:200]}). Tin nhắn vẫn gửi bình thường.")
 
     # ---------------- lỗi của tài khoản ----------------
@@ -395,32 +395,32 @@ class MayGui:
             return
         if loai == "khoa":
             self.kho.sua_tai_khoan(tid, dung=1, ly_do=f"Zalo báo hạn chế hoặc khoá: {str(err)[:200]}")
-            self.bao(f"Chăm khách Zalo: DỪNG HẲN tài khoản {ten}. Zalo báo: {str(err)[:300]}. "
-                     "Máy không gửi, không tra gì ở tài khoản này cho tới khi anh bật lại trên trang Chăm khách Zalo.")
+            self.bao(f"Friday Zalo Auto: DỪNG HẲN tài khoản {ten}. Zalo báo: {str(err)[:300]}. "
+                     "Máy không gửi, không tra gì ở tài khoản này cho tới khi anh bật lại trên trang Friday Zalo Auto.")
             return
         if loai == "gioi_han":
             den = sang_mai(bay_gio, cd.get("gio_bat_dau") or "08:00")
             if viec == "tra":
                 self.kho.sua_tai_khoan(tid, nghi_tra_den=den, ly_do=f"Zalo chặn tra số: {str(err)[:200]}")
-                self.bao(f"Chăm khách Zalo: tài khoản {ten} bị Zalo chặn tra số, nghỉ tra tới sáng mai. "
+                self.bao(f"Friday Zalo Auto: tài khoản {ten} bị Zalo chặn tra số, nghỉ tra tới sáng mai. "
                          "Khách đã tra xong vẫn được gửi tin.")
             else:
                 self.kho.sua_tai_khoan(tid, nghi_gui_den=den, nghi_tra_den=den,
                                        ly_do=f"Zalo báo gửi quá nhiều: {str(err)[:200]}")
-                self.bao(f"Chăm khách Zalo: tài khoản {ten} nghỉ gửi tới sáng mai. Zalo báo: {str(err)[:300]}")
+                self.bao(f"Friday Zalo Auto: tài khoản {ten} nghỉ gửi tới sáng mai. Zalo báo: {str(err)[:300]}")
             return
         if loai == "phien":
             den = bay_gio + 1800
             self.kho.sua_tai_khoan(tid, nghi_gui_den=den, nghi_tra_den=den, ly_do=f"Phiên Zalo lỗi: {str(err)[:200]}")
-            self.bao(f"Chăm khách Zalo: phiên Zalo của tài khoản {ten} có vấn đề ({str(err)[:200]}). "
+            self.bao(f"Friday Zalo Auto: phiên Zalo của tài khoản {ten} có vấn đề ({str(err)[:200]}). "
                      "Máy nghỉ 30 phút rồi thử lại; anh xem trang Kết nối nếu cần đăng nhập lại.")
             return
         if viec == "gui" and self.kho.loi_khac_lien_tiep(tid) >= LOI_KHAC_DUNG_TAI_KHOAN:
             self.kho.sua_tai_khoan(tid, dung=1, loi_lien_tiep=0,
                                    ly_do=f"{LOI_KHAC_DUNG_TAI_KHOAN} lần gửi liền nhau đều lỗi: {str(err)[:200]}")
-            self.bao(f"Chăm khách Zalo: DỪNG tài khoản {ten} vì {LOI_KHAC_DUNG_TAI_KHOAN} lần gửi liền nhau đều lỗi "
+            self.bao(f"Friday Zalo Auto: DỪNG tài khoản {ten} vì {LOI_KHAC_DUNG_TAI_KHOAN} lần gửi liền nhau đều lỗi "
                      f"({str(err)[:200]}). Có thể máy FRIDAY hay phiên Zalo đang hỏng. Khách chưa bị bỏ; anh xem lại "
-                     "rồi bấm Bật lại trên trang Chăm khách Zalo.")
+                     "rồi bấm Bật lại trên trang Friday Zalo Auto.")
             return
         n = int(self.kho.tai_khoan(tid).get("loi_lien_tiep") or 0) + 1
         self.kho.sua_tai_khoan(tid, loi_lien_tiep=n)
@@ -428,7 +428,7 @@ class MayGui:
             den = bay_gio + NGHI_LOI_KHAC_GIAY
             self.kho.sua_tai_khoan(tid, nghi_gui_den=den, nghi_tra_den=den, loi_lien_tiep=0,
                                    ly_do=f"{n} lỗi liên tiếp: {str(err)[:200]}")
-            self.bao(f"Chăm khách Zalo: tài khoản {ten} gặp {n} lỗi liên tiếp, nghỉ 2 tiếng. Lỗi cuối: {str(err)[:300]}")
+            self.bao(f"Friday Zalo Auto: tài khoản {ten} gặp {n} lỗi liên tiếp, nghỉ 2 tiếng. Lỗi cuối: {str(err)[:300]}")
 
     # ---------------- trả lời, kết thúc ----------------
     def quet_tra_loi(self, chay: List[dict]) -> int:
@@ -448,7 +448,7 @@ class MayGui:
             dem = self.kho.dem_khach(c["id"])
             if dem and not any(dem.get(t) for t in ("cho_tra", "cho_gui", "dang_cham")):
                 self.kho.sua_chien_dich(c["id"], trang_thai="xong")
-                self.bao(f"Chăm khách Zalo: chiến dịch \"{c['ten']}\" đã chạy xong. "
+                self.bao(f"Friday Zalo Auto: chiến dịch \"{c['ten']}\" đã chạy xong. "
                          + ", ".join(f"{v} {k}" for k, v in sorted(dem.items())))
 
 
