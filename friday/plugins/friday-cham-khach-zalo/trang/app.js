@@ -297,14 +297,16 @@
           el("td", { text: k.zalo_ten }), el("td", {}, nhanTT(k.trang_thai)), el("td", { class: "so", text: k.da_gui + "/" + c.buoc.length }),
           el("td", { text: luc(k.gui_cuoi) }), el("td", { class: "mo", text: [k.ly_do, k.ket_ban].filter(Boolean).join(" · ") }),
           el("td", {},
-            k.trang_thai === "cho_anh" && !k.da_gui ? nutBam("Cho gửi", (n) => suaKhach(n, c.id, k.id, "cho_gui"), "nho phu-nut") : null,
+            k.trang_thai === "cho_anh" && !k.da_gui ? ((k.ly_do || "").startsWith("Gửi quá giờ chờ")
+              ? nutBam("Tin chưa tới, cho gửi", (n) => { if (confirm("Lần gửi trước quá giờ chờ nên có thể khách ĐÃ nhận tin.\n\nAnh đã mở Zalo của tài khoản gửi, xem cuộc chat với khách này và chắc chắn tin CHƯA tới chưa? Chỉ bấm OK khi chắc chắn, nếu không khách sẽ nhận tin hai lần.")) suaKhach(n, c.id, k.id, "cho_gui", { da_kiem_zalo: true }); }, "nho phu-nut")
+              : nutBam("Cho gửi", (n) => suaKhach(n, c.id, k.id, "cho_gui"), "nho phu-nut")) : null,
             ["cho_tra", "cho_gui", "dang_cham", "cho_anh"].includes(k.trang_thai) ? nutBam("Bỏ", (n) => suaKhach(n, c.id, k.id, "bo"), "nho do") : null))))));
     const nk = muc("Nhật ký gần đây", "", el("table", {}, el("tbody", {}, c.su_kien.map((s) => el("tr", {},
       el("td", { text: luc(s.luc) }), el("td", { text: s.loai }), el("td", {}, s.ok ? el("span", { class: "nhan xanh", text: "được" }) : el("span", { class: "nhan do", text: "lỗi" })),
       el("td", { class: "mo", text: s.chi_tiet }))))));
     $("trang").replaceChildren(dau, bang, nk);
   }
-  async function suaKhach(nut, cdId, id, viec) { await lam(nut, async () => { await goi("api/sua-khach", { id, viec }); ve(cdId); }); }
+  async function suaKhach(nut, cdId, id, viec, them) { await lam(nut, async () => { await goi("api/sua-khach", Object.assign({ id, viec }, them || {})); ve(cdId); }); }
 
   function veSua(c) {
     const buoc = c.buoc.map((b) => Object.assign({}, b));

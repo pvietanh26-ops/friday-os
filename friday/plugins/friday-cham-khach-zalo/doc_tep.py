@@ -177,12 +177,16 @@ def _doc_trang(xml: bytes, chuoi: List[str]) -> List[List[str]]:
 
 
 def doc_csv(du_lieu: bytes) -> List[List[str]]:
-    for ma in ("utf-8-sig", "utf-16", "cp1258", "latin-1"):
+    # utf-16 chỉ khi có BOM: giải mã utf-16 không BOM "thành công" với gần như mọi chuỗi byte độ dài chẵn,
+    # nên tệp CSV Excel tiếng Việt kiểu ANSI (cp1258) sẽ thành chữ rác.
+    cac_ma = ("utf-16",) if du_lieu[:2] in (b"\xff\xfe", b"\xfe\xff") else ("utf-8-sig", "cp1258", "latin-1")
+    for ma in cac_ma:
         try:
             chu = du_lieu.decode(ma)
             break
         except UnicodeDecodeError:
             continue
+    chu = unicodedata.normalize("NFC", chu)
     try:
         kieu = csv.Sniffer().sniff(chu[:4096], delimiters=",;\t")
     except csv.Error:

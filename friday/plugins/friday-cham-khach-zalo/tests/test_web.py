@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import importlib.util
 import json
+import os
 import sys
 import tempfile
 import zipfile
@@ -74,7 +75,9 @@ def _nap(tmp: Path):
     m = importlib.util.module_from_spec(spec)
     sys.modules[TEN] = m
     spec.loader.exec_module(m)
-    nao = tmp / "nao"
+    # Plugin tìm não ở BRAINS_DIR/"Brain Default" (không theo não của bản nạp), như trên máy FRIDAY.
+    nao = tmp / "brains" / "Brain Default"
+    os.environ["BRAINS_DIR"] = str(tmp / "brains")
     (nao / "anh").mkdir(parents=True)
     (nao / "anh" / "a.jpg").write_bytes(b"\xff\xd8")
     (nao / "Thiên Phúc - PTM" / "chien-dich-cu").mkdir(parents=True)
@@ -151,6 +154,23 @@ def test_luong_trang_tu_tep_toi_duyet():
     assert c.post("/api/tai-khoan", json={"conn_id": "tk1", "dung": 1}).json()["tai_khoan"]["dung"] == 1
     for fn in ctx.unload:
         fn()
+
+
+def test_bao_cao_csv_khong_chay_cong_thuc_va_cai_dat_gop_gia_tri_cu():
+    if not _co_starlette():
+        print("  (bỏ qua: máy này không có starlette)")
+        return
+    m, ctx = _nap(Path(tempfile.mkdtemp()))
+    w = sys.modules[TEN + ".web"]
+    kho_m = sys.modules[TEN + ".kho"]
+    assert w.o_csv('=HYPERLINK("http://x","Bấm")') == '\'=HYPERLINK("http://x","Bấm")'
+    assert w.o_csv("+84912") == "'+84912" and w.o_csv("@a") == "'@a" and w.o_csv(5) == 5 and w.o_csv("Lan") == "Lan"
+    try:
+        w.kiem_cai_dat({"cach_tin_min": 600}, {"cach_tin_min": 90, "cach_tin_max": 180})
+        raise AssertionError("phải báo tối thiểu lớn hơn tối đa đã lưu")
+    except kho_m.LoiKho:
+        pass
+    assert w.kiem_cai_dat({"cach_tin_min": 120}, {"cach_tin_min": 90, "cach_tin_max": 180}) == {"cach_tin_min": 120}
 
 
 # Cho `python -m unittest discover` (friday/plugins/cai-dat.sh chạy kiểu này trước khi cài).

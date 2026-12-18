@@ -23,12 +23,14 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from .kho import KET_THUC, Kho
+from .kho import KET_THUC, LY_DO_HET_GIO, Kho
 from .mau import dien
 
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 HAN_BO_NHO_SO = 90 * 86400          # số đã tra giữ 90 ngày
 QUET_TRA_LOI_GIAY = 300             # mỗi 5 phút xem khách nào đã trả lời
+LOI_KHAC_MOT_KHACH = 3              # một khách gặp lỗi lạ 3 lần ở cùng một bước thì thôi gửi khách đó
+LOI_KHAC_DUNG_TAI_KHOAN = 6        # sáu lần gửi liền nhau đều lỗi lạ: máy hay Zalo hỏng, dừng tài khoản chờ anh
 LOI_KHAC_TOI_DA = 2                 # hai lỗi lạ liên tiếp ở một tài khoản thì cho tài khoản nghỉ
 NGHI_LOI_KHAC_GIAY = 2 * 3600
 ANH_HOP_LE = {".jpg", ".jpeg", ".png", ".webp"}
@@ -224,11 +226,26 @@ class MayGui:
                     continue
                 if not toi_hen(k, buoc[i], bay_gio):
                     continue
+                if i == 0 and k["uid"] and k["uid"] == self._uid_minh(tid):
+                    self.kho.sua_khach(k["id"], trang_thai="bo", ly_do="Chính tài khoản gửi, không tự nhắn cho mình")
+                    continue
+                if (i == 0 and k["uid"] and int(c.get("kiem_cu") or 0) and not int(k.get("bo_kiem_cu") or 0)
+                        and self.hop_thu.da_tung_chat(tid, k["uid"])):
+                    self.kho.sua_khach(k["id"], trang_thai="cho_anh",
+                                       ly_do="Đã từng nhắn với tài khoản này từ trước, anh xem trước khi gửi")
+                    continue
                 if i > 0 and self.hop_thu.da_tra_loi(tid, k["uid"], float(k["gui_dau"] or 0)):
                     self.kho.sua_khach(k["id"], trang_thai="tra_loi", ly_do="Khách đã trả lời, dừng chuỗi")
                     continue
                 return c, k, i
         return None
+
+    def _uid_minh(self, tid: str) -> str:
+        f = getattr(self.zalo, "uid_minh", None)
+        try:
+            return str(f(tid) or "") if f else ""
+        except Exception:  # noqa: BLE001
+            return ""
 
     def _dung_bo_nho(self, c: dict, tid: str, bay_gio: float) -> None:
         """Khách chờ tra mà số đã tra rồi (với tài khoản này, trong 90 ngày): dùng lại, khỏi hỏi Zalo."""
@@ -315,14 +332,20 @@ class MayGui:
             loai = loai_loi(err, het_gio)
             self._ghi("gui", tid, c["id"], k["id"], i, ok=False, chi_tiet=f"[{loai}] {err}")
             if loai == "khong_ro":
-                self.kho.sua_khach(k["id"], trang_thai="cho_anh",
-                                   ly_do="Gửi quá giờ chờ, không rõ tin đã tới chưa. Máy không gửi lại.")
+                self.kho.sua_khach(k["id"], trang_thai="cho_anh", ly_do=LY_DO_HET_GIO)
             elif loai == "chan_la":
                 self.kho.sua_khach(k["id"], trang_thai="chan_la", ly_do=str(err)[:300])
             elif loai == "tu_choi":
                 self.kho.sua_khach(k["id"], trang_thai="tu_choi", ly_do=str(err)[:300])
             elif loai == "khac":
-                self.kho.sua_khach(k["id"], trang_thai="loi", ly_do=str(err)[:300])
+                # Lỗi lạ thường do máy, mạng hay Zalo chứ không do khách: giữ khách lại (xếp xuống cuối hàng),
+                # chỉ thôi gửi khách đó khi cùng một bước hỏng 3 lần.
+                n_loi = self.kho.so_lan_loi_gui(k["id"], i)
+                if n_loi >= LOI_KHAC_MOT_KHACH:
+                    self.kho.sua_khach(k["id"], trang_thai="loi", ly_do=f"Gửi hỏng {n_loi} lần: {str(err)[:250]}")
+                else:
+                    self.kho.sua_khach(k["id"], ly_do=f"Gửi hỏng lần {n_loi}/{LOI_KHAC_MOT_KHACH}, máy thử lại sau: "
+                                                      f"{str(err)[:200]}")
             self._xu_ly_loi_tai_khoan(tk, loai, err, "gui", cd, bay_gio)
             return f"gui lỗi {loai} ({tk['ten']})"
         so_anh_toi = 0
@@ -391,6 +414,13 @@ class MayGui:
             self.kho.sua_tai_khoan(tid, nghi_gui_den=den, nghi_tra_den=den, ly_do=f"Phiên Zalo lỗi: {str(err)[:200]}")
             self.bao(f"Chăm khách Zalo: phiên Zalo của tài khoản {ten} có vấn đề ({str(err)[:200]}). "
                      "Máy nghỉ 30 phút rồi thử lại; anh xem trang Kết nối nếu cần đăng nhập lại.")
+            return
+        if viec == "gui" and self.kho.loi_khac_lien_tiep(tid) >= LOI_KHAC_DUNG_TAI_KHOAN:
+            self.kho.sua_tai_khoan(tid, dung=1, loi_lien_tiep=0,
+                                   ly_do=f"{LOI_KHAC_DUNG_TAI_KHOAN} lần gửi liền nhau đều lỗi: {str(err)[:200]}")
+            self.bao(f"Chăm khách Zalo: DỪNG tài khoản {ten} vì {LOI_KHAC_DUNG_TAI_KHOAN} lần gửi liền nhau đều lỗi "
+                     f"({str(err)[:200]}). Có thể máy FRIDAY hay phiên Zalo đang hỏng. Khách chưa bị bỏ; anh xem lại "
+                     "rồi bấm Bật lại trên trang Chăm khách Zalo.")
             return
         n = int(self.kho.tai_khoan(tid).get("loi_lien_tiep") or 0) + 1
         self.kho.sua_tai_khoan(tid, loi_lien_tiep=n)

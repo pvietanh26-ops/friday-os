@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional
 
 from .doc_tep import doan_xung_ho, dung_danh_sach, doc_tep
-from .kho import Kho, LoiKho
+from .kho import LY_DO_HET_GIO, Kho, LoiKho
 
 GIU_NHAP_GIAY = 2 * 86400
 _MA_RE = re.compile(r"^[a-f0-9]{24}$")
@@ -176,21 +176,40 @@ def kiem_buoc(buoc: list) -> List[dict]:
         if len(anh) > 5:
             raise LoiKho(f"Bước {i + 1}: tối đa 5 ảnh.")
         for a in anh:
-            if ".." in Path(a).parts or not re.search(r"\.(jpe?g|png|webp)$", a, re.I):
-                raise LoiKho(f"Bước {i + 1}: ảnh phải là tệp .jpg, .png hoặc .webp trong não: {a}")
+            if (".." in Path(a).parts or Path(a).is_absolute() or a.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", a)
+                    or not re.search(r"\.(jpe?g|png|webp)$", a, re.I)):
+                raise LoiKho(f"Bước {i + 1}: ảnh phải là tệp .jpg, .png hoặc .webp trong não, ghi đường dẫn tính từ "
+                             f"thư mục não (ví dụ Thiên Phúc - PTM/anh/a.jpg): {a}")
         ra.append({"sau_ngay": sau, "gio": gio, "noi_dung": noi_dung, "anh": anh})
     return ra
 
 
 def kiem_anh_ton_tai(vault_root: str, buoc: List[dict]) -> List[str]:
+    """Ảnh không có, hoặc nằm ngoài thư mục não (kể cả qua liên kết): máy gửi cũng sẽ không gửi được."""
     thieu = []
-    goc = Path(vault_root) if vault_root else None
+    goc = Path(vault_root).resolve() if vault_root else None
     for b in buoc:
         for a in b["anh"]:
-            p = Path(a) if Path(a).is_absolute() or goc is None else goc / a
-            if not p.is_file():
+            try:
+                p = (goc / a).resolve() if goc is not None and not Path(a).is_absolute() else None
+            except OSError:
+                p = None
+            if p is None or goc not in p.parents or not p.is_file():
                 thieu.append(a)
     return thieu
+
+
+def mo_lai_khach(kho: Kho, khach_id: int, da_kiem_zalo: bool = False) -> dict:
+    """Anh cho gửi một khách đang "chờ anh xem" mà máy chưa gửi tin nào.
+    Khách mà lần gửi trước quá giờ chờ thì tin có thể đã tới: chỉ mở lại khi anh xác nhận đã xem Zalo."""
+    k = kho.khach(int(khach_id))
+    if k["trang_thai"] != "cho_anh" or int(k["da_gui"] or 0) > 0:
+        raise LoiKho("Chỉ mở lại được khách đang chờ anh xem mà máy chưa gửi tin nào.")
+    if str(k["ly_do"] or "").startswith(LY_DO_HET_GIO) and not da_kiem_zalo:
+        raise LoiKho("Lần gửi trước quá giờ chờ nên có thể khách ĐÃ nhận tin. Anh mở Zalo của tài khoản gửi, xem cuộc "
+                     "chat với khách này; chắc chắn tin chưa tới thì mới cho gửi lại.")
+    return kho.sua_khach(k["id"], bo_kiem_cu=1, ly_do="Anh cho gửi",
+                         trang_thai="cho_gui" if k["uid"] else "cho_tra")
 
 
 def tao_tu_nhap(kho: Kho, ban: dict, ten: str, tai_khoan: List[str], ket_ban: bool, loi_moi: str, kiem_cu: bool,

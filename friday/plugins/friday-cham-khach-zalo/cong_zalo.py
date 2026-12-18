@@ -72,6 +72,15 @@ class CongZalo:
         return False, err, zalo_cli.is_timeout(err)
 
     # ---------------- nguồn khách không cần tra số (phương án B) ----------------
+    def uid_minh(self, conn_id: str) -> str:
+        """Id Zalo của chính tài khoản này, FRIDAY học được từ tin nó gửi (rỗng nếu chưa biết)."""
+        try:
+            import zalo_personal_channel as zpc
+            uid = str((getattr(zpc, "_ID_MINH", {}).get(str(conn_id)) or {}).get("uid") or "")
+            return uid or str(zpc._cached_self_uid(str(conn_id)) or "")
+        except Exception:  # noqa: BLE001
+            return ""
+
     async def thanh_vien_nhom(self, conn: dict, nhom_id: str) -> Tuple[List[dict], str]:
         import zalo_cli
         ok, data, err = await zalo_cli.run_cli(conn, ["group", "info"], [str(nhom_id)], timeout=GIO_CHO_TRA)
@@ -144,14 +153,28 @@ class HopThu:
         except Exception:  # noqa: BLE001
             return False
 
+    def _hoi_thoai(self, conn_id: str, loai: str, tu_luc: float = 0, tran: int = 5000) -> List[dict]:
+        """Mọi hội thoại một loại (private | group) của tài khoản, lọc ngay trong kho và đọc từng trang 200 dòng
+        (một lần gọi chỉ trả tối đa 200 hội thoại)."""
+        import conversations
+        acct = conversations._tai_khoan_id(KENH, conn_id)
+        ra, o = [], 0
+        while len(ra) < tran:
+            trang = conversations.danh_sach(account_id=acct, chat_type=loai, since=float(tu_luc or 0), limit=200,
+                                            offset=o)
+            if not trang:
+                break
+            ra += [r for r in trang if str(r.get("chat_type") or loai) == loai]
+            o += len(trang)
+            if len(trang) < 200:
+                break
+        return ra[:tran]
+
     def nhom(self, conn_id: str) -> List[dict]:
         """Nhóm Zalo của tài khoản này có trong Hộp thư (để chọn nhóm lấy thành viên)."""
         try:
-            import conversations
-            ra = []
-            for r in conversations.cuoc_chat_cua_tai_khoan(KENH, conn_id, "", 200):
-                if str(r.get("chat_type") or "") == "group":
-                    ra.append({"id": str(r.get("external_chat_id") or ""), "ten": str(r.get("title") or r.get("ten") or "")})
+            ra = [{"id": str(r.get("external_chat_id") or ""), "ten": str(r.get("title") or r.get("ten") or "")}
+                  for r in self._hoi_thoai(conn_id, "group", tran=1000)]
             return [x for x in ra if x["id"]]
         except Exception:  # noqa: BLE001
             return []
@@ -159,14 +182,8 @@ class HopThu:
     def khach_da_nhan(self, conn_id: str, tu_luc: float = 0) -> List[dict]:
         """Khách nhắn riêng cho tài khoản này (nguồn B: người đã chủ động nhắn)."""
         try:
-            import conversations
-            ra = []
-            for r in conversations.cuoc_chat_cua_tai_khoan(KENH, conn_id, "", 500):
-                if str(r.get("chat_type") or "") != "private":
-                    continue
-                if tu_luc and float(r.get("last_message_at") or r.get("updated_at") or 0) < tu_luc:
-                    continue
-                ra.append({"uid": str(r.get("external_chat_id") or ""), "ten": str(r.get("title") or r.get("ten") or "")})
+            ra = [{"uid": str(r.get("external_chat_id") or ""), "ten": str(r.get("title") or r.get("ten") or "")}
+                  for r in self._hoi_thoai(conn_id, "private", tu_luc)]
             return [x for x in ra if x["uid"]]
         except Exception:  # noqa: BLE001
             return []

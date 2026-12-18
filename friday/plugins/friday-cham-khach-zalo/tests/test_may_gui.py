@@ -138,6 +138,124 @@ def test_tep_co_dong_tieu_de_phia_tren_va_cot_gioi_tinh():
     assert mau_m.dien("Chào {xung_ho} {ten} ạ, em là Tâm An.", ds["khach"][0]) == "Chào anh ạ, em là Tâm An."
 
 
+# ---------------------------------------------------------------- lỗi tìm được khi rà soát 18/12
+nguon_m = importlib.import_module(TEN + ".nguon")
+
+
+def _khach_uid(kho, cd, uid, tk="tk1"):
+    kho.them_khach(cd, [{"uid": uid, "conn_id": tk, "zalo_ten": "Bạn " + uid, "ten": "Bạn " + uid, "xung_ho": "anh chị",
+                         "ten_goi": "", "sdt": "", "trang_thai": "cho_gui", "bo_kiem_cu": 0}], "nhom")
+
+
+def test_nguon_nhom_cung_kiem_khach_cu():
+    kho, cd, z, h, bao, dh, may = dung(khach=[["Lê Minh", "0912000003"]])
+    _khach_uid(kho, cd, "u9")
+    _khach_uid(kho, cd, "u8")
+    h.cu.add(("tk1", "u9"))
+    nhip(may, 4)
+    gui_cho = [u for _t, u, _c in z.da_gui]
+    assert "u9" not in gui_cho and "u8" in gui_cho
+    k9 = [k for k in kho.ds_khach(cd) if k["uid"] == "u9"][0]
+    assert k9["trang_thai"] == "cho_anh"
+
+
+def test_khong_gui_cho_chinh_minh():
+    kho, cd, z, h, bao, dh, may = dung(khach=[["Lê Minh", "0912000003"]])
+    z.uid_minh = lambda conn_id: "u7" if conn_id == "tk1" else ""
+    _khach_uid(kho, cd, "u7")
+    nhip(may, 3)
+    assert z.da_gui == []
+    assert [k for k in kho.ds_khach(cd) if k["uid"] == "u7"][0]["trang_thai"] == "bo"
+
+
+def test_het_gio_thi_mo_lai_phai_xac_nhan_da_xem_zalo():
+    kho, cd, z, h, bao, dh, may = dung(khach=[["Nguyễn Thị Lan", "0912000001"]])
+    z.danh_ba = {"0912000001": ("u1", "Lan")}
+    z.het_gio_gui.add("u1")
+    nhip(may, 2)
+    k = kho.ds_khach(cd)[0]
+    assert k["trang_thai"] == "cho_anh"
+    try:
+        nguon_m.mo_lai_khach(kho, k["id"], da_kiem_zalo=False)
+        raise AssertionError("phải từ chối mở lại khi chưa xem Zalo")
+    except kho_m.LoiKho:
+        pass
+    assert nguon_m.mo_lai_khach(kho, k["id"], da_kiem_zalo=True)["trang_thai"] == "cho_gui"
+
+
+def test_khach_cu_mo_lai_khong_can_xac_nhan():
+    kho, cd, z, h, bao, dh, may = dung(khach=[["Nguyễn Thị Lan", "0912000001"]])
+    z.danh_ba = {"0912000001": ("u1", "Lan")}
+    h.cu.add(("tk1", "u1"))
+    nhip(may, 2)
+    k = kho.ds_khach(cd)[0]
+    assert k["trang_thai"] == "cho_anh"
+    assert nguon_m.mo_lai_khach(kho, k["id"])["trang_thai"] == "cho_gui"
+
+
+def test_loi_khac_khong_bo_khach_ngay_va_dung_tai_khoan_khi_hong_lien_tuc():
+    kho, cd, z, h, bao, dh, may = dung(khach=[["Nguyễn Thị Lan", "0912000001"], ["Trần Văn Nam", "0912000002"],
+                                              ["Lê Văn Ba", "0912000004"]])
+    z.danh_ba = {"0912000001": ("u1", "Lan"), "0912000002": ("u2", "Nam"), "0912000004": ("u4", "Ba")}
+    for u in ("u1", "u2", "u4"):
+        z.loi_gui[u] = "CLI Zalo thoát mã 1"
+    nhip(may, 1)                          # tra số
+    nhip(may, 1)                          # lỗi lần 1
+    assert kho.ds_khach(cd)[0]["trang_thai"] == "cho_gui"
+    for _ in range(12):                   # qua các lần nghỉ 2 tiếng
+        dh.t += 2 * 3600 + 60
+        if dh.t > luc(2026, 12, 21, 20):
+            break
+        nhip(may, 2)
+    tk = kho.tai_khoan("tk1")
+    assert int(tk["dung"]) == 1, tk                       # hỏng liên tục: dừng tài khoản, báo anh
+    assert any("DỪNG" in b for b in bao)
+    mat = [k for k in kho.ds_khach(cd) if k["trang_thai"] == "loi"]
+    assert len(mat) <= 2, mat                            # không đốt cả danh sách
+
+
+def test_loi_khac_ba_lan_cung_mot_khach_thi_bo_khach_do():
+    kho, cd, z, h, bao, dh, may = dung(khach=[["Nguyễn Thị Lan", "0912000001"], ["Trần Văn Nam", "0912000002"]])
+    z.danh_ba = {"0912000001": ("u1", "Lan"), "0912000002": ("u2", "Nam")}
+    z.loi_gui["u1"] = "uid không hợp lệ"
+    nhip(may, 1)
+    for _ in range(8):
+        dh.t += 2 * 3600 + 60
+        nhip(may, 2)
+        if [k for k in kho.ds_khach(cd) if k["uid"] == "u1" and k["trang_thai"] == "loi"]:
+            break
+    ks = {k["uid"]: k for k in kho.ds_khach(cd)}
+    assert ks["u1"]["trang_thai"] == "loi" and any(u == "u2" for _t, u, _c in z.da_gui)
+
+
+def test_anh_phai_nam_trong_nao():
+    for a in ("/root/anh/lo-a.jpg", "../ngoai.jpg"):
+        try:
+            nguon_m.kiem_buoc([{"noi_dung": "Chào ạ", "anh": [a]}])
+            raise AssertionError("phải từ chối ảnh ngoài não: " + a)
+        except kho_m.LoiKho:
+            pass
+    d = Path(tempfile.mkdtemp())
+    (d / "nao").mkdir()
+    (d / "ngoai.jpg").write_bytes(b"x")
+    (d / "nao" / "lien-ket.jpg").symlink_to(d / "ngoai.jpg")
+    assert nguon_m.kiem_anh_ton_tai(str(d / "nao"), [{"anh": ["lien-ket.jpg"]}]) == ["lien-ket.jpg"]
+
+
+def test_csv_tieng_viet_ansi_so_byte_chan():
+    chu = "Ten,SDT\nAn Đăng Lê,0912000001\n"
+    b = chu.encode("cp1258")
+    if len(b) % 2:
+        b += b" "
+    hang = doc_m.doc_csv(b)
+    assert hang[0] == ["Ten", "SDT"] and hang[1][0] == "An Đăng Lê", hang[:2]
+    assert doc_m.doc_csv(("\ufeff" + chu).encode("utf-16-le"))[1][0] == "An Đăng Lê"
+    # Excel tiếng Việt kiểu ANSI ghi dấu thanh tách rời: đọc xong phải về chữ dựng sẵn.
+    import unicodedata
+    tach = "Ten,SDT\nLe\u0301 Lan,0912000001\n".encode("cp1258")
+    assert doc_m.doc_csv(tach)[1][0] == unicodedata.normalize("NFC", "Lé Lan")
+
+
 # ---------------------------------------------------------------- luồng chuẩn
 def test_tra_roi_gui_buoc_dau_va_ket_ban():
     kho, cd, z, h, bao, dh, may = dung()

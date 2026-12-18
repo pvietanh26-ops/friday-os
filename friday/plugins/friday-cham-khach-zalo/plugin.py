@@ -38,14 +38,13 @@ def _bao_anh(chu: str) -> None:
 
 
 def _tim_nao(ctx, kho_hay_none) -> str:
-    """Thư mục não để tìm ảnh và hàng đợi cũ. Trang web của plugin không gắn với não nào (ctx.vault_root rỗng), nên:
-    cài đặt `goc_nao` nếu có, rồi não của bản nạp này, rồi "Brain Default" trong thư mục brains của FRIDAY."""
+    """Thư mục não để tìm ảnh và hàng đợi cũ: cài đặt `goc_nao` nếu có, rồi "Brain Default" trong thư mục brains của
+    FRIDAY, rồi não đầu tiên. Không dùng ctx.vault_root: trang và máy gửi có thể nằm ở hai bản nạp khác não, mà hai bên
+    phải tìm ảnh ở cùng một chỗ (ảnh kiểm lúc tạo chiến dịch phải đúng là ảnh máy gửi)."""
     if kho_hay_none is not None:
         g = str(kho_hay_none.cai_dat().get("goc_nao") or "")
         if g and Path(g).is_dir():
             return g
-    if ctx.vault_root and Path(ctx.vault_root).is_dir():
-        return str(ctx.vault_root)
     brains = Path(os.getenv("BRAINS_DIR") or (Path(ctx.dir).resolve().parent.parent.parent / "brains"))
     mac_dinh = brains / "Brain Default"
     if mac_dinh.is_dir():

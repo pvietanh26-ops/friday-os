@@ -49,6 +49,10 @@ CAI_DAT_MAC_DINH = {
 TAI_KHOAN_MAC_DINH = {"tran_tra": 10, "tran_gui": 40}
 
 
+# Lý do khi lệnh gửi quá giờ chờ: tin có thể đã tới khách. Mở lại khách này phải có anh xác nhận đã xem Zalo.
+LY_DO_HET_GIO = "Gửi quá giờ chờ, không rõ tin đã tới chưa. Máy không gửi lại."
+
+
 class LoiKho(Exception):
     """Lỗi người dùng hiểu được (400)."""
 
@@ -306,8 +310,24 @@ class Kho:
         """Khách của tài khoản này đang chờ bước kế (chưa xét giờ hẹn): khách đang chăm trước, khách mới sau."""
         return self._nhieu(
             "SELECT * FROM khach WHERE cd_id=? AND conn_id=? AND trang_thai IN ('dang_cham', 'cho_gui') "
-            "ORDER BY CASE trang_thai WHEN 'dang_cham' THEN 0 ELSE 1 END, gui_cuoi, thu_tu LIMIT 200",
+            "ORDER BY CASE trang_thai WHEN 'dang_cham' THEN 0 ELSE 1 END, gui_cuoi, cap_nhat, thu_tu LIMIT 200",
             (cd_id, conn_id))
+
+    def so_lan_loi_gui(self, khach_id: int, buoc: int) -> int:
+        """Số lần gửi bước này cho khách này hỏng vì lỗi lạ (không rõ nguyên nhân)."""
+        r = self._mot("SELECT COUNT(*) n FROM su_kien WHERE khach_id=? AND buoc=? AND loai='gui' AND ok=0 "
+                      "AND chi_tiet LIKE '[khac]%'", (int(khach_id), int(buoc)))
+        return int(r.get("n") or 0)
+
+    def loi_khac_lien_tiep(self, conn_id: str, toi_da: int = 50) -> int:
+        """Số lần gửi gần nhất liền nhau của tài khoản này hỏng vì lỗi lạ (gặp một lần gửi được hay lỗi khác thì dừng đếm)."""
+        n = 0
+        for r in self._nhieu("SELECT ok, chi_tiet FROM su_kien WHERE conn_id=? AND loai='gui' ORDER BY id DESC LIMIT ?",
+                             (conn_id, int(toi_da))):
+            if int(r["ok"]) or not str(r["chi_tiet"] or "").startswith("[khac]"):
+                break
+            n += 1
+        return n
 
     def da_lien_he(self, cac_so: List[str]) -> Dict[str, str]:
         """Số nào đã có ở chiến dịch khác mà máy đã nhắn hoặc đã kết luận (không còn chỉ là chờ). {sdt: tên chiến dịch}."""

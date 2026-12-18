@@ -36,9 +36,14 @@ def _so(v, nho, lon, ten):
     return n
 
 
-def kiem_cai_dat(d: dict) -> dict:
+def kiem_cai_dat(d: dict, hien_tai: dict = None) -> dict:
     import re
     ra = {}
+    if "goc_nao" in d:
+        g = str(d["goc_nao"] or "").strip()
+        if g and not (Path(g).is_absolute() and Path(g).is_dir()):
+            raise LoiKho("Thư mục não không có trên máy FRIDAY.")
+        ra["goc_nao"] = g
     if "dung_tat_ca" in d:
         ra["dung_tat_ca"] = 1 if d["dung_tat_ca"] else 0
     if "nghi_chu_nhat" in d:
@@ -57,7 +62,8 @@ def kiem_cai_dat(d: dict) -> dict:
         ra["lo_tra"] = _so(d["lo_tra"], 1, 20, "Số điện thoại tra một lần")
     if "cach_tra_phut" in d:
         ra["cach_tra_phut"] = _so(d["cach_tra_phut"], 15, 1440, "Khoảng cách giữa hai lần tra (phút)")
-    if ra.get("cach_tin_min", 0) and ra.get("cach_tin_max", 0) and ra["cach_tin_min"] > ra["cach_tin_max"]:
+    gop = {**(hien_tai or {}), **ra}
+    if gop.get("cach_tin_min") and gop.get("cach_tin_max") and float(gop["cach_tin_min"]) > float(gop["cach_tin_max"]):
         raise LoiKho("Khoảng cách tối thiểu lớn hơn tối đa.")
     return ra
 
@@ -130,7 +136,7 @@ def dang_ky(ctx, lay_kho: Callable, cong, hop_thu, lay_may: Callable, goc_nao: C
 
     @api
     async def cai_dat(request, kho):
-        return {"cai_dat": kho.luu_cai_dat(kiem_cai_dat(await _than(request)))}
+        return {"cai_dat": kho.luu_cai_dat(kiem_cai_dat(await _than(request), kho.cai_dat()))}
 
     @api
     async def tai_khoan(request, kho):
@@ -184,7 +190,8 @@ def dang_ky(ctx, lay_kho: Callable, cong, hop_thu, lay_may: Callable, goc_nao: C
             ds, loi = await cong.thanh_vien_nhom(conn, nhom_id)
             if loi:
                 raise LoiKho(f"Không đọc được thành viên nhóm: {loi}")
-            ds = [x for x in ds if x["uid"] != _uid_cua(conn)]
+            minh = cong.uid_minh(cid) if hasattr(cong, "uid_minh") else ""
+            ds = [x for x in ds if not minh or x["uid"] != minh]
             ban = nguon.xem_truoc_uid(kho, cid, "nhom", str(d.get("ten_nhom") or nhom_id), ds, bo_kiem_cu=False)
         elif loai == "hop_thu":
             ngay = _so(d.get("ngay") or 30, 1, 365, "Số ngày")
@@ -293,12 +300,7 @@ def dang_ky(ctx, lay_kho: Callable, cong, hop_thu, lay_may: Callable, goc_nao: C
                 raise LoiKho("Khách này đã xong.")
             return kho.sua_khach(k["id"], trang_thai="bo", ly_do="Anh bỏ khách này")
         if viec == "cho_gui":
-            # Chỉ mở lại khách "chờ anh xem" mà máy chưa gửi gì: khách cũ anh cho phép, hoặc trùng số anh đã xem.
-            if k["trang_thai"] != "cho_anh" or int(k["da_gui"] or 0) > 0:
-                raise LoiKho("Chỉ mở lại được khách đang chờ anh xem mà máy chưa gửi tin nào.")
-            moi = {"bo_kiem_cu": 1, "ly_do": "Anh cho gửi"}
-            moi["trang_thai"] = "cho_gui" if k["uid"] else "cho_tra"
-            return kho.sua_khach(k["id"], **moi)
+            return nguon.mo_lai_khach(kho, k["id"], bool(d.get("da_kiem_zalo")))
         if viec == "xung_ho":
             from .doc_tep import XUNG_HO, chuan_ten
             xh = str(d.get("xung_ho") or "").strip().lower()
@@ -328,9 +330,10 @@ def dang_ky(ctx, lay_kho: Callable, cong, hop_thu, lay_may: Callable, goc_nao: C
         from .may_gui import _dt
         fmt = lambda t: _dt(float(t)).strftime("%d/%m/%Y %H:%M") if t else ""  # noqa: E731
         for k in kho.ds_khach(c["id"], gioi_han=100000):
-            w.writerow([k["thu_tu"], k["ten"], k["sdt"], k["zalo_ten"], k["xung_ho"], k["nguon"],
-                        TRANG_THAI.get(k["trang_thai"], k["trang_thai"]), k["da_gui"], fmt(k["gui_dau"]),
-                        fmt(k["gui_cuoi"]), k["ket_ban"], k["ly_do"]])
+            w.writerow([o_csv(x) for x in (
+                k["thu_tu"], k["ten"], k["sdt"], k["zalo_ten"], k["xung_ho"], k["nguon"],
+                TRANG_THAI.get(k["trang_thai"], k["trang_thai"]), k["da_gui"], fmt(k["gui_dau"]),
+                fmt(k["gui_cuoi"]), k["ket_ban"], k["ly_do"])])
         ten = f"cham-khach-zalo-{c['id']}.csv"
         return Response(("﻿" + buf.getvalue()).encode("utf-8"), media_type="text/csv; charset=utf-8",
                         headers={**DAU_AN_TOAN, "Content-Disposition": f'attachment; filename="{ten}"'})
@@ -348,8 +351,13 @@ def dang_ky(ctx, lay_kho: Callable, cong, hop_thu, lay_may: Callable, goc_nao: C
         ctx.register_http(duong, fn, methods=mt)
 
 
-def _uid_cua(conn: dict) -> str:
-    return str(conn.get("uid") or "")
+def o_csv(v):
+    """Ô báo cáo CSV: chữ bắt đầu bằng = + - @ (tên Zalo người lạ, lỗi Zalo) thêm dấu nháy đơn để Excel, Sheets
+    không chạy như công thức. Số giữ nguyên."""
+    if isinstance(v, (int, float)):
+        return v
+    s = str(v or "")
+    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
 
 
 def _gon(ban: dict) -> dict:
