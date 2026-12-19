@@ -471,9 +471,8 @@ class ContextCompiler:
             return ("Kênh Dashboard: render đủ Markdown và người dùng ĐỌC bằng mắt - khi báo cáo "
                     "việc thì mở đầu bằng kết luận, không kể lại nhật ký công cụ trong đáp án cuối; "
                     "chia đoạn 1-3 câu, "
-                    "gạch đầu dòng khi liệt kê từ 3 ý, in đậm cụm từ then chốt (kết luận, con số, "
-                    "việc cần làm) để lướt chữ đậm là nắm ý nhưng không đậm cả câu, link ghi "
-                    "`[tên](https://...)` cho bấm được, đặt tiêu "
+                    "gạch đầu dòng khi liệt kê từ 3 ý, in đậm cụm từ then chốt (không đậm cả câu), "
+                    "link `[tên](https://...)`, đặt tiêu "
                     "đề `###` khi câu trả lời dài nhiều phần, dùng bảng khi so sánh cùng bộ trường; "
                     "file phải dùng đường dẫn do gateway cung cấp.")
         return f"Kênh {str(channel or 'unknown')}: tuân theo delivery contract của gateway."
