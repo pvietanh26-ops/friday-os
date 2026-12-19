@@ -404,7 +404,7 @@ PATCHES = [
      'hop dong capsule Telegram: in dam cho then chot, link du https'),
     ('CLAUDE.md',
      '   - **Bold what people scan for**: the key conclusion or one deciding number. At most one or two spots per section; do not bold every number, proper noun, or sentence.\n',
-     '   - **Bold what people scan for, the way Claude and ChatGPT do**: wrap `**...**` around the spots a reader must see first (the conclusion, a deciding number, what the owner must do or approve, a deadline, a warning, the name of the task or file in question), so skimming only the bold still gives the gist. Usually one bold spot per paragraph or bullet; bold short phrases only, never a whole sentence or paragraph, and not every number.\n   - **Links must be clickable**: write web links with the full `https://`, preferably as `[readable name](https://...)`; never wrap a link in `code` and never write a bare domain without `https://`. Files in the brain use a markdown link to the path as usual.\n',
+     '   - **Bold what people scan for**: short key phrases (the conclusion, a deciding number, an action, a deadline), about one per paragraph or bullet; never a whole sentence or every number. Links: `[name](https://...)`, clickable.\n',
      'CLAUDE.md (luat moi luot chat): in dam cho quan trong va link bam duoc nhu Claude/ChatGPT'),
     # Ubuntu 24.04 trang (Hostinger) khong co python3-venv: install.sh chet o buoc tao .venv
     # ("ensurepip is not available"). Gap khi dua FRIDAY len VPS 26/11/2026.

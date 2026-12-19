@@ -45,8 +45,8 @@ cap = context_compiler.ContextCompiler._channel_contract("dashboard")
 check("capsule web: in dam cho then chot, link bam duoc", "in đậm cụm từ then chốt" in cap and "https://" in cap)
 check("capsule Telegram: link du https",
       "link ghi đủ https://" in context_compiler.ContextCompiler._channel_contract("telegram"))
-check("CLAUDE.md: in dam nhu Claude/ChatGPT, link bam duoc",
-      "the way Claude and ChatGPT do" in CLAUDE_MD and "Links must be clickable" in CLAUDE_MD)
+check("CLAUDE.md: in dam cum tu then chot, link bam duoc (gon, vi CLAUDE.md co tran do dai)",
+      "short key phrases" in CLAUDE_MD and "`[name](https://...)`, clickable" in CLAUDE_MD)
 check("CLAUDE.md: het luat cu 1-2 cho", "At most one or two spots per section" not in CLAUDE_MD)
 for ten, khoi in (("web", WEB), ("Telegram", TG), ("Zalo", ZL), ("CLAUDE.md", CLAUDE_MD)):
     check(f"{ten}: khong co em dash", "—" not in khoi)
