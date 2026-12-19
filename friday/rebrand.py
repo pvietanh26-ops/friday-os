@@ -290,12 +290,12 @@ PATCHES = [
     # Chu "dua tren JavisOS" di qua tu dien (test_i18n doi moi chu tieng Viet trong index.html co data-i18n).
     ("dashboard/i18n/vi.json",
      '  "page.share.label": "Link chia sẻ",\n',
-     '  "page.share.label": "Link chia sẻ",\n  "page.crm_datcarplay.label": "CRM Đạt",\n  "rail.based_on": "dựa trên JavisOS",\n',
-     "tu dien: nhan CRM Dat va dong ghi cong tac gia goc"),
+     '  "page.share.label": "Link chia sẻ",\n  "rail.based_on": "dựa trên JavisOS",\n',
+     "tu dien: dong ghi cong tac gia goc"),
     ("dashboard/i18n/en.json",
      '  "page.share.label": "Share links",\n',
-     '  "page.share.label": "Share links",\n  "page.crm_datcarplay.label": "DatCarPlay CRM",\n  "rail.based_on": "based on JavisOS",\n',
-     "tu dien: nhan CRM Dat va dong ghi cong tac gia goc (en)"),
+     '  "page.share.label": "Share links",\n  "rail.based_on": "based on JavisOS",\n',
+     "tu dien: dong ghi cong tac gia goc (en)"),
     # O nhap: Friday xung "em", cau goi y khong dung "toi" nua.
     ("dashboard/i18n/vi.json",
      '"bar.input_ph": "Bạn muốn tôi làm điều gì?",',
@@ -423,17 +423,6 @@ PATCHES = [
      '$SUDO apt-get install -y git ripgrep ffmpeg curl >/dev/null',
      '$SUDO apt-get install -y git ripgrep ffmpeg curl python3-venv >/dev/null',
      "cai python3-venv tren Ubuntu trang"),
-    # Loi vao CRM DatCarPlay (plugin friday-datcarplay) tren thanh ben, nhom Nang luc, canh Hoi thoai.
-    # Bam la mo trang CRM o tab moi (trang rieng cua plugin, khong phai trang trong dashboard). Anh chot 27/11/2026.
-    ("dashboard/console.js",
-     '    "packs", "logs", "account", "usage", "logins", "pet", "share",\n'
-     '  ].map(id => ({ id, icon: ICON[id], get label() { return t(`page.${id}.label`); } }));\n',
-     '    "packs", "logs", "account", "usage", "logins", "pet", "share",\n'
-     '  ].map(id => ({ id, icon: ICON[id], get label() { return t(`page.${id}.label`); } }));\n'
-     '  // FRIDAY OS (27/11/2026): loi vao CRM DatCarPlay, mo tab moi. Muc co launch() nen go() khong doi trang.\n'
-     '  RAIL_ITEMS.push({ id: "crm_datcarplay", icon: ICON.conversations, get label() { return t("page.crm_datcarplay.label"); },\n'
-     '    launch() { window.open("/ext/friday-datcarplay/", "_blank", "noopener"); } });\n',
-     "thanh ben: muc CRM DatCarPlay"),
     # CI (.github/workflows/ci.yml) cua ban goc gia dinh nhanh chinh ten "main" va moi PR them file changelog.d/.
     # FRIDAY dung nhanh "friday" va ghi thay doi trong friday/README.md, nen job Changelog luon do
     # ("couldn't find remote ref main"), moi PR tu 26/11 den 10/12/2026 deu bao loi. Anh chon sua 11/12/2026.
@@ -452,10 +441,6 @@ PATCHES = [
      '          if [ "$GITHUB_REF" = "refs/heads/friday" ] || [ "$GITHUB_BASE_REF" = "friday" ]; then\n'
      '            echo "FRIDAY OS: bo kiem changelog.d"; exit 0; fi\n',
      "CI bo kiem changelog.d tren nhanh friday"),
-    ("dashboard/console.js",
-     'ids: ["workspace", "teams", "conversations", "skills", "plugins", "terminal"] },',
-     'ids: ["workspace", "teams", "conversations", "crm_datcarplay", "skills", "plugins", "terminal"] },',
-     "thanh ben: dat CRM DatCarPlay canh Hoi thoai"),
 ]
 
 
