@@ -460,7 +460,7 @@ class ContextCompiler:
     def _channel_contract(channel: str) -> str:
         if channel == "telegram":
             return ("Kênh Telegram: trả lời gọn, không dùng bảng Markdown; liệt kê từ 3 ý trở lên "
-                    "thì gạch đầu dòng, in đậm số liệu; file phải đi qua gateway.")
+                    "thì gạch đầu dòng, in đậm cụm từ then chốt, link ghi đủ https://; file phải đi qua gateway.")
         if channel in ("slack", "whatsapp", "discord", "lark"):
             return (f"Kênh {channel.capitalize()}: trả lời gọn kiểu tin nhắn, không dùng bảng "
                     "Markdown; liệt kê từ 3 ý trở lên thì gạch đầu dòng; file phải đi qua gateway.")
@@ -471,7 +471,9 @@ class ContextCompiler:
             return ("Kênh Dashboard: render đủ Markdown và người dùng ĐỌC bằng mắt - khi báo cáo "
                     "việc thì mở đầu bằng kết luận, không kể lại nhật ký công cụ trong đáp án cuối; "
                     "chia đoạn 1-3 câu, "
-                    "gạch đầu dòng khi liệt kê từ 3 ý, chỉ in đậm 1-2 điểm then chốt, đặt tiêu "
+                    "gạch đầu dòng khi liệt kê từ 3 ý, in đậm cụm từ then chốt (kết luận, con số, "
+                    "việc cần làm) để lướt chữ đậm là nắm ý nhưng không đậm cả câu, link ghi "
+                    "`[tên](https://...)` cho bấm được, đặt tiêu "
                     "đề `###` khi câu trả lời dài nhiều phần, dùng bảng khi so sánh cùng bộ trường; "
                     "file phải dùng đường dẫn do gateway cung cấp.")
         return f"Kênh {str(channel or 'unknown')}: tuân theo delivery contract của gateway."
