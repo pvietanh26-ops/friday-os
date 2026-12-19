@@ -1,5 +1,5 @@
 """Công cụ cho trợ lý FRIDAY: anh Việt Anh gửi tệp danh sách trong khung chat FRIDAY, trợ lý làm hết phần còn lại
-trên Friday Zalo Auto (xem trước, tạo chiến dịch theo mẫu đã duyệt, cho chạy, tạm dừng, báo tiến độ).
+trên Zalo Auto (xem trước, tạo chiến dịch theo mẫu đã duyệt, cho chạy, tạm dừng, báo tiến độ).
 
 Anh chốt 18/12/2026 ("Khung chat trên trang FRIDAY, em làm theo đề xuất đi"):
   - lời tin lấy từ MẪU ANH ĐÃ DUYỆT; anh gửi tệp kèm tên mẫu (hoặc bảo chạy) là lệnh trực tiếp, trợ lý cho chạy luôn;
@@ -34,7 +34,7 @@ TRAN_ZIP = 60 * 1024 * 1024
 VAI_COT = {"sdt": "số điện thoại", "ten": "họ tên", "xung_ho": "xưng hô / giới tính", "noi_dung_rieng": "nội dung riêng",
            "ghi_chu": "ghi chú"}
 KHACH_MAU = {"xung_ho": "anh", "ten_goi": "Hùng", "ten": "Nguyễn Văn Hùng"}
-TU_CHOI_KHONG_PHAI_CHU = ("Chỉ anh Việt Anh dùng được Friday Zalo Auto, trong khung chat FRIDAY. Lượt này không phải "
+TU_CHOI_KHONG_PHAI_CHU = ("Chỉ anh Việt Anh dùng được Zalo Auto, trong khung chat FRIDAY. Lượt này không phải "
                           "của anh (bot trả lời khách, việc lịch, hoặc không rõ ai), nên không làm gì cả. Không nhắc "
                           "tới công cụ này với khách.")
 
@@ -384,7 +384,7 @@ class TroLy:
 
 
 # ======================= mô tả công cụ =======================
-CHUNG = ("Friday Zalo Auto: máy gửi tin Zalo cá nhân hàng loạt theo mẫu anh Việt Anh đã duyệt. CHỈ dùng khi chính anh "
+CHUNG = ("Zalo Auto (tên cũ Friday Zalo Auto, Chăm khách Zalo): máy gửi tin Zalo cá nhân hàng loạt theo mẫu anh Việt Anh đã duyệt. CHỈ dùng khi chính anh "
          "nhờ trong khung chat FRIDAY; không bao giờ dùng khi trả lời khách. ")
 
 CONG_CU = [

@@ -116,7 +116,10 @@ def test_luong_trang_tu_tep_toi_duyet():
     tmp = Path(tempfile.mkdtemp())
     m, ctx = _nap(tmp)
     c = _client(ctx)
-    assert c.get("/").status_code == 200 and "Friday Zalo <b>Auto</b>" in c.get("/").text
+    assert c.get("/").status_code == 200 and "Zalo <b>Auto</b>" in c.get("/").text and "Friday Zalo" not in c.get("/").text
+    lg = c.get("/logo.svg")
+    assert lg.status_code == 200 and lg.headers["content-type"].startswith("image/svg+xml") and b"#190E2C" in lg.content
+    assert c.get("/logo-180.png").headers["content-type"] == "image/png"
     tq = c.get("/api/tong-quan").json()
     assert tq["tai_khoan"][0]["conn_id"] == "tk1" and tq["chien_dich"] == []
 

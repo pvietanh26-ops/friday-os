@@ -7,7 +7,8 @@
 body { margin: 0; background: var(--kem); color: var(--muc); font: 15px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
 .dau { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 24px; padding: 12px 24px;
   background: var(--muc); color: var(--kem); flex-wrap: wrap; }
-.dau .ten { font-size: 18px; letter-spacing: .2px; }
+.dau .ten { font-size: 18px; letter-spacing: .2px; display: flex; align-items: center; gap: 10px; }
+.dau .ten .logo { width: 30px; height: 30px; border-radius: 7px; flex: 0 0 auto; }
 .dau .ten b { color: var(--vang); }
 .the { display: flex; gap: 6px; }
 .the button { background: transparent; color: var(--kem); border: 1px solid transparent; padding: 6px 12px; border-radius: 8px; cursor: pointer; font: inherit; }

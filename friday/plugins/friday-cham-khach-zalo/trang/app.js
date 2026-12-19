@@ -1,4 +1,4 @@
-/* Trang Friday Zalo Auto (chỉ chủ FRIDAY, đã đăng nhập).
+/* Trang Zalo Auto (chỉ chủ FRIDAY, đã đăng nhập).
  * Không dùng innerHTML: tên Zalo, tên khách trong tệp là chữ người ngoài đặt. */
 "use strict";
 (function () {

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 340" role="img" aria-label="Zalo Auto">
+<defs><linearGradient id="za-vang" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="200" y2="250"><stop offset="0" stop-color="#EBBEA8"/><stop offset=".5" stop-color="#E2AA91"/><stop offset="1" stop-color="#D6977B"/></linearGradient></defs>
+<rect width="340" height="340" rx="72" fill="#190E2C"/>
+<g transform="translate(70 45)" fill="url(#za-vang)" stroke="none"><path d="M0 0H81.1A118.2 118.2 0 0 0 0 68.1Z"/><path d="M143 0H200L57 250H0Z"/><path d="M200 250H118.9A118.2 118.2 0 0 0 200 181.9Z"/></g>
+</svg>

@@ -1,4 +1,4 @@
-"""Trang Friday Zalo Auto: `/ext/friday-cham-khach-zalo/` (chỉ chủ FRIDAY đã đăng nhập; lõi FRIDAY lo đăng nhập và CSRF).
+"""Trang Zalo Auto: `/ext/friday-cham-khach-zalo/` (chỉ chủ FRIDAY đã đăng nhập; lõi FRIDAY lo đăng nhập và CSRF).
 
 Không có đường nào công khai. Trang không bao giờ nhận hay trả mật khẩu, mã phiên Zalo.
 """
@@ -18,7 +18,7 @@ from .nen import doc_trang_thai
 
 THU_MUC_TRANG = Path(__file__).parent / "trang"
 _LOAI_TEP = {".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
-             ".css": "text/css; charset=utf-8"}
+             ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png"}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 DAU_AN_TOAN = {"Content-Security-Policy": CSP, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
@@ -361,6 +361,8 @@ def dang_ky(ctx, lay_kho: Callable, cong, hop_thu, lay_may: Callable, goc_nao: C
     ctx.register_http("", _tep("index.html"))
     ctx.register_http("app.js", _tep("app.js"))
     ctx.register_http("style.css", _tep("style.css"))
+    ctx.register_http("logo.svg", _tep("logo.svg"))
+    ctx.register_http("logo-180.png", _tep("logo-180.png"))
     for duong, fn, mt in (("api/tong-quan", tong_quan, ("GET",)), ("api/cai-dat", cai_dat, ("POST",)),
                           ("api/tai-khoan", tai_khoan, ("POST",)), ("api/xem-truoc-tep", xem_truoc_tep, ("POST",)),
                           ("api/nhom", nhom, ("GET",)), ("api/xem-truoc-nguon", xem_truoc_nguon, ("POST",)),
