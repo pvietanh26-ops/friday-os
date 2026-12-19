@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 340" role="img" aria-label="Zalo Auto">
+<!-- Logo Zalo Auto: chu Z anh Viet Anh chon (18/12/2026), mau theo bo nhan dien FRIDAY (19/12/2026):
+     nen xanh #032D23, chu nga #F8F5EE, net tren trai champagne #B2987F (giong canh champagne cua bieu tuong FRIDAY). -->
+<rect width="340" height="340" rx="72" fill="#032D23"/>
+<g transform="translate(70 45)" stroke="none">
+<path d="M0 0H81.1A118.2 118.2 0 0 0 0 68.1Z" fill="#B2987F"/>
+<path d="M143 0H200L57 250H0Z" fill="#F8F5EE"/>
+<path d="M200 250H118.9A118.2 118.2 0 0 0 200 181.9Z" fill="#F8F5EE"/>
+</g>
+</svg>
