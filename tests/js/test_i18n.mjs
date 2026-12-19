@@ -219,6 +219,9 @@ for (const [ten, o] of [["vi.json", vi], ["en.json", en]]) {
 const NGOAI_LE_DU_LIEU = {
   "app.js": { tran: 12, vi_sao: "khối ngữ cảnh gửi cho AI (file đính kèm, FILE ĐANG MỞ) và tiền tố để bóc chúng khỏi bong bóng" },
   "chat-slash.js": { tran: 5, vi_sao: "lời dặn dùng skill gửi cho AI, và gập dấu tên skill" },
+  // FRIDAY OS: màn chào chép từ friday/brand/dashboard/, tự mang cả bản Việt (VI) lẫn bản Anh (EN) và chọn theo
+  // ngôn ngữ trang, nên chữ Việt ở đây là một nửa của từ điển riêng chứ không phải chữ quên dịch.
+  "friday-welcome.js": { tran: 6, vi_sao: "màn chào FRIDAY tự mang từ điển Việt và Anh riêng, chọn theo ngôn ngữ trang" },
   "console.js": { tran: 8, vi_sao: "từ khoá xếp loại nhật ký thay đổi, đơn vị thời gian người dùng gõ, tên danh mục làm khoá lọc, gập dấu" },
   "packs.js": { tran: 11, vi_sao: "tên nhóm của kho gói là khoá lọc data-kho-nhom, nhãn hiện ra đã dịch qua tw()" },
   "ui-context.js": { tran: 4, vi_sao: "khối [NGỮ CẢNH GIAO DIỆN: ...] gửi cho AI, server đọc đúng các nhãn này" },

@@ -145,7 +145,7 @@ The SYSTEM skills (`javis-builder`, `ingest-source`, `query-wiki`, `lint-wiki`, 
    - **Lead with the answer in task replies**: state the result in the first sentence. Put evidence and next actions after it. Tool activity already has its own progress area, so do not replay the investigation step by step in the final answer.
    - **Short paragraphs**: 1 to 3 concise sentences, then a blank line. A paragraph over 5 lines is a wall of text no matter how good the writing.
    - **Use bullets for lists**: 3 or more items means `- `, not "first... second... third..." strung through one paragraph.
-   - **Bold what people scan for**: the key conclusion or one deciding number. At most one or two spots per section; do not bold every number, proper noun, or sentence.
+   - **Bold what people scan for**: short key phrases (the conclusion, a deciding number, an action, a deadline), about one per paragraph or bullet; never a whole sentence or every number. Links: `[name](https://...)`, clickable.
    - **`###` headings** when the answer is long and has 3 or more distinct parts. Short answers need none.
    - **Tables** only when comparing the SAME set of fields across 2 or more items (e.g. revenue of 3 channels by week), and only on the dashboard, the one channel that can draw a table. Not on plain-text channels.
    - **Structure serves length, not the reverse**: a question answerable in one sentence gets one sentence. Splitting a small point into three bullets to look like a report reads worse than prose.

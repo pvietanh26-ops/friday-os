@@ -170,3 +170,13 @@
   .cp-plus, .cp-limit, .mic-big { min-width: 38px; min-height: 38px; }
   .mb-chip, .cp-eff { min-height: 38px; }
 }
+
+/* Link trong tin nhan: luon gach chan nhu Claude / ChatGPT, nhin la biet bam duoc (anh Viet Anh 19/12/2026).
+   Ban goc chi gach chan khi re chuot. Chua lai the anh, wikilink (da co gach dut) va duong dan dang code. */
+.msg-javis .bubble a:not(.jv-img-link):not(.jv-wikilink):not(.jv-fcode),
+.msg-user .bubble a:not(.jv-img-link):not(.jv-wikilink):not(.jv-fcode) {
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.msg-javis .bubble a:not(.jv-img-link):not(.jv-wikilink):not(.jv-fcode):hover,
+.msg-user .bubble a:not(.jv-img-link):not(.jv-wikilink):not(.jv-fcode):hover { text-decoration-color: currentColor; }

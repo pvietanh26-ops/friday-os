@@ -113,6 +113,10 @@
     "terminal", "coding", "tasks", "webhooks", "learn", "models", "channels", "mcp", "plugins",
     "packs", "logs", "account", "usage", "logins", "pet", "share",
   ].map(id => ({ id, icon: ICON[id], get label() { return t(`page.${id}.label`); } }));
+  // FRIDAY OS (18/12/2026): loi vao Zalo Auto (plugin friday-cham-khach-zalo), mo tab moi. Bieu tuong = logo chu Z anh chon, mau FRIDAY (19/12/2026).
+  const ZALO_AUTO_ICO = "<svg class='ic-zalo-auto' viewBox='0 0 340 340' aria-hidden='true'><rect width='340' height='340' rx='72' fill='#032D23' stroke='none'/><g transform='translate(70 45)' stroke='none'><path fill='#B2987F' d='M0 0H81.1A118.2 118.2 0 0 0 0 68.1Z'/><path fill='#F8F5EE' d='M143 0H200L57 250H0Z'/><path fill='#F8F5EE' d='M200 250H118.9A118.2 118.2 0 0 0 200 181.9Z'/></g></svg>";
+  RAIL_ITEMS.push({ id: "zalo_auto", icon: ZALO_AUTO_ICO, label: "Zalo Auto",
+    launch() { window.open("/ext/friday-cham-khach-zalo/", "_blank", "noopener"); } });
 
   // ---- Gom rail thành nhóm theo chức năng (dễ tìm hơn danh sách phẳng 18 mục) ----
   // Nhóm cuối (foot:true) được ghim xuống ĐÁY rail; các nhóm còn lại cuộn ở giữa.
@@ -130,7 +134,7 @@
     // 0.347.0: the "Code" group is gone (owner, 27/10/2026): every chat now works in a folder and
     // can code, so a separate Coding area is redundant. Terminal lives here; Coding stays a real
     // page (old links, voice commands) but is hidden from the rail, see RAIL_AN.
-    { id: "nang_luc", get label() { return t("nav.group.nang_luc"); },    icon: GICON.nang_luc,    ids: ["workspace", "teams", "conversations", "skills", "plugins", "terminal"] },
+    { id: "nang_luc", get label() { return t("nav.group.nang_luc"); },    icon: GICON.nang_luc,    ids: ["workspace", "teams", "conversations", "zalo_auto", "skills", "plugins", "terminal"] },
     { id: "viec", get label() { return t("nav.group.viec"); },        icon: GICON.viec,        ids: ["tasks", "webhooks"] },
     { id: "ket_noi", get label() { return t("nav.group.ket_noi"); },     icon: GICON.ket_noi,     ids: ["mcp", "packs", "channels", "logins"] },
     { id: "he_thong", get label() { return t("nav.group.he_thong"); },    icon: GICON.he_thong,    ids: ["models", "settings", "share", "account"], foot: true },
