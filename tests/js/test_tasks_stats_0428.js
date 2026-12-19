@@ -51,13 +51,13 @@ check("first render shows the picker and a loading line", /data-act="st-range"/.
 setTimeout(() => {
   check("the answer redraws the page", redraws >= 1);
   const ai = S.html(ctx("ai")), me = S.html(ctx("me"));
-  check("Friday tab: share, split bar with the Friday logo, time given back", /nv\.sta\.ai_share/.test(ai) && /ts-split/.test(ai) && /src="\/brand-logo"/.test(ai) && /nv\.sta\.time_back/.test(ai));
+  check("Friday tab: share, split bar with the Friday logo, time given back", /nv\.sta\.ai_share/.test(ai) && /ts-split/.test(ai) && /src="\/static\/icon-192\.png\?v=friday2"/.test(ai) && /nv\.sta\.time_back/.test(ai));
   check("no money anywhere", !/(đ|\$|VND|money|tiền)/i.test(ai.replace(/nv\.sta\.time_how/g, "")));
   check("Friday tab: what, assistants (Javis Core with the logo), 24 hours, reliability, ideas",
     /nv\.sta\.what/.test(ai) && /Javis Core/.test(ai) && /ts-24/.test(ai) && /ts-relbar/.test(ai) && /data-act="st-give" data-id="m:y"/.test(ai));
   check("time card can edit the minutes", /data-act="st-mins"/.test(ai));
   check("My tab: done, Friday says with the logo, tiles, per day, map, golden hours, habits, projects, moved",
-    /nv\.sta\.me_done_in/.test(me) && /nv\.sta\.javis_says/.test(me) && /src="\/brand-logo"/.test(me) && /ts-tiles/.test(me)
+    /nv\.sta\.me_done_in/.test(me) && /nv\.sta\.javis_says/.test(me) && /src="\/static\/icon-192\.png\?v=friday2"/.test(me) && /ts-tiles/.test(me)
     && /nv\.sta\.per_day/.test(me) && /ts-heat/.test(me) && /nv\.sta\.gold/.test(me) && /Read/.test(me) && /Wholesale/.test(me) && /data-act="st-give" data-id="m:x"/.test(me));
   check("the map starts on Monday (padding cells before the first day)", /ts-hc none/.test(me) || new Date(days[0].d + "T12:00:00").getDay() === 1);
   S.toggleMinutes(ctx("ai"));
