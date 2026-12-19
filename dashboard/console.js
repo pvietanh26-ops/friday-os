@@ -114,7 +114,7 @@
     "packs", "logs", "account", "usage", "logins", "pet", "share",
   ].map(id => ({ id, icon: ICON[id], get label() { return t(`page.${id}.label`); } }));
   // FRIDAY OS (27/11/2026): loi vao CRM DatCarPlay, mo tab moi. Muc co launch() nen go() khong doi trang.
-  RAIL_ITEMS.push({ id: "crm_datcarplay", icon: ICON.conversations, label: "CRM Đạt",
+  RAIL_ITEMS.push({ id: "crm_datcarplay", icon: ICON.conversations, get label() { return t("page.crm_datcarplay.label"); },
     launch() { window.open("/ext/friday-datcarplay/", "_blank", "noopener"); } });
 
   // ---- Gom rail thành nhóm theo chức năng (dễ tìm hơn danh sách phẳng 18 mục) ----
