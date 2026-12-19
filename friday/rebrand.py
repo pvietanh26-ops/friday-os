@@ -364,10 +364,11 @@ PATCHES = [
      '<link rel="manifest" href="/static/manifest.json?v=5">',
      '<link rel="manifest" href="/static/manifest.json?v=106">',   # so (test doi so >= 3), cao hon ban goc de bo dem cu
      "bo nho dem manifest"),
-    # Trang thong ke viec ve logo ngoi sao cam cua Javis (dashboard/logo.svg). FRIDAY dung logo
-    # hien hanh (/brand-logo: logo mac dinh hoac anh anh tai len), giu nguyen logo.svg cho linh vat.
+    # Trang thong ke viec ve logo ngoi sao cam cua Javis (dashboard/logo.svg). FRIDAY dung bieu tuong
+    # app (App-Icon: nen xanh, canh nga) vi logo nam ca tren thanh toi lan the sang: hoa xanh nen
+    # trong gan nhu chim tren thanh toi. Giu nguyen logo.svg cho linh vat.
     ("dashboard/tasks-stats.js",
-     '\'<img class="ts-logo" src="/static/logo.svg"', '\'<img class="ts-logo" src="/brand-logo"',
+     '\'<img class="ts-logo" src="/static/logo.svg"', '\'<img class="ts-logo" src="/static/icon-192.png?v=friday2"',
      "logo FRIDAY o trang thong ke viec thay ngoi sao cam Javis"),
     # Ubuntu 24.04 trang (Hostinger) khong co python3-venv: install.sh chet o buoc tao .venv
     # ("ensurepip is not available"). Gap khi dua FRIDAY len VPS 26/11/2026.
