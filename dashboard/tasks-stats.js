@@ -27,7 +27,7 @@
     try { return new Intl.NumberFormat(tw("nv.sta.locale"), { maximumFractionDigits: digits || 0 }).format(n); } catch (e) { return String(n); }
   }
   var WD = ["nv.wd.sun", "nv.wd.mon", "nv.wd.tue", "nv.wd.wed", "nv.wd.thu", "nv.wd.fri", "nv.wd.sat"];
-  var LOGO = '<img class="ts-logo" src="/static/logo.svg" alt="" aria-hidden="true">';
+  var LOGO = '<img class="ts-logo" src="/brand-logo" alt="" aria-hidden="true">';
 
   // ---------- pure helpers ----------
   function things(n) { return tw(Number(n) === 1 ? "nv.sta.one_thing" : "nv.sta.n_things", { n: n }); }

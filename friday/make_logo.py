@@ -1,123 +1,79 @@
 #!/usr/bin/env python3
-"""FRIDAY OS - ve logo tu vong but long cua VIET ANH - Trusted Mentor.
+"""FRIDAY OS - xuat logo va bieu tuong app tu bo nhan dien FRIDAY (bong hoa 6 canh).
 
-Logo goc: vong but long + chu "A". Ban FRIDAY: giu vong but long, thay chu "A" bang chu
-"FRIDAY" (font Be Vietnam Pro theo y anh Viet Anh 14/11/2026, mau muc cua logo goc), duoi co
-dong "— OS —" mau vang.
+Anh Viet Anh thay logo ngay 19/12/2026: bo vong but long + chu FRIDAY (ban 14/11/2026), dung
+bo nhan dien FRIDAY: 5 canh xanh #032D23 + 1 canh champagne #B2987F, chu FRIDAY kieu co dien.
+Tep goc cua bo nhan dien nam trong friday/brand/nguon/ (SVG de phong lon, PNG 1024 px de xuat).
 
-Can Pillow + numpy (khong co trong .venv cua Javis):
-    python3 -m venv /tmp/imgvenv && /tmp/imgvenv/bin/pip install pillow numpy
-    /tmp/imgvenv/bin/python friday/make_logo.py
+Chi can Pillow (python3 tren Mac thuong da co; khong thi: python3 -m pip install pillow):
+    python3 friday/make_logo.py
 
 Ghi ra:
-    friday/brand/logo-mark.png     vong + FRIDAY, nen trong (1024 px)
-    friday/brand/logo-tile.png     vong + FRIDAY tren o giay kem bo goc (dung duoc ca nen toi lan sang)
-    dashboard/logo.png             = logo-tile (anh /brand-logo mac dinh)
-    dashboard/icon-192.png, icon-512.png   bieu tuong app
-    dashboard/favicon.png          bieu tuong tab: vong + chu "F" (chu FRIDAY qua nho de doc o 32 px)
+    friday/brand/dashboard/logo.png        bieu tuong hoa xanh, nen trong (512 px): anh /brand-logo
+                                           mac dinh o thanh ben, man dang nhap, man cho
+    friday/brand/dashboard/icon-192.png    bieu tuong app (App-Icon: nen xanh, canh nga) bo goc
+    friday/brand/dashboard/icon-512.png
+    friday/brand/dashboard/favicon.png     bieu tuong the trinh duyet (64 px), cung App-Icon
+    friday/brand/app-icon-mac.png          bieu tuong app may Mac (1024 px, chua le theo luoi
+                                           bieu tuong macOS), friday/make_app.sh dung
+roi chep 4 anh trong brand/dashboard/ vao dashboard/ (rebrand.py cung chep lai moi lan cap nhat,
+khong can Pillow luc cap nhat).
 """
 from __future__ import annotations
 
-import os
+import shutil
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 BRAND = ROOT / "friday" / "brand"
-RING = Path(os.environ.get(
-    "FRIDAY_RING", Path.home() / ".claude/skills/slide-viet-anh/assets/logo/ring_ink.png"))
-FONT_DIR = Path(os.environ.get("FRIDAY_FONT_DIR", Path.home() / "Library/Fonts"))
-WEIGHT_FILE = {500: "Medium", 600: "SemiBold", 700: "Bold"}
+NGUON = BRAND / "nguon"
+OUT = BRAND / "dashboard"
 
-INK = (40, 55, 57)        # mau muc do tu vong but long goc
-GOLD = (180, 144, 96)     # #B49060
-PAPER = (246, 241, 230)   # giay kem
-S = 1024                  # canh anh lam viec
+SYMBOL = NGUON / "FRIDAY-Symbol-Green.png"   # hoa xanh, nen trong
+APP_ICON = NGUON / "App-Icon.png"            # nen xanh #032D23, canh nga #F8F5EE, canh champagne
 
-
-def font(px: int, weight: int) -> ImageFont.FreeTypeFont:
-    name = WEIGHT_FILE.get(weight, "Regular")
-    return ImageFont.truetype(str(FONT_DIR / f"BeVietnamPro-{name}.ttf"), px)
+# Bo goc 20% canh: nho hon goc iOS/Android tu cat (~22%), nen phan trong suot cua minh luon
+# nam gon trong phan he dieu hanh cat bo, khong lo goc den tren man hinh dien thoai.
+GOC = 0.20
+SS = 4  # ve mat na lon gap 4 roi thu nho cho mep cong muot
 
 
-def ring(size: int) -> Image.Image:
-    return Image.open(RING).convert("RGBA").resize((size, size), Image.LANCZOS)
+def bo_goc(im: Image.Image, ty_le: float) -> Image.Image:
+    """Giu nguyen anh, lam trong suot 4 goc theo hinh chu nhat bo tron."""
+    w, h = im.size
+    mask = Image.new("L", (w * SS, h * SS), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * SS - 1, h * SS - 1),
+                                           radius=int(min(w, h) * ty_le * SS), fill=255)
+    mask = mask.resize((w, h), Image.LANCZOS)
+    out = im.convert("RGBA")
+    out.putalpha(Image.composite(out.getchannel("A"), mask, mask))
+    return out
 
 
-def centered(draw, cx, cy, text, f, fill, spacing=0):
-    if spacing:
-        widths = [draw.textlength(ch, font=f) for ch in text]
-        total = sum(widths) + spacing * (len(text) - 1)
-        x = cx - total / 2
-        for ch, w in zip(text, widths):
-            draw.text((x, cy), ch, font=f, fill=fill, anchor="lm")
-            x += w + spacing
-    else:
-        draw.text((cx, cy), text, font=f, fill=fill, anchor="mm")
-
-
-def mark(word: str = "FRIDAY", tagline: bool = True) -> Image.Image:
-    im = ring(S)
-    d = ImageDraw.Draw(im)
-    if word == "F":
-        centered(d, S / 2, S / 2 + 10, "F", font(560, 700), INK)
-        return im
-    # chu FRIDAY: rong ~64% duong kinh vong, dam nhu chu "A" cua logo goc
-    f = font(200, 600)
-    spacing = 14
-    w = sum(d.textlength(c, font=f) for c in word) + spacing * (len(word) - 1)
-    scale = (S * 0.64) / w
-    f = font(int(200 * scale), 600)
-    spacing = int(14 * scale)
-    cy = S / 2 - (30 if tagline else 0)
-    centered(d, S / 2, cy, word, f, INK, spacing=spacing)
-    if tagline:
-        # "— OS —" nhu dong "— Trusted Mentor —" cua logo goc, mau vang
-        g = font(64, 500)
-        ty = cy + int(200 * scale * 0.62) + 40
-        centered(d, S / 2, ty, "O S", g, GOLD)
-        half = d.textlength("O S", font=g) / 2
-        for sign in (-1, 1):
-            x0 = S / 2 + sign * (half + 24)
-            x1 = S / 2 + sign * (half + 110)
-            d.line([(x0, ty), (x1, ty)], fill=GOLD, width=4)
-    return im
-
-
-def tile(m: Image.Image, size: int, pad: float = 0.06) -> Image.Image:
-    """Logo tren o giay kem bo goc: doc duoc ca tren giao dien toi lan sang."""
-    base = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    bg = Image.new("RGBA", (S, S), PAPER + (255,))
-    rmask = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(rmask).rounded_rectangle([0, 0, S - 1, S - 1], radius=int(S * 0.22), fill=255)
-    base.paste(bg, (0, 0), rmask)
-    inner = int(S * (1 - 2 * pad))
-    base.alpha_composite(m.resize((inner, inner), Image.LANCZOS), (int(S * pad), int(S * pad)))
-    return base.resize((size, size), Image.LANCZOS)
+def co(im: Image.Image, px: int) -> Image.Image:
+    return im.resize((px, px), Image.LANCZOS)
 
 
 def main() -> None:
-    BRAND.mkdir(parents=True, exist_ok=True)
-    m = mark()
-    m.save(BRAND / "logo-mark.png")
-    t = tile(m, 512)
-    t.save(BRAND / "logo-tile.png")
-    t.save(ROOT / "dashboard" / "icon-512.png")
-    tile(m, 192).save(ROOT / "dashboard" / "icon-192.png")
-    # Trong app logo chi hien 22-64 px: chu FRIDAY khong doc duoc, nen dung ban chu "F"
-    # (anh Viet Anh chon 14/11/2026). Logo FRIDAY day du o tren cho bieu tuong app co lon.
-    f = mark("F", tagline=False)
-    f.save(BRAND / "logo-f-mark.png")
-    tile(f, 256, pad=0.02).save(BRAND / "logo-f-tile.png")
-    tile(f, 512, pad=0.02).save(ROOT / "dashboard" / "logo.png")  # ban goc can 512x512
-    tile(f, 64, pad=0.02).save(ROOT / "dashboard" / "favicon.png")
-    # Ban luu de rebrand.py chep lai sau moi lan cap nhat (khong can Pillow luc cap nhat).
-    import shutil
-    (BRAND / "dashboard").mkdir(exist_ok=True)
-    for name in ("logo.png", "favicon.png", "icon-192.png", "icon-512.png"):
-        shutil.copyfile(ROOT / "dashboard" / name, BRAND / "dashboard" / name)
-    print("FRIDAY OS logo: xong ->", BRAND)
+    OUT.mkdir(parents=True, exist_ok=True)
+    symbol = Image.open(SYMBOL).convert("RGBA")
+    app = bo_goc(Image.open(APP_ICON).convert("RGBA"), GOC)
+
+    co(symbol, 512).save(OUT / "logo.png", optimize=True)
+    for px, ten in ((512, "icon-512.png"), (192, "icon-192.png"), (64, "favicon.png")):
+        co(app, px).save(OUT / ten, optimize=True)
+
+    # May Mac: bieu tuong 824/1024 o giua, bo goc ~22.5% (luoi bieu tuong macOS tu Big Sur).
+    mac = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+    o = bo_goc(co(Image.open(APP_ICON).convert("RGBA"), 824), 0.225)
+    mac.alpha_composite(o, (100, 100))
+    mac.save(BRAND / "app-icon-mac.png", optimize=True)
+
+    for f in sorted(OUT.glob("*.png")):
+        shutil.copyfile(f, ROOT / "dashboard" / f.name)
+    print("FRIDAY OS logo: da ghi logo.png, icon-192/512.png, favicon.png, app-icon-mac.png")
 
 
 if __name__ == "__main__":
