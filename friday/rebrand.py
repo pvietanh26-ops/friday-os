@@ -30,7 +30,9 @@ SAFE_JAVIS = re.compile(r"(?<![/\\\-_.\w])Javis(?![/\\\-_:\w]|\.\w| Core)")
 # - image_gen.py: nhan tac gia goc gan vao anh (ton trong ghi cong tac gia).
 # - transcript_fix.py, nghe_sua.py: luat sua loi nghe "Jarvis -> Javis" cua giong noi; doi tran
 #   lan se thanh "Jarvis OS -> FRIDAY OS" (sai). Goi giong bang ten Friday lam rieng sau.
-SKIP_FILES = {"image_gen.py", "transcript_fix.py", "nghe_sua.py"}
+# - claude_sdk_engine.py: tac gia khoa file nay bang ma bam (bang chung kiem dinh native, PROFILE_SOURCES);
+#   doi mot chu la 3 bai kiem thu do va che do Claude native tren Windows tu choi chay (11/12/2026).
+SKIP_FILES = {"image_gen.py", "transcript_fix.py", "nghe_sua.py", "claude_sdk_engine.py"}
 
 # (mau, thay bang) - thu tu quan trong: cum dai truoc, tu don sau.
 RULES_UI = [
@@ -194,7 +196,7 @@ def apply_server_messages() -> None:
 
 
 def copy_logos() -> None:
-    """Chep logo FRIDAY (friday/brand/dashboard/*.png, do make_logo.py ve) de len logo cua ban goc."""
+    """Chep logo FRIDAY (friday/brand/dashboard/*.png, do make_logo.py xuat tu bo nhan dien FRIDAY) de len logo cua ban goc."""
     import shutil
     src = ROOT / "friday" / "brand" / "dashboard"
     n = 0
@@ -283,8 +285,17 @@ PATCHES = [
     # Ghi cong dung: ban goc ghi "by Javis Foundation", qua buoc doi ten thanh "by Friday Foundation" la sai tac gia.
     ("dashboard/index.html",
      'rel="noopener">by Friday Foundation</a>',
-     'rel="noopener">dựa trên JavisOS</a>',
+     'rel="noopener" data-i18n="rail.based_on">dựa trên JavisOS</a>',
      "ghi cong tac gia goc o chan thanh ben"),
+    # Chu "dua tren JavisOS" di qua tu dien (test_i18n doi moi chu tieng Viet trong index.html co data-i18n).
+    ("dashboard/i18n/vi.json",
+     '  "page.share.label": "Link chia sẻ",\n',
+     '  "page.share.label": "Link chia sẻ",\n  "rail.based_on": "dựa trên JavisOS",\n',
+     "tu dien: dong ghi cong tac gia goc"),
+    ("dashboard/i18n/en.json",
+     '  "page.share.label": "Share links",\n',
+     '  "page.share.label": "Share links",\n  "rail.based_on": "based on JavisOS",\n',
+     "tu dien: dong ghi cong tac gia goc (en)"),
     # O nhap: Friday xung "em", cau goi y khong dung "toi" nua.
     ("dashboard/i18n/vi.json",
      '"bar.input_ph": "Bạn muốn tôi làm điều gì?",',
@@ -353,22 +364,83 @@ PATCHES = [
      "mau man hinh khoi dong va thanh cua so cua app cai tren may"),
     # Anh bieu tuong phat voi "max-age 1 nam, immutable": cung dia chi ?v=3 thi Chrome giu mai
     # anh Javis cu (anh Viet Anh gap 14/11/2026 khi cai app). Doi ?v de Chrome tai anh FRIDAY.
+    # friday2 (19/12/2026): logo bong hoa cua bo nhan dien FRIDAY thay vong but long.
     ("dashboard/manifest.json",
-     '"src": "/static/icon-192.png?v=3"', '"src": "/static/icon-192.png?v=friday1"',
+     '"src": "/static/icon-192.png?v=3"', '"src": "/static/icon-192.png?v=friday2"',
      "bo nho dem anh bieu tuong 192"),
     ("dashboard/manifest.json",
-     '"src": "/static/icon-512.png?v=3"', '"src": "/static/icon-512.png?v=friday1"',
+     '"src": "/static/icon-512.png?v=3"', '"src": "/static/icon-512.png?v=friday2"',
      "bo nho dem anh bieu tuong 512"),
     ("dashboard/index.html",
      '<link rel="manifest" href="/static/manifest.json?v=5">',
-     '<link rel="manifest" href="/static/manifest.json?v=105">',   # so (test doi so >= 3), cao hon ban goc de bo dem cu
+     '<link rel="manifest" href="/static/manifest.json?v=106">',   # so (test doi so >= 3), cao hon ban goc de bo dem cu
      "bo nho dem manifest"),
+    # Trang thong ke viec ve logo ngoi sao cam cua Javis (dashboard/logo.svg). FRIDAY dung bieu tuong
+    # app (App-Icon: nen xanh, canh nga) vi logo nam ca tren thanh toi lan the sang: hoa xanh nen
+    # trong gan nhu chim tren thanh toi. Giu nguyen logo.svg cho linh vat.
+    ("dashboard/tasks-stats.js",
+     '\'<img class="ts-logo" src="/static/logo.svg"', '\'<img class="ts-logo" src="/static/icon-192.png?v=friday2"',
+     "logo FRIDAY o trang thong ke viec thay ngoi sao cam Javis"),
+    # In dam va link nhu Claude / ChatGPT (anh Viet Anh 19/12/2026): ban goc chi cho in dam 1-2 cho,
+    # khong dan cach viet link, va ten mien tran khong thanh link. Day la loi dan cho tro ly chinh o
+    # khung chat web, bot Telegram va Zalo Bot cua chu (bot khach khong dung cac khoi nay), cong
+    # them buoc tu nhan ten mien trong chat-render.js. Gach chan link nam trong friday/theme.css.
+    ('dashboard/chat-render.js',
+     '  // duoc, khong phai nam sau mot cai the.\n  function mdToHtml(raw, brain, opts) {\n    var truoc = _brainForRender, truocTS = _choTrinhSua, truocTM = _thuMucForRender, truocAV = _anhVForRender;\n',
+     '  // duoc, khong phai nam sau mot cai the.\n  // FRIDAY OS: tu nhan ten mien tran (buoc 4c) chi khi KHONG phai trinh sua file. Trinh sua .md truyen\n  // opts.trinhSua hoac opts.thuMuc; o do link tu sinh se bi turndown luu nguoc vao file thanh [x](https://x).\n  var _tenMienTran = true;\n  function mdToHtml(raw, brain, opts) {\n    var truocTMT = _tenMienTran;\n    _tenMienTran = !(opts && (opts.trinhSua || opts.thuMuc !== undefined));\n    try { return _mdToHtmlFriday(raw, brain, opts); }\n    finally { _tenMienTran = truocTMT; }\n  }\n  function _mdToHtmlFriday(raw, brain, opts) {\n    var truoc = _brainForRender, truocTS = _choTrinhSua, truocTM = _thuMucForRender, truocAV = _anhVForRender;\n',
+     'chat: tach co tu nhan ten mien tran khoi trinh sua file (.md)'),
+    ('dashboard/chat-render.js',
+     '    });\n    // 5) bang markdown\n',
+     '    });\n    // 4c) FRIDAY OS (19/12/2026, anh Viet Anh: link phai bam duoc nhu Claude / ChatGPT): TEN MIEN TRAN\n    //     khong co http (bando.vietanhmentor.com, www.x.com/abc) -> link https mo tab moi. Chi trong khung\n    //     chat (xem _tenMienTran). Chi nhan duoi quen (.com .net .org .vn .io .info .biz .co) de khong bat\n    //     nham ten file (logo.png, kho.py, README.md, FRIDAY OS.app); dung ngay sau @ (email), / (duong\n    //     dan), chu hay dau cham thi bo qua.\n    if (_tenMienTran) {\n      raw = raw.replace(new RegExp("(^|[\\\\s(])((?:www\\\\.)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\\\.)+(?:com|net|org|vn|io|info|biz|co)" +\n        "(?::\\\\d{2,5})?(?:\\\\/[^\\\\s<>()\\\\[\\\\]" + OPEN + CLOSE + "]*)?)(?=$|[\\\\s<>()\\\\[\\\\],;:!?\'\\"]|\\\\.(?:$|\\\\s))", "gi"),\n      function (_m, pre, dom) {\n        var trail = "", tm = /[.,;:!?)\\]}\'"]+$/.exec(dom);\n        if (tm) { trail = tm[0]; dom = dom.slice(0, dom.length - trail.length); }\n        var href = "https://" + dom;\n        return pre + put(\'<a href="\' + esc(href) + \'" title="\' + esc(href) + \'" target="_blank" rel="noopener">\' + esc(dom) + "</a>") + trail;\n      });\n    }\n    // 5) bang markdown\n',
+     'chat: ten mien tran (bando.vietanhmentor.com) thanh link bam duoc'),
+    ('server/channel_context.py',
+     '            "thì gạch đầu dòng; chỉ in đậm 1-2 kết luận hoặc con số quyết định, không tô đậm mọi "\n            "số liệu. Câu trả lời dài có từ 3 phần rõ rệt thì đặt tiêu đề `###` cho từng phần.",\n',
+     '            "thì gạch đầu dòng. Câu trả lời dài có từ 3 phần rõ rệt thì đặt tiêu đề `###` cho từng phần.",\n            "- In đậm như Claude và ChatGPT: bọc `**...**` quanh chỗ người đọc cần thấy ngay (kết "\n            "luận, con số quyết định, việc chủ cần làm hoặc cần duyệt, hạn chót, cảnh báo, tên việc "\n            "hay tên file đang nói tới), để chỉ lướt chữ đậm cũng nắm được ý chính. Thường mỗi đoạn "\n            "hoặc mỗi gạch đầu dòng có một chỗ đậm; chỉ đậm cụm từ ngắn, không đậm cả câu hay cả "\n            "đoạn, không tô đậm mọi số liệu.",\n            "- Link luôn phải bấm được: trang web ghi đủ `https://`, ưu tiên dạng "\n            "`[tên dễ hiểu](https://...)`; không bọc link trong dấu `code`, không viết tên miền "\n            "trần thiếu `https://`. File trong brain thì dùng link markdown tới đường dẫn như "\n            "thường lệ.",\n',
+     'loi dan khung chat web: in dam cho quan trong va link bam duoc nhu Claude/ChatGPT'),
+    ('server/channel_context.py',
+     '            "dòng `- `, in đậm con số và kết luận, đoạn dài thì tách dòng. Tiêu đề `###` gateway "\n',
+     '            "dòng `- `, in đậm cụm từ then chốt (kết luận, con số, việc cần làm) nhưng không đậm "\n            "cả câu, link ghi đủ `https://` để bấm được, đoạn dài thì tách dòng. Tiêu đề `###` gateway "\n',
+     'loi dan Telegram: in dam cho then chot, link du https'),
+    ('server/channel_context.py',
+     '            "- Liệt kê từ 3 ý trở lên thì gạch đầu dòng `- ` cho dễ đọc, in đậm con số và kết "\n            "luận. Đừng dồn nhiều ý vào một đoạn văn xuôi dài.",\n',
+     '            "- Liệt kê từ 3 ý trở lên thì gạch đầu dòng `- ` cho dễ đọc, in đậm cụm từ then chốt "\n            "(kết luận, con số, việc cần làm) nhưng không đậm cả câu. Link ghi đủ `https://` để "\n            "Zalo biến thành link bấm được. Đừng dồn nhiều ý vào một đoạn văn xuôi dài.",\n',
+     'loi dan Zalo Bot: in dam cho then chot, link du https'),
+    ('server/context_compiler.py',
+     '                    "gạch đầu dòng khi liệt kê từ 3 ý, chỉ in đậm 1-2 điểm then chốt, đặt tiêu "\n',
+     '                    "gạch đầu dòng khi liệt kê từ 3 ý, in đậm cụm từ then chốt (kết luận, con số, "\n                    "việc cần làm) để lướt chữ đậm là nắm ý nhưng không đậm cả câu, link ghi "\n                    "`[tên](https://...)` cho bấm được, đặt tiêu "\n',
+     'hop dong capsule khung chat web: in dam cho then chot, link bam duoc'),
+    ('server/context_compiler.py',
+     '                    "thì gạch đầu dòng, in đậm số liệu; file phải đi qua gateway.")\n',
+     '                    "thì gạch đầu dòng, in đậm cụm từ then chốt, link ghi đủ https://; file phải đi qua gateway.")\n',
+     'hop dong capsule Telegram: in dam cho then chot, link du https'),
+    ('CLAUDE.md',
+     '   - **Bold what people scan for**: the key conclusion or one deciding number. At most one or two spots per section; do not bold every number, proper noun, or sentence.\n',
+     '   - **Bold what people scan for**: short key phrases (the conclusion, a deciding number, an action, a deadline), about one per paragraph or bullet; never a whole sentence or every number. Links: `[name](https://...)`, clickable.\n',
+     'CLAUDE.md (luat moi luot chat): in dam cho quan trong va link bam duoc nhu Claude/ChatGPT'),
     # Ubuntu 24.04 trang (Hostinger) khong co python3-venv: install.sh chet o buoc tao .venv
     # ("ensurepip is not available"). Gap khi dua FRIDAY len VPS 26/11/2026.
     ("install.sh",
      '$SUDO apt-get install -y git ripgrep ffmpeg curl >/dev/null',
      '$SUDO apt-get install -y git ripgrep ffmpeg curl python3-venv >/dev/null',
      "cai python3-venv tren Ubuntu trang"),
+    # CI (.github/workflows/ci.yml) cua ban goc gia dinh nhanh chinh ten "main" va moi PR them file changelog.d/.
+    # FRIDAY dung nhanh "friday" va ghi thay doi trong friday/README.md, nen job Changelog luon do
+    # ("couldn't find remote ref main"), moi PR tu 26/11 den 10/12/2026 deu bao loi. Anh chon sua 11/12/2026.
+    (".github/workflows/ci.yml",
+     "    branches: [ main, 'claude/**' ]\n",
+     "    # FRIDAY OS: nhanh chinh cua FRIDAY la friday\n    branches: [ main, friday, 'claude/**' ]\n",
+     "CI chay khi gop vao nhanh friday"),
+    (".github/workflows/ci.yml",
+     "  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n",
+     "  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/friday' }}\n",
+     "CI khong huy luot kiem cua nhanh friday"),
+    (".github/workflows/ci.yml",
+     '          if [ "$GITHUB_REF" = "refs/heads/main" ]; then echo "main: nothing to check"; exit 0; fi\n',
+     '          if [ "$GITHUB_REF" = "refs/heads/main" ]; then echo "main: nothing to check"; exit 0; fi\n'
+     '          # FRIDAY OS: khong co nhanh main, khong dung changelog.d (ghi thay doi o friday/README.md).\n'
+     '          if [ "$GITHUB_REF" = "refs/heads/friday" ] || [ "$GITHUB_BASE_REF" = "friday" ]; then\n'
+     '            echo "FRIDAY OS: bo kiem changelog.d"; exit 0; fi\n',
+     "CI bo kiem changelog.d tren nhanh friday"),
 ]
 
 

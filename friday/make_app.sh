@@ -9,7 +9,7 @@
 # ============================================================================
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SRC="${ROOT}/friday/brand/logo-tile.png"
+SRC="${ROOT}/friday/brand/app-icon-mac.png"
 DEST="/Applications"
 [ -w "$DEST" ] || { DEST="${HOME}/Applications"; mkdir -p "$DEST"; }
 APP="${DEST}/FRIDAY OS.app"
