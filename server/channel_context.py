@@ -161,7 +161,8 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
             "- Đang chat qua Telegram: trả lời NGẮN gọn kiểu tin nhắn. Telegram hiển thị được "
             "đậm/nghiêng/`code`, KHÔNG hiển thị bảng markdown - đừng dùng bảng.",
             "- Vẫn trình bày cho dễ đọc trong khuôn khổ đó: liệt kê từ 3 ý trở lên thì gạch đầu "
-            "dòng `- `, in đậm con số và kết luận, đoạn dài thì tách dòng. Tiêu đề `###` gateway "
+            "dòng `- `, in đậm cụm từ then chốt (kết luận, con số, việc cần làm) nhưng không đậm "
+            "cả câu, link ghi đủ `https://` để bấm được, đoạn dài thì tách dòng. Tiêu đề `###` gateway "
             "tự hạ thành một dòng in đậm nên dùng được, nhưng tin nhắn ngắn thì khỏi cần.",
             "",
             "## Gửi file cho user qua Telegram (2 cách)",
@@ -244,8 +245,9 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
             f"- Nền tảng đang kết nối: {', '.join(platforms)}.",
             "- Đang chat qua Zalo: trả lời NGẮN gọn kiểu tin nhắn. Zalo hiển thị được "
             "đậm/nghiêng/`code`, KHÔNG hiển thị bảng markdown - đừng dùng bảng.",
-            "- Liệt kê từ 3 ý trở lên thì gạch đầu dòng `- ` cho dễ đọc, in đậm con số và kết "
-            "luận. Đừng dồn nhiều ý vào một đoạn văn xuôi dài.",
+            "- Liệt kê từ 3 ý trở lên thì gạch đầu dòng `- ` cho dễ đọc, in đậm cụm từ then chốt "
+            "(kết luận, con số, việc cần làm) nhưng không đậm cả câu. Link ghi đủ `https://` để "
+            "Zalo biến thành link bấm được. Đừng dồn nhiều ý vào một đoạn văn xuôi dài.",
             "- TRẦN 2000 KÝ TỰ một tin. Câu dài bị cắt thành nhiều tin liên tiếp, đọc rời rạc, "
             "nên hãy viết gọn ngay từ đầu thay vì để gateway cắt hộ.",
             "",
@@ -334,8 +336,16 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
             "chứng và việc đã làm; tiến trình gọi công cụ đã hiện riêng, đừng kể lại từng bước "
             "trong câu trả lời cuối. Một câu trả lời dài đổ ra thành mấy đoạn văn xuôi liền mạch "
             "là lỗi trình bày nặng nhất của kênh này. Chia đoạn 1-3 câu, liệt kê từ 3 ý trở lên "
-            "thì gạch đầu dòng; chỉ in đậm 1-2 kết luận hoặc con số quyết định, không tô đậm mọi "
-            "số liệu. Câu trả lời dài có từ 3 phần rõ rệt thì đặt tiêu đề `###` cho từng phần.",
+            "thì gạch đầu dòng. Câu trả lời dài có từ 3 phần rõ rệt thì đặt tiêu đề `###` cho từng phần.",
+            "- In đậm như Claude và ChatGPT: bọc `**...**` quanh chỗ người đọc cần thấy ngay (kết "
+            "luận, con số quyết định, việc chủ cần làm hoặc cần duyệt, hạn chót, cảnh báo, tên việc "
+            "hay tên file đang nói tới), để chỉ lướt chữ đậm cũng nắm được ý chính. Thường mỗi đoạn "
+            "hoặc mỗi gạch đầu dòng có một chỗ đậm; chỉ đậm cụm từ ngắn, không đậm cả câu hay cả "
+            "đoạn, không tô đậm mọi số liệu.",
+            "- Link luôn phải bấm được: trang web ghi đủ `https://`, ưu tiên dạng "
+            "`[tên dễ hiểu](https://...)`; không bọc link trong dấu `code`, không viết tên miền "
+            "trần thiếu `https://`. File trong brain thì dùng link markdown tới đường dẫn như "
+            "thường lệ.",
             "- Bảng thì kênh này VẼ ĐƯỢC, nên dùng khi so sánh cùng một bộ trường giữa 2 mục trở "
             "lên. Chỉ một danh sách phẳng thì gạch đầu dòng đọc nhanh hơn bảng.",
             "- Thẻ tương tác (chỉ khung chat này vẽ, kênh khác tự hạ thành chữ): chèn khối ẩn "

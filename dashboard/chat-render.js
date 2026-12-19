@@ -725,7 +725,16 @@
   // Khac biet duy nhat: khoi code dai giu nguyen hinh khoi code thay vi thu thanh the
   // artifact (xem renderFence) - trong mot trinh sua thi noi dung phai NHIN THAY va sua
   // duoc, khong phai nam sau mot cai the.
+  // FRIDAY OS: tu nhan ten mien tran (buoc 4c) chi khi KHONG phai trinh sua file. Trinh sua .md truyen
+  // opts.trinhSua hoac opts.thuMuc; o do link tu sinh se bi turndown luu nguoc vao file thanh [x](https://x).
+  var _tenMienTran = true;
   function mdToHtml(raw, brain, opts) {
+    var truocTMT = _tenMienTran;
+    _tenMienTran = !(opts && (opts.trinhSua || opts.thuMuc !== undefined));
+    try { return _mdToHtmlFriday(raw, brain, opts); }
+    finally { _tenMienTran = truocTMT; }
+  }
+  function _mdToHtmlFriday(raw, brain, opts) {
     var truoc = _brainForRender, truocTS = _choTrinhSua, truocTM = _thuMucForRender, truocAV = _anhVForRender;
     _anhVForRender = String((opts && opts.anhV) || "");
     _brainForRender = (brain == null || brain === "") ? null : String(brain);
@@ -923,6 +932,21 @@
       if (tm) { trail = tm[0]; url = url.slice(0, url.length - trail.length); }
       return pre + put('<a href="' + esc(url) + '" title="' + esc(url) + '" target="_blank" rel="noopener">' + esc(url) + "</a>") + trail;
     });
+    // 4c) FRIDAY OS (19/12/2026, anh Viet Anh: link phai bam duoc nhu Claude / ChatGPT): TEN MIEN TRAN
+    //     khong co http (bando.vietanhmentor.com, www.x.com/abc) -> link https mo tab moi. Chi trong khung
+    //     chat (xem _tenMienTran). Chi nhan duoi quen (.com .net .org .vn .io .info .biz .co) de khong bat
+    //     nham ten file (logo.png, kho.py, README.md, FRIDAY OS.app); dung ngay sau @ (email), / (duong
+    //     dan), chu hay dau cham thi bo qua.
+    if (_tenMienTran) {
+      raw = raw.replace(new RegExp("(^|[\\s(])((?:www\\.)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+(?:com|net|org|vn|io|info|biz|co)" +
+        "(?::\\d{2,5})?(?:\\/[^\\s<>()\\[\\]" + OPEN + CLOSE + "]*)?)(?=$|[\\s<>()\\[\\],;:!?'\"]|\\.(?:$|\\s))", "gi"),
+      function (_m, pre, dom) {
+        var trail = "", tm = /[.,;:!?)\]}'"]+$/.exec(dom);
+        if (tm) { trail = tm[0]; dom = dom.slice(0, dom.length - trail.length); }
+        var href = "https://" + dom;
+        return pre + put('<a href="' + esc(href) + '" title="' + esc(href) + '" target="_blank" rel="noopener">' + esc(dom) + "</a>") + trail;
+      });
+    }
     // 5) bang markdown
     raw = raw.replace(/(^\|.+\|[ \t]*\n\|[ \t:|-]+\|[ \t]*\n(?:\|.*\|[ \t]*\n?)*)/gm, function (tbl) {
       return "\n" + put(tableHtml(tbl)) + "\n";
