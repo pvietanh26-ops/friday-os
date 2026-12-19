@@ -16,8 +16,8 @@ về vẫn giữ được FRIDAY.
 |---|---|
 | `rebrand.py` | Đổi chữ hiển thị Javis → Friday, đổi màu cam viết cứng sang vàng, chèn bảng màu, vá vài chỗ nhỏ. Chạy lại bao nhiêu lần cũng được. |
 | `theme.css` | Bảng màu Trusted Mentor: mực tàu (tối), giấy kem (sáng), vàng `#B49060`; toàn bộ giao diện font Be Vietnam Pro. |
-| `make_logo.py` | Vẽ logo từ vòng bút lông Trusted Mentor: chữ FRIDAY (biểu tượng app cỡ lớn) và chữ F (mọi chỗ nhỏ trong app). |
-| `brand/` | Logo đã vẽ: `logo-tile.png` (FRIDAY, nền giấy kem), `logo-mark.png` (FRIDAY, nền trong), `logo-f-*.png` (chữ F). `brand/dashboard/` là các file chép đè vào `dashboard/` (logo, `friday-welcome.js`: màn chào và 4 gợi ý khi khung chat trống). |
+| `make_logo.py` | Xuất logo và biểu tượng app từ bộ nhận diện FRIDAY (bông hoa 6 cánh, anh Việt Anh thay ngày 19/12/2026; trước đó là vòng bút lông Trusted Mentor): hoa xanh nền trong cho logo trong app, App-Icon nền xanh bo góc cho biểu tượng app và thẻ trình duyệt. |
+| `brand/` | `nguon/`: tệp gốc của bộ nhận diện FRIDAY (biểu tượng, logo ngang, App-Icon; SVG và PNG 1024 px). `app-icon-mac.png`: biểu tượng app Mac cho `make_app.sh`. `brand/dashboard/` là các file chép đè vào `dashboard/` (logo, `friday-welcome.js`: màn chào và 4 gợi ý khi khung chat trống). |
 | `make_app.sh` | Dựng app `FRIDAY OS.app` (biểu tượng logo FRIDAY) và cài vào Applications: bấm là bật FRIDAY và mở cửa sổ riêng. Chuyển thư mục FRIDAY OS đi chỗ khác thì chạy lại. |
 | `update.sh` | Cập nhật lên bản mới của tác giả mà không xung đột (xem dưới). |
 | `tests.patch` | Các bài kiểm thử đã chỉnh cho khớp FRIDAY (đòi chữ "Friday" thay "Javis", linh vật tắt mặc định). |

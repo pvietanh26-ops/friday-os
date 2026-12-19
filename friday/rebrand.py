@@ -194,7 +194,7 @@ def apply_server_messages() -> None:
 
 
 def copy_logos() -> None:
-    """Chep logo FRIDAY (friday/brand/dashboard/*.png, do make_logo.py ve) de len logo cua ban goc."""
+    """Chep logo FRIDAY (friday/brand/dashboard/*.png, do make_logo.py xuat tu bo nhan dien FRIDAY) de len logo cua ban goc."""
     import shutil
     src = ROOT / "friday" / "brand" / "dashboard"
     n = 0
@@ -353,16 +353,22 @@ PATCHES = [
      "mau man hinh khoi dong va thanh cua so cua app cai tren may"),
     # Anh bieu tuong phat voi "max-age 1 nam, immutable": cung dia chi ?v=3 thi Chrome giu mai
     # anh Javis cu (anh Viet Anh gap 14/11/2026 khi cai app). Doi ?v de Chrome tai anh FRIDAY.
+    # friday2 (19/12/2026): logo bong hoa cua bo nhan dien FRIDAY thay vong but long.
     ("dashboard/manifest.json",
-     '"src": "/static/icon-192.png?v=3"', '"src": "/static/icon-192.png?v=friday1"',
+     '"src": "/static/icon-192.png?v=3"', '"src": "/static/icon-192.png?v=friday2"',
      "bo nho dem anh bieu tuong 192"),
     ("dashboard/manifest.json",
-     '"src": "/static/icon-512.png?v=3"', '"src": "/static/icon-512.png?v=friday1"',
+     '"src": "/static/icon-512.png?v=3"', '"src": "/static/icon-512.png?v=friday2"',
      "bo nho dem anh bieu tuong 512"),
     ("dashboard/index.html",
      '<link rel="manifest" href="/static/manifest.json?v=5">',
-     '<link rel="manifest" href="/static/manifest.json?v=105">',   # so (test doi so >= 3), cao hon ban goc de bo dem cu
+     '<link rel="manifest" href="/static/manifest.json?v=106">',   # so (test doi so >= 3), cao hon ban goc de bo dem cu
      "bo nho dem manifest"),
+    # Trang thong ke viec ve logo ngoi sao cam cua Javis (dashboard/logo.svg). FRIDAY dung logo
+    # hien hanh (/brand-logo: logo mac dinh hoac anh anh tai len), giu nguyen logo.svg cho linh vat.
+    ("dashboard/tasks-stats.js",
+     '\'<img class="ts-logo" src="/static/logo.svg"', '\'<img class="ts-logo" src="/brand-logo"',
+     "logo FRIDAY o trang thong ke viec thay ngoi sao cam Javis"),
     # Ubuntu 24.04 trang (Hostinger) khong co python3-venv: install.sh chet o buoc tao .venv
     # ("ensurepip is not available"). Gap khi dua FRIDAY len VPS 26/11/2026.
     ("install.sh",
