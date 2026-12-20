@@ -423,6 +423,15 @@ PATCHES = [
      '$SUDO apt-get install -y git ripgrep ffmpeg curl >/dev/null',
      '$SUDO apt-get install -y git ripgrep ffmpeg curl python3-venv >/dev/null',
      "cai python3-venv tren Ubuntu trang"),
+    # 18/12/2026: loi vao Zalo Auto (plugin friday-cham-khach-zalo, ten cu Friday Zalo Auto) tren thanh ben, canh Chatbot.
+    ("dashboard/console.js",
+     '    "packs", "logs", "account", "usage", "logins", "pet", "share",\n  ].map(id => ({ id, icon: ICON[id], get label() { return t(`page.${id}.label`); } }));\n',
+     '    "packs", "logs", "account", "usage", "logins", "pet", "share",\n  ].map(id => ({ id, icon: ICON[id], get label() { return t(`page.${id}.label`); } }));\n  // FRIDAY OS (18/12/2026): loi vao Zalo Auto (plugin friday-cham-khach-zalo), mo tab moi. Bieu tuong = logo chu Z anh chon, mau FRIDAY (19/12/2026).\n  const ZALO_AUTO_ICO = "<svg class=\'ic-zalo-auto\' viewBox=\'0 0 340 340\' aria-hidden=\'true\'><rect width=\'340\' height=\'340\' rx=\'72\' fill=\'#032D23\' stroke=\'none\'/><g transform=\'translate(70 45)\' stroke=\'none\'><path fill=\'#B2987F\' d=\'M0 0H81.1A118.2 118.2 0 0 0 0 68.1Z\'/><path fill=\'#F8F5EE\' d=\'M143 0H200L57 250H0Z\'/><path fill=\'#F8F5EE\' d=\'M200 250H118.9A118.2 118.2 0 0 0 200 181.9Z\'/></g></svg>";\n  RAIL_ITEMS.push({ id: "zalo_auto", icon: ZALO_AUTO_ICO, label: "Zalo Auto",\n    launch() { window.open("/ext/friday-cham-khach-zalo/", "_blank", "noopener"); } });\n',
+     "thanh ben: muc Zalo Auto"),
+    ("dashboard/console.js",
+     'ids: ["workspace", "teams", "conversations", "skills", "plugins", "terminal"] },',
+     'ids: ["workspace", "teams", "conversations", "zalo_auto", "skills", "plugins", "terminal"] },',
+     "thanh ben: dat Zalo Auto canh Chatbot"),
     # CI (.github/workflows/ci.yml) cua ban goc gia dinh nhanh chinh ten "main" va moi PR them file changelog.d/.
     # FRIDAY dung nhanh "friday" va ghi thay doi trong friday/README.md, nen job Changelog luon do
     # ("couldn't find remote ref main"), moi PR tu 26/11 den 10/12/2026 deu bao loi. Anh chon sua 11/12/2026.
