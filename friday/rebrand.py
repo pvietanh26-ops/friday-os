@@ -407,7 +407,7 @@ PATCHES = [
      'loi dan Zalo Bot: in dam cho then chot, link du https'),
     ('server/context_compiler.py',
      '                    "gạch đầu dòng khi liệt kê từ 3 ý, chỉ in đậm 1-2 điểm then chốt, đặt tiêu "\n',
-     '                    "gạch đầu dòng khi liệt kê từ 3 ý, in đậm cụm từ then chốt (kết luận, con số, "\n                    "việc cần làm) để lướt chữ đậm là nắm ý nhưng không đậm cả câu, link ghi "\n                    "`[tên](https://...)` cho bấm được, đặt tiêu "\n',
+     '                    "gạch đầu dòng khi liệt kê từ 3 ý, in đậm cụm từ then chốt (không đậm cả câu), "\n                    "link `[tên](https://...)`, đặt tiêu "\n',
      'hop dong capsule khung chat web: in dam cho then chot, link bam duoc'),
     ('server/context_compiler.py',
      '                    "thì gạch đầu dòng, in đậm số liệu; file phải đi qua gateway.")\n',
