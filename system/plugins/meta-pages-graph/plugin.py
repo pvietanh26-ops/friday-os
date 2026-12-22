@@ -302,15 +302,24 @@ def _resolve_media(ref, cctx):
                         "File phải nằm trong vault, hoặc là file vừa gửi qua khung chat/Telegram.")
 
 
-async def _post_file(path_in_graph, file_path, data, token, base=GRAPH, timeout=900):
-    """POST multipart (upload file thật). Video đi base GRAPH_VIDEO, timeout dài."""
+async def _post_file(path_in_graph, file_path, data, token, base=GRAPH, timeout=900, extra_files=None):
+    """POST multipart (upload file thật). Video đi base GRAPH_VIDEO, timeout dài.
+    file_path = file gửi ở field `source` (None nếu chỉ gửi extra_files, vd video qua file_url
+    kèm ảnh bìa). extra_files = {field: path} gửi thêm, vd {"thumb": ảnh bìa video}."""
+    import contextlib
     import mimetypes
     import httpx
     from pathlib import Path
-    mime = mimetypes.guess_type(str(file_path))[0] or "application/octet-stream"
+
+    def _part(fp, fh):
+        return (Path(fp).name, fh, mimetypes.guess_type(str(fp))[0] or "application/octet-stream")
     try:
-        with open(file_path, "rb") as f:
-            files = {"source": (Path(file_path).name, f, mime)}
+        with contextlib.ExitStack() as st:
+            files = {}
+            if file_path:
+                files["source"] = _part(file_path, st.enter_context(open(file_path, "rb")))
+            for field, fp in (extra_files or {}).items():
+                files[field] = _part(fp, st.enter_context(open(fp, "rb")))
             async with httpx.AsyncClient(timeout=timeout) as c:
                 r = await c.post(f"{base}/{str(path_in_graph).lstrip('/')}",
                                  data={**(data or {}), "access_token": token}, files=files)
@@ -365,15 +374,53 @@ async def _publish_video(args, cctx):
         data["description"] = desc
     if title:
         data["title"] = title
-    if url:
+    thumb = None
+    if str(args.get("thumb") or "").strip():
+        turl, thumb, terr = _resolve_media(args.get("thumb"), cctx)
+        if terr:
+            return terr
+        if turl:
+            return "ERROR: ảnh bìa (thumb) phải là file ảnh trong vault, không nhận URL."
+    if url and thumb:
+        d = await _post_file(f"{pid}/videos", None, {**data, "file_url": url}, ptok,
+                             extra_files={"thumb": thumb})
+    elif url:
         d = await _post(f"{pid}/videos", {**data, "file_url": url}, ptok)
+    elif thumb:
+        d = await _post_file(f"{pid}/videos", path, data, ptok, base=GRAPH_VIDEO,
+                             extra_files={"thumb": thumb})
     else:
         d = await _post_file(f"{pid}/videos", path, data, ptok, base=GRAPH_VIDEO)
     if isinstance(d, dict) and d.get("error"):
         return _fmt(d)
     return json.dumps({"ok": True, "page": pname,
                        "video_id": d.get("id") if isinstance(d, dict) else None,
+                       "thumb": bool(thumb),
                        "note": "Video Facebook xử lý nền vài phút rồi mới hiện trên Trang."},
+                      ensure_ascii=False, default=str)
+
+
+async def _set_video_thumb(args, cctx):
+    """Đổi ảnh bìa của video ĐÃ ĐĂNG: POST /{video_id}/thumbnails, is_preferred=true."""
+    token = await _token()
+    if not token:
+        return "ERROR: " + (_check() or "chưa kết nối")
+    args = args or {}
+    vid = str(args.get("video_id") or "").strip()
+    if not vid:
+        return "ERROR: thiếu video_id (id video trả về lúc đăng)."
+    turl, thumb, terr = _resolve_media(args.get("thumb") or "", cctx)
+    if terr:
+        return terr
+    if turl:
+        return "ERROR: ảnh bìa (thumb) phải là file ảnh trong vault, không nhận URL."
+    pid, ptok, pname, perr = await _resolve_page(args, token)
+    if perr:
+        return perr
+    d = await _post_file(f"{vid}/thumbnails", thumb, {"is_preferred": "true"}, ptok)
+    if isinstance(d, dict) and d.get("error"):
+        return _fmt(d)
+    return json.dumps({"ok": True, "page": pname, "video_id": vid, "result": d},
                       ensure_ascii=False, default=str)
 
 
@@ -584,14 +631,26 @@ def register(ctx):
         name="fb_page_video", min_mode="full", check_fn=_check, handler=_publish_video,
         description=("ĐĂNG VIDEO lên Trang của bạn - hành động THẬT, công khai. video = đường dẫn file "
                      "video trong vault hoặc URL http(s) (tối đa cỡ 1GB). message = mô tả, title = tiêu đề, "
-                     "đều tuỳ chọn. Facebook xử lý nền vài phút mới hiện bài. Bỏ trống page nếu chỉ có 1 Trang."),
+                     "thumb = file ảnh bìa trong vault, đều tuỳ chọn. Facebook xử lý nền vài phút mới hiện bài. Bỏ trống page nếu chỉ có 1 Trang."),
         schema={"type": "object", "properties": {
             "video": {"type": "string", "description": "Đường dẫn video trong vault hoặc URL http(s)"},
             "message": {"type": "string", "description": "Mô tả video (tuỳ chọn)"},
             "title": {"type": "string", "description": "Tiêu đề video (tuỳ chọn)"},
+            "thumb": {"type": "string", "description": "Ảnh bìa: đường dẫn file ảnh jpg/png trong vault (tuỳ chọn)"},
             "page_id": {"type": "string", "description": "id Trang (bỏ trống nếu chỉ có 1 Trang)"},
             "page": {"type": "string", "description": "tên Trang (thay cho page_id)"}},
             "required": ["video"]},
+    )
+    ctx.register_tool(
+        name="fb_page_video_thumb", min_mode="full", check_fn=_check, handler=_set_video_thumb,
+        description=("ĐỔI ẢNH BÌA của một video ĐÃ ĐĂNG trên Trang - hành động THẬT, công khai. "
+                     "video_id = id video trả về lúc đăng; thumb = file ảnh trong vault."),
+        schema={"type": "object", "properties": {
+            "video_id": {"type": "string", "description": "id video đã đăng"},
+            "thumb": {"type": "string", "description": "Đường dẫn file ảnh bìa trong vault"},
+            "page_id": {"type": "string", "description": "id Trang (bỏ trống nếu chỉ có 1 Trang)"},
+            "page": {"type": "string", "description": "tên Trang (thay cho page_id)"}},
+            "required": ["video_id", "thumb"]},
     )
     ctx.register_tool(
         name="fb_page_delete", min_mode="full", check_fn=_check, handler=_delete_post,

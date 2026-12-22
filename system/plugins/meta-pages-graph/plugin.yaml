@@ -15,6 +15,7 @@ tools:
   - fb_page_photo
   - fb_page_album
   - fb_page_video
+  - fb_page_video_thumb
   - fb_page_edit
   - fb_page_delete
   - fb_page_reply
