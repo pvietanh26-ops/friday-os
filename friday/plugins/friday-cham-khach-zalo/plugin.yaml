@@ -1,0 +1,17 @@
+name: "Zalo Auto"
+name_en: "Zalo Auto"
+slug: friday-cham-khach-zalo
+version: 1.0.0
+description: "Chăm khách qua Zalo cá nhân, gửi chạy máy (không dùng AI cho từng tin). Nhập danh sách từ tệp Excel/CSV, thành viên nhóm Zalo, khách đã nhắn trong Hộp thư hoặc lời mời kết bạn đang chờ; tự làm sạch số, bỏ trùng với khách đã liên hệ; chuỗi nhiều bước (ngày 1, ngày 2...), dừng khi khách trả lời; nhớ số đã tra; chia lượt cho nhiều tài khoản; tự nghỉ khi Zalo chặn; báo cáo từng khách. Chiến dịch chỉ chạy khi anh bấm Duyệt và chạy, hoặc khi anh bảo trợ lý FRIDAY chạy trong khung chat và lời tin trùng một mẫu anh đã duyệt; có thanh tiến độ % cho từng chiến dịch."
+description_en: "Zalo customer care through personal accounts, sent by code (no AI per message). Lists from Excel/CSV, Zalo group members, inbox chats or pending friend requests; cleans numbers and skips people already contacted; multi-step sequences that stop when the customer replies; remembers phone lookups; spreads work over several accounts; pauses itself when Zalo limits an account; per-customer report. A campaign only runs after the owner approves it, or when the owner tells the FRIDAY assistant to run it and its messages match an approved template; each campaign shows a % progress bar."
+author: FRIDAY OS (Phạm Việt Anh)
+enabled: false
+min_mode: full
+page: ""
+tools:
+  - zalo_auto_tinh_hinh
+  - zalo_auto_xem_truoc_tep
+  - zalo_auto_tao_chien_dich
+  - zalo_auto_dieu_khien
+  - zalo_auto_luu_mau
+hooks: []
