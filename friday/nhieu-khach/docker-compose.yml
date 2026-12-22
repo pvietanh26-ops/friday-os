@@ -1,0 +1,46 @@
+# FRIDAY nhiều khách. Cách cài: README.md cùng thư mục.
+name: friday-nhieu-khach
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      FRIDAY_MIEN: ${FRIDAY_MIEN:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on: [cong]
+
+  cong:
+    build: .
+    image: friday-cong:moi
+    container_name: friday-cong
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges"]
+    environment:
+      FRIDAY_MIEN: ${FRIDAY_MIEN:?}
+      FRIDAY_BI_MAT: ${FRIDAY_BI_MAT:?}
+    volumes: ["so:/so"]
+
+  # Cầm Docker socket (ngang quyền root máy chủ) nên không mở cổng nào và không nằm chung mạng với ai.
+  tho:
+    image: friday-cong:moi
+    container_name: friday-tho
+    command: ["python", "tho.py"]
+    user: "0"
+    restart: unless-stopped
+    network_mode: none
+    environment:
+      FRIDAY_BI_MAT: ${FRIDAY_BI_MAT:?}
+      FRIDAY_RAM_MB: ${FRIDAY_RAM_MB:-1536}
+      FRIDAY_CPU: ${FRIDAY_CPU:-1}
+    volumes:
+      - so:/so
+      - ./sao-luu:/sao-luu
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on: [cong]
+volumes:
+  so:
+  caddy:

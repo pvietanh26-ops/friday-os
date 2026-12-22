@@ -447,7 +447,7 @@ PATCHES = [
      '          if [ "$GITHUB_REF" = "refs/heads/main" ]; then echo "main: nothing to check"; exit 0; fi\n',
      '          if [ "$GITHUB_REF" = "refs/heads/main" ]; then echo "main: nothing to check"; exit 0; fi\n'
      '          # FRIDAY OS: khong co nhanh main, khong dung changelog.d (ghi thay doi o friday/README.md).\n'
-     '          if [ "$GITHUB_REF" = "refs/heads/friday" ] || [ "$GITHUB_BASE_REF" = "friday" ]; then\n'
+     '          if [ "$GITHUB_REF" = "refs/heads/friday" ] || [ "$GITHUB_BASE_REF" = "friday" ] || [ -z "$(git ls-remote --heads origin main)" ]; then\n'
      '            echo "FRIDAY OS: bo kiem changelog.d"; exit 0; fi\n',
      "CI bo kiem changelog.d tren nhanh friday"),
     # FRIDAY OS (22/12/2026): hai thay doi da chay tren may chu tu truoc nhung chua co trong repo, dua vao

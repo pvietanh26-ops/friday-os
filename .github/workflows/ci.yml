@@ -188,7 +188,7 @@ jobs:
           python tools/release.py check
           if [ "$GITHUB_REF" = "refs/heads/main" ]; then echo "main: nothing to check"; exit 0; fi
           # FRIDAY OS: khong co nhanh main, khong dung changelog.d (ghi thay doi o friday/README.md).
-          if [ "$GITHUB_REF" = "refs/heads/friday" ] || [ "$GITHUB_BASE_REF" = "friday" ]; then
+          if [ "$GITHUB_REF" = "refs/heads/friday" ] || [ "$GITHUB_BASE_REF" = "friday" ] || [ -z "$(git ls-remote --heads origin main)" ]; then
             echo "FRIDAY OS: bo kiem changelog.d"; exit 0; fi
           git fetch -q origin main
           if [ "$IS_FORK" = "true" ]; then opt=--optional; else opt=; fi
