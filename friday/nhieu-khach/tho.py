@@ -33,7 +33,6 @@ class Tho:
     def __init__(self, kho, docker: httpx.Client, mt: dict):
         self.kho, self.d = kho, docker
         self.anh, self.cong = mt.get("FRIDAY_ANH", "friday-khach:moi"), mt.get("FRIDAY_TEN_CONG", "friday-cong")
-        self.models = mt["FRIDAY_AI_MODEL"]
         self.dai = ipaddress.ip_network(mt.get("FRIDAY_DAI_MANG", "10.231.0.0/16"))
         self.ram, self.cpu = int(mt.get("FRIDAY_RAM_MB", "1536")), float(mt.get("FRIDAY_CPU", "1"))
         self.sao = Path(mt.get("FRIDAY_SAO_LUU", "/sao-luu"))
@@ -73,14 +72,13 @@ class Tho:
         if not cong:
             raise RuntimeError(f"Chưa thấy container cổng {self.cong}")
         if ten not in cong["NetworkSettings"]["Networks"]:
-            self.goi("POST", f"/networks/{ten}/connect", json={"Container": cong["Id"], "EndpointConfig": {"Aliases": ["friday-cong"]}})
+            self.goi("POST", f"/networks/{ten}/connect", json={"Container": cong["Id"]})
         return ten
 
     def cau_hinh(self, k, mang: str) -> dict:
         anh = self.goi("GET", f"/images/{self.anh}/json").json()["Id"]
         env = {"JAVIS_REQUIRE_LOGIN": "1", "JAVIS_ADMIN_USER": "friday", "JAVIS_ADMIN_PASSWORD": self.kho.mk_ban(k),
-               "JAVIS_AUTO_INSTALL_CLIS": "0", "JAVIS_CLAUDE_AUTO_UPDATE": "0", "TZ": "Asia/Ho_Chi_Minh",
-               "FRIDAY_AI_BASE": "http://friday-cong:8081/v1", "FRIDAY_AI_KHOA": self.kho.khoa_ai(k), "FRIDAY_AI_MODEL": self.models}
+               "JAVIS_AUTO_INSTALL_CLIS": "0", "JAVIS_CLAUDE_AUTO_UPDATE": "0", "TZ": "Asia/Ho_Chi_Minh"}
         c = {"Image": anh, "Hostname": "friday", "Env": [f"{a}={b}" for a, b in env.items()],
              "HostConfig": {"NetworkMode": mang, "RestartPolicy": {"Name": "unless-stopped"},
                             "Mounts": [{"Type": "volume", "Source": self.o(k, x), "Target": y} for x, y in O_DIA.items()],

@@ -22,10 +22,6 @@ services:
     environment:
       FRIDAY_MIEN: ${FRIDAY_MIEN:?}
       FRIDAY_BI_MAT: ${FRIDAY_BI_MAT:?}
-      FRIDAY_AI_BASE: ${FRIDAY_AI_BASE:?}
-      FRIDAY_AI_KHOA: ${FRIDAY_AI_KHOA:?}
-      FRIDAY_AI_MODEL: ${FRIDAY_AI_MODEL:?}
-      FRIDAY_AI_GIA: ${FRIDAY_AI_GIA:-}
     volumes: ["so:/so"]
 
   # Cầm Docker socket (ngang quyền root máy chủ) nên không mở cổng nào và không nằm chung mạng với ai.
@@ -38,7 +34,6 @@ services:
     network_mode: none
     environment:
       FRIDAY_BI_MAT: ${FRIDAY_BI_MAT:?}
-      FRIDAY_AI_MODEL: ${FRIDAY_AI_MODEL:?}
       FRIDAY_RAM_MB: ${FRIDAY_RAM_MB:-1536}
       FRIDAY_CPU: ${FRIDAY_CPU:-1}
     volumes:

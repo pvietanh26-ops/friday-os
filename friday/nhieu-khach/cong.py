@@ -23,9 +23,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Red
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
-import ai
 import kho as k_
-from kho import USD, Kho, Loi
+from kho import Kho, Loi
 
 COOKIE_BAN = "javis_session"           # cookie đăng nhập của chính FRIDAY, chỉ cổng giữ
 # Webhook và trang chia sẻ: bên ngoài gọi vào mà không đăng nhập. FRIDAY tự kiểm chữ ký hoặc mã của từng đường.
@@ -35,6 +34,10 @@ CONG_KHAI = {"/robots.txt", "/whatsapp/webhook", "/messenger/webhook", "/messeng
 CONG_KHAI_DAU = ("/s/", "/hooks/", "/ext/", "/zalo_verifier")
 # Đăng nhập, mật khẩu và cập nhật do cổng lo; để khách đổi trong FRIDAY thì cổng không vào được bản của họ nữa.
 CHAN_GHI = ("/auth/", "/update")
+# Không đăng nhập gói Claude, ChatGPT, Grok, Google qua trang FRIDAY. Anthropic cấm sản phẩm khác tự đưa đăng nhập Claude.ai vào
+# hay trung chuyển mã đăng nhập (https://code.claude.com/docs/en/legal-and-compliance); ba hãng kia chưa rà điều khoản nên chặn luôn.
+# Khách dùng khóa API của chính họ; gói thuê bao thì đăng nhập thẳng vào công cụ của hãng trong tab Terminal.
+DANG_NHAP_GOI = ("/claude/login", "/plan-accounts/", "/oauth/openai/", "/grok/login-start", "/antigravity/reconnect")
 BO_HEADER = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade",
              "proxy-connection"}
 BAO_VE = {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
@@ -49,8 +52,8 @@ main{max-width:1000px;margin:0 auto;padding:32px 16px}main.hep{max-width:420px;p
 input{display:block;width:100%;margin-top:4px;padding:10px 12px;border:1px solid var(--vien);border-radius:9px;background:var(--nen);color:var(--chu);font:inherit}
 button,.nut{display:inline-block;min-height:42px;padding:8px 16px;border:1px solid var(--vang);border-radius:9px;background:var(--vang);color:var(--nen);font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
 button.nhe{background:transparent;color:var(--chu);border-color:var(--vien);font-weight:500}.hang{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.hang form{display:flex;gap:8px;align-items:end;margin:0}
-.luoi{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 16px}.mo{color:var(--mo);font-size:14px}.loi{color:var(--do)}.hang input{width:110px;margin:0}
-.dau{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}a{color:var(--vang)}code{overflow-wrap:anywhere}progress{width:100%;accent-color:var(--vang)}
+.luoi{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 16px}.mo{color:var(--mo);font-size:14px}.loi{color:var(--do)}
+.dau{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}a{color:var(--vang)}code{overflow-wrap:anywhere}
 :focus-visible{outline:2px solid var(--vang);outline-offset:2px}
 """
 MAY = {"cho": "Đang chuẩn bị", "chay": "Đang chạy", "dung": "Đã dừng", "loi": "Đang lỗi"}
@@ -58,10 +61,6 @@ MAY = {"cho": "Đang chuẩn bị", "chay": "Đang chạy", "dung": "Đã dừng
 
 def e(x) -> str:
     return html.escape(str(x), quote=True)
-
-
-def usd(x: int) -> str:
-    return f"{x / USD:,.2f} USD"
 
 
 def trang(tieu_de: str, than: str, ma: int = 200, hep: bool = True, them: str = "") -> HTMLResponse:
@@ -204,6 +203,8 @@ def tao(kho: Kho, mien: str, giao_thuc: str = "https", dich=lambda k: f"http://f
             return r
         if req.method not in ("GET", "HEAD") and p.startswith(CHAN_GHI):
             return JSONResponse({"ok": False, "error": "Việc này do cổng FRIDAY quản lý. Hãy liên hệ người cung cấp FRIDAY."}, 403)
+        if req.method not in ("GET", "HEAD") and p.startswith(DANG_NHAP_GOI):
+            return JSONResponse({"ok": False, "error": "Hãy dùng khóa API từ tài khoản của bạn: ở trang Models, chọn Anthropic API rồi dán khóa."}, 403)
         try:
             ma = await vao_ban(k) if chu else ""
             url = httpx.URL(dich(k)).copy_with(raw_path=req.scope["raw_path"] + (b"?" + req.scope["query_string"] if req.scope["query_string"] else b""))
@@ -350,12 +351,12 @@ def tao(kho: Kho, mien: str, giao_thuc: str = "https", dich=lambda k: f"http://f
         if t["quan_tri"]:
             return RedirectResponse("/quan-tri", 303)
         k = kho.khach(t["khach_id"])
-        da = kho.da_dung(k["id"])
         mo = ('<form method="post" action="/mo"><button>Mở FRIDAY</button></form>' if k["trang_thai"] == "bat" else
               '<p class="loi">Tài khoản đang tạm khóa. Hãy liên hệ người cung cấp FRIDAY.</p>')
-        return trang(f"Chào {k['ten']}", f'<div class="the">{mo}</div><div class="the"><h2>AI tháng này</h2>'
-                     f'<progress max="{max(1, k["han_muc"])}" value="{min(da, max(1, k["han_muc"]))}"></progress>'
-                     f'<p>Đã dùng {usd(da)} trong {usd(k["han_muc"])}.</p></div>'
+        return trang(f"Chào {k['ten']}", f'<div class="the">{mo}</div><div class="the"><h2>Nối AI lần đầu</h2>'
+                     '<p>FRIDAY dùng khóa API từ tài khoản của bạn, tiền AI bạn trả thẳng cho hãng.</p><ol>'
+                     '<li>Tạo khóa ở <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Claude Console</a>. Nên đặt giới hạn chi tiêu ở đó.</li>'
+                     '<li>Trong FRIDAY, mở Hệ thống, trang Models, chọn Anthropic API rồi dán khóa.</li></ol></div>'
                      '<form method="post" action="/dang-xuat"><button class="nhe">Đăng xuất</button></form>')
 
     def sang_ban(t) -> Response:
@@ -424,51 +425,42 @@ def tao(kho: Kho, mien: str, giao_thuc: str = "https", dich=lambda k: f"http://f
                 return f'<form method="post" action="/quan-tri/{i}/{viec}"><button class="{lop}">{chu}</button></form>'
             the.append(f'<section class="the"><div class="dau"><div><h2>{e(k["ten"])}</h2><p class="mo">{e(k["email"])} · {e(k["slug"])}.{e(mien)}</p></div><b>{e(may)}</b></div>'
                        + (f'<p class="loi">{e(k["may_loi"])}</p>' if k["may_loi"] else "") +
-                       f'<p>AI tháng này: {usd(k["da_dung"])} trong {usd(k["han_muc"])}. Sao lưu gần nhất: {luu}.</p>'
-                       f'<div class="hang"><form method="post" action="/quan-tri/{i}/han-muc"><input name="usd" aria-label="Hạn mức USD mỗi tháng" inputmode="decimal" value="{k["han_muc"] / USD:g}"><button class="nhe">Lưu hạn mức</button></form>'
+                       f'<p>Sao lưu gần nhất: {luu}.</p>'
+                       f'<div class="hang">'
                        + (nut("khoa", "Khóa") if bat else nut("mo-khoa", "Mở khóa")) + nut("link", "Link đặt mật khẩu") + nut("sao-luu", "Sao lưu ngay") + nut("doi-khoa", "Đổi khóa nội bộ") + '</div></section>')
         return trang("Khách dùng FRIDAY", (f'<div class="the" role="status">{tin}</div>' if tin else "") + (f'<p class="loi" role="alert">{e(loi)}</p>' if loi else "") +
                      '<form class="the" method="post" action="/quan-tri/tao"><h2>Thêm khách</h2><div class="luoi"><label>Tên khách<input name="ten" maxlength="100" required></label>'
                      f'<label>Email<input name="email" type="email" required></label><label>Địa chỉ riêng (.{e(mien)})<input name="slug" pattern="[a-z][a-z0-9-]+" minlength="3" maxlength="30" required></label>'
-                     '<label>Hạn mức AI mỗi tháng (USD)<input name="usd" inputmode="decimal" value="5" required></label></div><button>Tạo tài khoản</button></form>'
+                     '</div><button>Tạo tài khoản</button></form>'
                      + ("".join(the) or '<p class="mo">Chưa có khách nào.</p>') + '<form method="post" action="/dang-xuat"><button class="nhe">Đăng xuất</button></form>', ma, hep=False)
 
     def la_quan_tri(req) -> bool:
         t = toi(req)
         return bool(t and t["quan_tri"])
 
-    def doc_usd(x: str) -> int:
-        x = x.strip().replace(",", ".")
-        if not re.fullmatch(r"\d{1,5}(\.\d{1,4})?", x, re.ASCII):
-            raise Loi("Hạn mức là số USD, ví dụ 5 hoặc 12.5.")
-        return round(float(x) * USD)
-
     @app.get("/quan-tri")
     def quan_tri(req: Request):
         return ve_quan_tri() if la_quan_tri(req) else RedirectResponse("/", 303)
 
     @app.post("/quan-tri/tao")
-    def tao_khach(req: Request, ten: str = Form(""), email: str = Form(""), slug: str = Form(""), usd_: str = Form("", alias="usd")):
+    def tao_khach(req: Request, ten: str = Form(""), email: str = Form(""), slug: str = Form("")):
         if not la_quan_tri(req):
             return RedirectResponse("/", 303)
         try:
-            _, ma = kho.tao_khach(slug, ten, email, doc_usd(usd_))
+            _, ma = kho.tao_khach(slug, ten, email)
         except Loi as x:
             return ve_quan_tri(loi=str(x), ma=400)
         return ve_quan_tri(f"Đã tạo. Gửi link này cho khách để đặt mật khẩu (dùng một lần, hạn 7 ngày):<br><code>{e(link_mk(ma))}</code>")
 
     @app.post("/quan-tri/{kid}/{viec}")
-    def lam(req: Request, kid: int, viec: str, usd_: str = Form("", alias="usd")):
+    def lam(req: Request, kid: int, viec: str):
         if not la_quan_tri(req):
             return RedirectResponse("/", 303)
         k = kho.khach(kid)
         if not k:
             return ve_quan_tri(loi="Không tìm thấy khách này.", ma=404)
-        tin = "Đã lưu."
         try:
-            if viec == "han-muc":
-                kho.dat_han_muc(kid, doc_usd(usd_))
-            elif viec == "khoa":
+            if viec == "khoa":
                 kho.dat_trang_thai(kid, "khoa")
                 tin = f"Đã khóa {e(k['ten'])}. Dữ liệu vẫn giữ nguyên."
             elif viec == "mo-khoa":
@@ -497,21 +489,9 @@ async def chay() -> None:
     import uvicorn
     mt = os.environ
     kho = k_.tu_moi_truong()
-    kho.don_giu_treo()
-    base, khoa = mt["FRIDAY_AI_BASE"].rstrip("/"), mt["FRIDAY_AI_KHOA"]
-    models = [x.strip() for x in mt["FRIDAY_AI_MODEL"].split(",") if x.strip()]
-    if not models or not khoa:
-        raise SystemExit("Cần FRIDAY_AI_MODEL và FRIDAY_AI_KHOA")
-    client = httpx.AsyncClient(limits=httpx.Limits(max_connections=None))
-    gia = ai.Gia(base, models, json.loads(mt.get("FRIDAY_AI_GIA") or "{}"))
-    bang = await gia.lay(client, khoa)
-    for m in models:
-        if m not in bang:
-            print(f"[ai] CHƯA BÁN được model {m}: không thấy giá. Kiểm tra tên model hoặc đặt FRIDAY_AI_GIA.", flush=True)
-    chung = dict(host="0.0.0.0", access_log=False, proxy_headers=False, server_header=False, timeout_graceful_shutdown=20)
-    cac = [uvicorn.Server(uvicorn.Config(tao(kho, mt["FRIDAY_MIEN"], mt.get("FRIDAY_GIAO_THUC", "https")), port=8080, ws_max_size=64 * 2**20, **chung)),
-           uvicorn.Server(uvicorn.Config(ai.tao(kho, base, khoa, gia, client), port=8081, **chung))]
-    await asyncio.gather(*(s.serve() for s in cac))
+    await uvicorn.Server(uvicorn.Config(tao(kho, mt["FRIDAY_MIEN"], mt.get("FRIDAY_GIAO_THUC", "https")), host="0.0.0.0", port=8080,
+                                        access_log=False, proxy_headers=False, server_header=False, timeout_graceful_shutdown=20,
+                                        ws_max_size=64 * 2**20)).serve()
 
 
 if __name__ == "__main__":

@@ -1,6 +1,4 @@
-"""Chạy trong container của MỘT khách, trước khi FRIDAY lên: nối FRIDAY vào cổng AI và cài plugin đi kèm.
-
-Chạy lại mỗi lần khởi động: địa chỉ, khoá và danh sách model luôn theo cổng; còn model khách tự chọn thì giữ nguyên.
+"""Chạy trong container của MỘT khách, trước khi FRIDAY lên: đặt chat chạy bằng khóa API của khách và cài plugin đi kèm.
 """
 import os
 import re
@@ -10,23 +8,17 @@ from pathlib import Path
 
 APP = Path(os.environ.get("FRIDAY_APP", "/app"))
 sys.path.insert(0, str(APP / "server"))
-import adv_keys  # noqa: E402
 import config  # noqa: E402
 
-TEN = "FRIDAY"
 PLUGIN = ("friday-noi-dung",)      # Zalo Auto cố ý không kèm: dùng cổng Zalo không chính thức, nick của khách dễ bị hạn chế
 
 
-def noi_ai(m: dict, base: str, khoa: str, models: list) -> None:
-    cu = next((g for g in adv_keys.gateways(m, adv_keys.OPENAI) if g["label"] == TEN), None)
-    if cu:
-        adv_keys.update(m, adv_keys.OPENAI, cu["id"], base=base, key=khoa, models=models)
-    else:
-        adv_keys.add(m, adv_keys.OPENAI, TEN, base, khoa, models)
-    chinh = m.get("main") or {}
-    if not chinh.get("provider") or (chinh["provider"] == adv_keys.OPENAI and chinh.get("model") not in models):
-        m["main"] = {"provider": adv_keys.OPENAI, "model": models[0]}
-        m["engine"] = adv_keys.OPENAI
+def dat_ai(m: dict) -> None:
+    """Chat chạy bằng khóa API của khách. `api_key` ép lại mỗi lần khởi động: để `subscription` thì FRIDAY dùng gói thuê bao."""
+    m["claude_auth"] = "api_key"
+    if not (m.get("main") or {}).get("provider"):
+        m["main"] = {"provider": "anthropic-api", "model": "claude-sonnet-5-5"}
+        m["engine"] = "anthropic-api"
 
 
 def cai_plugin(slug: str, dich: Path) -> None:
@@ -46,10 +38,9 @@ def cai_plugin(slug: str, dich: Path) -> None:
 
 
 def main() -> None:
-    models = [x.strip() for x in os.environ["FRIDAY_AI_MODEL"].split(",") if x.strip()]
     with config._SETTINGS_LOCK:
         cfg = config.read_settings()
-        noi_ai(cfg.setdefault("model", {}), os.environ["FRIDAY_AI_BASE"], os.environ["FRIDAY_AI_KHOA"], models)
+        dat_ai(cfg.setdefault("model", {}))
         config.write_settings(cfg)
     dich = Path(os.environ["JAVIS_STATE_DIR"]) / "plugins"
     dich.mkdir(parents=True, exist_ok=True)

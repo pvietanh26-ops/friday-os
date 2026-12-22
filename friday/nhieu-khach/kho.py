@@ -1,10 +1,8 @@
-"""Sổ của FRIDAY nhiều khách: khách, tài khoản, phiên đăng nhập, lượng AI đã dùng (SQLite).
+"""Sổ của FRIDAY nhiều khách: khách, tài khoản, phiên đăng nhập (SQLite).
 
 Cổng (`cong.py`) và thợ (`tho.py`) cùng đọc file này. Mã vé, mã phiên, mã đặt mật khẩu chỉ lưu dạng băm. Mật khẩu nội bộ
-của từng bản FRIDAY và khoá AI của từng khách KHÔNG lưu: tính ra từ FRIDAY_BI_MAT + số `phien_khoa`, nên tăng
-`phien_khoa` là đổi cả hai.
-
-Tiền tính bằng micro-USD (1 USD = 1.000.000) để không cộng số lẻ.
+của từng bản FRIDAY KHÔNG lưu: tính ra từ FRIDAY_BI_MAT + số `phien_khoa`, nên tăng `phien_khoa` là đổi nó.
+Khoá AI là của khách, nằm trong bản FRIDAY của khách, không bao giờ vào sổ này.
 """
 from __future__ import annotations
 
@@ -17,10 +15,7 @@ import sqlite3
 import sys
 import time
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
 
-USD = 1_000_000
-GIO_VN = timezone(timedelta(hours=7))
 SLUG = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 SLUG_CAM = {"app", "www", "admin", "quan-tri", "api", "mail", "smtp", "ftp", "cong", "tho", "caddy", "static", "ns1", "ns2"}
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
@@ -32,7 +27,7 @@ BANG = """
 CREATE TABLE IF NOT EXISTS khach(
   id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, ten TEXT NOT NULL,
   trang_thai TEXT NOT NULL DEFAULT 'bat' CHECK(trang_thai IN ('bat','khoa','dong')),
-  han_muc INTEGER NOT NULL CHECK(han_muc >= 0), phien_khoa INTEGER NOT NULL DEFAULT 1,
+  phien_khoa INTEGER NOT NULL DEFAULT 1,
   may TEXT NOT NULL DEFAULT 'cho', may_loi TEXT NOT NULL DEFAULT '',
   viec TEXT NOT NULL DEFAULT '', sao_luu_luc INTEGER NOT NULL DEFAULT 0, tao_luc INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS tai_khoan(
@@ -41,11 +36,6 @@ CREATE TABLE IF NOT EXISTS tai_khoan(
   CHECK((quan_tri = 1 AND khach_id IS NULL) OR (quan_tri = 0 AND khach_id IS NOT NULL)));
 CREATE TABLE IF NOT EXISTS ma(
   bam TEXT PRIMARY KEY, loai TEXT NOT NULL, tai_khoan_id INTEGER NOT NULL REFERENCES tai_khoan(id), het INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS dung(
-  id INTEGER PRIMARY KEY AUTOINCREMENT, khach_id INTEGER NOT NULL REFERENCES khach(id), thang TEXT NOT NULL,
-  luc INTEGER NOT NULL, model TEXT NOT NULL, vao INTEGER NOT NULL DEFAULT 0, ra INTEGER NOT NULL DEFAULT 0,
-  tien INTEGER NOT NULL, trang_thai TEXT NOT NULL CHECK(trang_thai IN ('giu','xong','uoc')));
-CREATE INDEX IF NOT EXISTS dung_thang ON dung(khach_id, thang);
 """
 
 
@@ -55,10 +45,6 @@ class Loi(Exception):
 
 def _bam(x: str) -> str:
     return hashlib.sha256(x.encode()).hexdigest()
-
-
-def thang_nay(luc: float | None = None) -> str:
-    return datetime.fromtimestamp(time.time() if luc is None else luc, GIO_VN).strftime("%Y-%m")
 
 
 def bam_mk(mk: str) -> str:
@@ -105,19 +91,8 @@ class Kho:
             c.close()
 
     # ---- khoá tính ra, không lưu -------------------------------------------------------
-    def _tinh(self, loai: str, k) -> str:
-        return hmac.new(self._bi_mat, f"{loai}:{k['id']}:{k['phien_khoa']}".encode(), hashlib.sha256).hexdigest()
-
     def mk_ban(self, k) -> str:
-        return self._tinh("ban", k)
-
-    def khoa_ai(self, k) -> str:
-        return f"fk_{k['id']}_{self._tinh('ai', k)}"
-
-    def khach_theo_khoa(self, khoa: str):
-        m = re.fullmatch(r"fk_(\d{1,12})_[0-9a-f]{64}", khoa or "", re.ASCII)
-        k = self.khach(int(m[1])) if m else None
-        return k if k and k["trang_thai"] == "bat" and hmac.compare_digest(self.khoa_ai(k), khoa) else None
+        return hmac.new(self._bi_mat, f"ban:{k['id']}:{k['phien_khoa']}".encode(), hashlib.sha256).hexdigest()
 
     # ---- khách ------------------------------------------------------------------------
     def khach(self, kid: int):
@@ -131,11 +106,10 @@ class Kho:
     def ds_khach(self) -> list:
         with self.mo() as c:
             return c.execute(
-                """SELECT k.*, (SELECT email FROM tai_khoan t WHERE t.khach_id=k.id ORDER BY id LIMIT 1) AS email,
-                   (SELECT COALESCE(SUM(tien),0) FROM dung d WHERE d.khach_id=k.id AND d.thang=?) AS da_dung
-                   FROM khach k ORDER BY k.id DESC""", (thang_nay(),)).fetchall()
+                """SELECT k.*, (SELECT email FROM tai_khoan t WHERE t.khach_id=k.id ORDER BY id LIMIT 1) AS email
+                   FROM khach k ORDER BY k.id DESC""").fetchall()
 
-    def tao_khach(self, slug: str, ten: str, email: str, han_muc: int) -> tuple[int, str]:
+    def tao_khach(self, slug: str, ten: str, email: str) -> tuple[int, str]:
         slug, ten, email = slug.strip().lower(), ten.strip(), email.strip().lower()
         if not (3 <= len(slug) <= 30 and SLUG.fullmatch(slug)) or slug in SLUG_CAM:
             raise Loi("Địa chỉ riêng cần 3 tới 30 ký tự: chữ thường không dấu, số, gạch ngang, bắt đầu bằng chữ.")
@@ -143,12 +117,10 @@ class Kho:
             raise Loi("Tên khách cần từ 1 tới 100 ký tự.")
         if not EMAIL.fullmatch(email) or len(email) > 200:
             raise Loi("Email chưa đúng.")
-        if han_muc < 0:
-            raise Loi("Hạn mức không được âm.")
         now = int(time.time())
         try:
             with self.mo(True) as c:
-                kid = c.execute("INSERT INTO khach(slug,ten,han_muc,tao_luc) VALUES(?,?,?,?)", (slug, ten, han_muc, now)).lastrowid
+                kid = c.execute("INSERT INTO khach(slug,ten,tao_luc) VALUES(?,?,?)", (slug, ten, now)).lastrowid
                 tid = c.execute("INSERT INTO tai_khoan(email,khach_id,tao_luc) VALUES(?,?,?)", (email, kid, now)).lastrowid
         except sqlite3.IntegrityError:
             raise Loi("Địa chỉ riêng hoặc email này đã có khách dùng.") from None
@@ -160,12 +132,6 @@ class Kho:
             if tt != "bat":
                 c.execute("DELETE FROM ma WHERE loai IN ('phien','ban','ve') AND tai_khoan_id IN "
                           "(SELECT id FROM tai_khoan WHERE khach_id=?)", (kid,))
-
-    def dat_han_muc(self, kid: int, han_muc: int) -> None:
-        if han_muc < 0:
-            raise Loi("Hạn mức không được âm.")
-        with self.mo(True) as c:
-            c.execute("UPDATE khach SET han_muc=? WHERE id=?", (han_muc, kid))
 
     def doi_khoa(self, kid: int) -> None:
         with self.mo(True) as c:
@@ -247,43 +213,6 @@ class Kho:
     def dang_xuat(self, tid: int) -> None:
         with self.mo(True) as c:
             c.execute("DELETE FROM ma WHERE tai_khoan_id=? AND loai IN ('phien','ban','ve')", (tid,))
-
-    # ---- lượng AI ------------------------------------------------------------------------
-    def da_dung(self, kid: int) -> int:
-        with self.mo() as c:
-            return c.execute("SELECT COALESCE(SUM(tien),0) FROM dung WHERE khach_id=? AND thang=?", (kid, thang_nay())).fetchone()[0]
-
-    def giu_tien(self, kid: int, model: str, tinh) -> tuple[int, int] | None:
-        """Giữ chỗ trước khi gọi AI, trong một giao dịch, nên nhiều lượt cùng lúc không vượt hạn mức.
-
-        `tinh(con_lai)` trả (số tiền giữ, số token ra tối đa) hoặc None nếu không đủ. Trả (mã giữ, token ra)."""
-        with self.mo(True) as c:
-            k = c.execute("SELECT han_muc FROM khach WHERE id=? AND trang_thai='bat'", (kid,)).fetchone()
-            if not k:
-                return None
-            thang = thang_nay()
-            da = c.execute("SELECT COALESCE(SUM(tien),0) FROM dung WHERE khach_id=? AND thang=?", (kid, thang)).fetchone()[0]
-            kq = tinh(k["han_muc"] - da)
-            if not kq:
-                return None
-            mid = c.execute("INSERT INTO dung(khach_id,thang,luc,model,tien,trang_thai) VALUES(?,?,?,?,?,'giu')",
-                            (kid, thang, int(time.time()), model, kq[0])).lastrowid
-            return mid, kq[1]
-
-    def chot_tien(self, mid: int, tien: int, vao: int, ra: int, uoc: bool = False) -> None:
-        with self.mo(True) as c:
-            c.execute("UPDATE dung SET tien=?, vao=?, ra=?, trang_thai=? WHERE id=? AND trang_thai='giu'",
-                      (max(0, tien), vao, ra, "uoc" if uoc else "xong", mid))
-
-    def bo_giu(self, mid: int) -> None:
-        with self.mo(True) as c:
-            c.execute("DELETE FROM dung WHERE id=? AND trang_thai='giu'", (mid,))
-
-    def don_giu_treo(self) -> int:
-        """Cổng tắt giữa chừng: AI có thể đã chạy, nên phần giữ được tính luôn (ghi rõ là ước lượng)."""
-        with self.mo(True) as c:
-            return c.execute("UPDATE dung SET trang_thai='uoc' WHERE trang_thai='giu'").rowcount
-
 
 def tu_moi_truong() -> Kho:
     return Kho(os.environ.get("FRIDAY_SO", "/so/friday.db"), os.environ.get("FRIDAY_BI_MAT", ""))
