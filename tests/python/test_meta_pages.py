@@ -51,10 +51,10 @@ class _Ctx:
 ctx = _Ctx()
 plug.register(ctx)
 byname = {t["name"]: t for t in ctx.tools}
-check("plugin: đủ 10 tool", set(byname) == {"fb_pages_list", "fb_page_posts", "fb_page_comments",
+check("plugin: đủ 11 tool", set(byname) == {"fb_pages_list", "fb_page_posts", "fb_page_comments",
                                             "fb_page_post", "fb_page_photo", "fb_page_album",
-                                            "fb_page_video", "fb_page_edit", "fb_page_delete",
-                                            "fb_page_reply"})
+                                            "fb_page_video", "fb_page_video_thumb", "fb_page_edit",
+                                            "fb_page_delete", "fb_page_reply"})
 check("plugin: tool đọc = readonly",
       all(byname[n]["min_mode"] == "readonly" for n in ("fb_pages_list", "fb_page_posts", "fb_page_comments")))
 check("plugin: tool ghi (đăng/ảnh/album/video/sửa/xoá/trả lời) = full",
@@ -201,6 +201,25 @@ async def handler_tests():
     await plug._publish_video({"video": "clip.mp4"}, _CtxVault())
     check("fb_page_video(file): upload qua host graph-video riêng",
           filecalls["args"][0] == "P1/videos" and filecalls["args"][4] == plug.GRAPH_VIDEO)
+    # ảnh bìa: gửi kèm field thumb (multipart), và đổi bìa video đã đăng qua /{id}/thumbnails
+    (vroot / "bia.jpg").write_bytes(b"img")
+    extra = {}
+
+    async def _fake_post_file_x(pathg, fp, data, token, base=plug.GRAPH, timeout=900, extra_files=None):
+        filecalls["args"] = (pathg, str(fp), data, token, base)
+        extra["files"] = extra_files
+        return {"id": "V1", "success": True}
+    plug._post_file = _fake_post_file_x
+    r_vd_th = await plug._publish_video({"video": "clip.mp4", "thumb": "bia.jpg"}, _CtxVault())
+    check("fb_page_video(thumb): gửi kèm field thumb là file trong vault",
+          str((extra["files"] or {}).get("thumb", "")).endswith("bia.jpg") and '"thumb": true' in r_vd_th)
+    r_th = await plug._set_video_thumb({"video_id": "V9", "thumb": "bia.jpg"}, _CtxVault())
+    check("fb_page_video_thumb: POST V9/thumbnails, is_preferred=true",
+          filecalls["args"][0] == "V9/thumbnails" and filecalls["args"][2].get("is_preferred") == "true"
+          and '"ok": true' in r_th)
+    r_th_url = await plug._set_video_thumb({"video_id": "V9", "thumb": "https://x/a.jpg"}, _CtxVault())
+    check("fb_page_video_thumb: thumb là URL → ERROR", r_th_url.startswith("ERROR"))
+    plug._post_file = _fake_post_file
     r_vd_miss = await plug._publish_video({}, _CtxNoVault())
     check("fb_page_video: thiếu video → ERROR", r_vd_miss.startswith("ERROR"))
 

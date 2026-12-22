@@ -2023,8 +2023,15 @@ def _make_answer_fn(bot_id: str):
 
         # Bản ghi truyền xuống lõi phải có brain và slug - lõi dựa vào đó để đổi brain, đổi
         # khoá phiên và đổi nhãn kênh.
+        # FRIDAY OS 28/11/2026: a bot with a fixed newcomer greeting (`cau_chao_nhom` in its record) sends it word for
+        # word. A group shares one long thread, and the model kept copying the greetings it had written there before
+        # instead of the new text the owner set, so this sentence never goes through the model.
+        chao_co_dinh = str(cfg.get("cau_chao_nhom") or "").strip() if (meta or {}).get("member_join") else ""
         try:
-            out = await _deps["answer"](text_engine, meta, progress, channel=kenh_luot, bot=cfg)
+            if chao_co_dinh:
+                out = {"text": chao_co_dinh, "files": []}
+            else:
+                out = await _deps["answer"](text_engine, meta, progress, channel=kenh_luot, bot=cfg)
         except Exception as e:
             print(f"[chatbot {bot_id}] {type(e).__name__}: {e}", file=sys.stderr)
             if (meta or {}).get("member_join"):

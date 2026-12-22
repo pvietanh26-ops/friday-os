@@ -27,6 +27,14 @@ về vẫn giữ được FRIDAY.
 
 Tính năng mới đặt trong plugin vì `update.sh` thay NGUYÊN mã lõi bằng bản của tác giả: sửa thẳng vào `server/` hay `dashboard/` sẽ mất ở lần cập nhật sau.
 
+Vài sửa nhỏ trong lõi không tách được thành plugin thì ghi vào `PATCHES` của `rebrand.py` (áp lại sau mỗi lần cập
+nhật), bài kiểm thử đi kèm ghi vào `tests.patch`. Hai sửa đã chạy trên máy chủ từ trước, đưa vào repo ngày 22/12/2026:
+
+- `server/chatbot_runtime.py` (28/11/2026): chatbot có `cau_chao_nhom` trong cấu hình thì gửi nguyên văn câu chào đó
+  khi có người vào nhóm, không qua model (trước đó model hay chép lại câu chào cũ trong luồng nhóm).
+- `system/plugins/meta-pages-graph/` (10/12/2026): đăng video lên Fanpage kèm ảnh bìa (`thumb`) và tool mới
+  `fb_page_video_thumb` đổi ảnh bìa video đã đăng.
+
 ## Những gì CỐ Ý không đổi
 
 "Javis" không chỉ là chữ hiển thị. Đổi những chỗ sau sẽ làm hỏng chương trình và dữ liệu (lần đổi tràn lan
