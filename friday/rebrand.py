@@ -430,8 +430,49 @@ PATCHES = [
      "thanh ben: muc Zalo Auto"),
     ("dashboard/console.js",
      'ids: ["workspace", "teams", "conversations", "skills", "plugins", "terminal"] },',
-     'ids: ["workspace", "teams", "conversations", "zalo_auto", "skills", "plugins", "terminal"] },',
-     "thanh ben: dat Zalo Auto canh Chatbot"),
+     'ids: ["workspace", "teams", "conversations", "zalo_auto", "han_muc", "skills", "plugins", "terminal"] },',
+     # 23/12/2026: Han muc (plugin friday-han-muc) dung ngay sau Zalo Auto. Gop vao ban va nay, khong va rieng:
+     # va rieng sua giua dong nay thi lan chay sau ban va Zalo khong con thay chu cua no va bao KHONG TIM THAY.
+     # Nhom He thong de nguyen vi bai kiem thu cua tac gia ghi cung danh sach nhom do.
+     "thanh ben: dat Zalo Auto va Han muc canh Chatbot"),
+    # 23/12/2026: loi vao Han muc (plugin friday-han-muc): FRIDAY chu quan ly han muc token nhan vien,
+    # FRIDAY nhan vien xem han muc cua minh. Mo tab moi nhu Zalo Auto. Thiet ke: docs/superpowers/specs/2026-12-23-*.
+    ("dashboard/console.js",
+     '    launch() { window.open("/ext/friday-cham-khach-zalo/", "_blank", "noopener"); } });\n',
+     '    launch() { window.open("/ext/friday-cham-khach-zalo/", "_blank", "noopener"); } });\n'
+     '  // FRIDAY OS (23/12/2026): loi vao Han muc (plugin friday-han-muc), mo tab moi.\n'
+     '  const HAN_MUC_ICO = "<svg class=\'ic-han-muc\' viewBox=\'0 0 64 64\' aria-hidden=\'true\'><rect width=\'64\' height=\'64\' rx=\'14\' fill=\'#032D23\' stroke=\'none\'/><circle cx=\'32\' cy=\'32\' r=\'18\' fill=\'none\' stroke=\'#2c4a42\' stroke-width=\'7\'/><path d=\'M32 14a18 18 0 1 1-17.1 23.6\' fill=\'none\' stroke=\'#B2987F\' stroke-width=\'7\' stroke-linecap=\'round\'/><circle cx=\'32\' cy=\'32\' r=\'4\' fill=\'#F8F5EE\' stroke=\'none\'/></svg>";\n'
+     '  RAIL_ITEMS.push({ id: "han_muc", icon: HAN_MUC_ICO, get label() { return t("page.han_muc.label"); },\n'
+     '    launch() { window.open("/ext/friday-han-muc/", "_blank", "noopener"); } });\n',
+     "thanh ben: muc Han muc"),
+    # Chu cua muc Han muc va vien token di qua tu dien (test_i18n.mjs cam chu Viet viet thang trong dashboard/*.js).
+    # Neo vao dong "page.plugins.label" cua tac gia, khong neo vao dong ban va khac da chen.
+    ("dashboard/i18n/vi.json",
+     '  "page.plugins.label": "Công cụ",\n',
+     '  "page.plugins.label": "Công cụ",\n'
+     '  "page.han_muc.label": "Hạn mức",\n'
+     '  "han_muc.het": "Đã hết hạn mức tuần này",\n'
+     '  "han_muc.het_chi_tiet": "Đã hết hạn mức token tuần này.",\n'
+     '  "han_muc.tieu": "Tuần này {so} triệu token ({pt}%)",\n'
+     '  "han_muc.mua_con": ", mua thêm còn {con} triệu",\n'
+     '  "han_muc.don_vi": "tr",\n',
+     "tu dien: muc Han muc va vien token"),
+    ("dashboard/i18n/en.json",
+     '  "page.plugins.label": "Plugins",\n',
+     '  "page.plugins.label": "Plugins",\n'
+     '  "page.han_muc.label": "Token limits",\n'
+     '  "han_muc.het": "Weekly token limit reached",\n'
+     '  "han_muc.het_chi_tiet": "This week\'s token limit is used up.",\n'
+     '  "han_muc.tieu": "This week {so} million tokens ({pt}%)",\n'
+     '  "han_muc.mua_con": ", {con} million purchased left",\n'
+     '  "han_muc.don_vi": "M",\n',
+     "tu dien: muc Han muc va vien token (en)"),
+    # Vien han muc token canh vong Han muc goi trong khung chat (friday/brand/dashboard/friday-han-muc.js).
+    # Chen TRUOC dong alpinejs, khong chen sat </body>: ban va man chao o tren neo vao "alpinejs ... </body>".
+    ("dashboard/index.html",
+     '  <script defer src="/static/vendor/alpinejs-3.14.1.min.js?v=1"></script>\n',
+     '  <script src="/static/friday-han-muc.js?v=1"></script>\n  <script defer src="/static/vendor/alpinejs-3.14.1.min.js?v=1"></script>\n',
+     "nap vien han muc token"),
     # CI (.github/workflows/ci.yml) cua ban goc gia dinh nhanh chinh ten "main" va moi PR them file changelog.d/.
     # FRIDAY dung nhanh "friday" va ghi thay doi trong friday/README.md, nen job Changelog luon do
     # ("couldn't find remote ref main"), moi PR tu 26/11 den 10/12/2026 deu bao loi. Anh chon sua 11/12/2026.
