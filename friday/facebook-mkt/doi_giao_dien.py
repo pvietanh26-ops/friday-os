@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Doi plugin Javis MKT (tac gia Pham Quang Dai) thanh "Friday Facebook MKT": ten hien thi, mau, logo, font FRIDAY.
 
-    python3 friday/facebook-mkt/doi_giao_dien.py <thu-muc-javis-mkt-goc> <thu-muc-dich-moi>
+    python3 friday/facebook-mkt/doi_giao_dien.py <thu-muc-javis-mkt-goc> <thu-muc-dich-moi> [https://dia-chi-friday <thu-muc-extension-moi>]
 
-Ma cua plugin KHONG nam trong repo (goi goc khong kem giay phep). Giu nguyen slug, tac gia, so ban.
+Ma cua plugin KHONG nam trong repo (goi goc khong kem giay phep). Giu nguyen tac gia, so ban.
+Moi chu Javis thanh Friday, ke ca slug (javis-mkt -> friday-facebook-mkt) nen link la /ext/friday-facebook-mkt/.
+Chi giu 3 ten cua loi FRIDAY ma plugin phai doc dung: JAVIS_STATE_DIR, JAVIS_TZ, javis-drive-oauth-token.json.
 Tac gia ra ban moi: giai nen ban moi roi chay lai script nay.
 """
 import base64,hashlib,re,shutil,sys
@@ -68,6 +70,22 @@ f.write_text(t,encoding='utf-8')
 f=D/'extension/agent.js.txt'; t=f.read_text(encoding='utf-8'); t=t.replace('rgba(17,24,39,.88)','rgba(3,45,35,.94)'); f.write_text(t,encoding='utf-8')
 for s in (16,32,48,128):
     (D/f'extension/icon{s}.png.b64.txt').write_text(base64.b64encode((Path(__file__).parent/f'icon{s}.png').read_bytes()).decode())
+GIU=('JAVIS_STATE_DIR','JAVIS_TZ','javis-drive-oauth-token.json')
+def friday(t):
+    for i,g in enumerate(GIU): t=t.replace(g,f'\0{i}\0')
+    for a,b in (('_javis_mkt','_friday_facebook_mkt'),('javis-mkt','friday-facebook-mkt'),('javis','friday'),('Javis','Friday'),('JAVIS','FRIDAY')): t=t.replace(a,b)
+    for i,g in enumerate(GIU): t=t.replace(f'\0{i}\0',g)
+    return t
+for f in D.rglob('*'):
+    if f.is_file() and '.b64' not in f.name: f.write_text(friday(f.read_text(encoding='utf-8')),encoding='utf-8')
+if len(sys.argv)>4:   # xuat san extension nhu nut "Tai extension (.zip)" cua plugin
+    O,E=sys.argv[3].rstrip('/'),Path(sys.argv[4]); E.mkdir(parents=True)
+    ver=re.search(r'(?m)^version:\s*([0-9.]+)',(D/'plugin.yaml').read_text(encoding='utf-8')).group(1)
+    for f in (D/'extension').iterdir():
+        n=f.name[:-4] if f.name.endswith('.txt') else f.name; t=f.read_text(encoding='utf-8')
+        if n.endswith('.b64'): (E/n[:-4]).write_bytes(base64.b64decode(t)); continue
+        for a,b in (('__ORIGIN_PATTERN__',re.sub(r':\d+$','',O)+'/*'),('__ORIGIN__',O),('__SLUG__','friday-facebook-mkt'),('__EXT_VER__',ver)): t=t.replace(a,b)
+        (E/n).write_text(t,encoding='utf-8')
 h=hashlib.sha256()
 for f in sorted(D.rglob('*')):
     if f.is_file(): h.update(str(f.relative_to(D)).encode()+b'\0'+f.read_bytes())
