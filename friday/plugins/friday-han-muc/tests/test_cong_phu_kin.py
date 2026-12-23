@@ -72,6 +72,17 @@ class TestPhuKin(unittest.TestCase):
                 la.append(f"{mod}: {sorted(trung)}")
         self.assertEqual(la, [], "Module gọi mạng không qua httpx: thêm cửa vào cong.py hoặc ghi lý do vào MANG_KHAC")
 
+    def test_khong_buoc_ham_query_cua_sdk_luc_nap(self):
+        # Cửa bọc claude_agent_sdk.query trên module. "from claude_agent_sdk import query" giữ hàm gốc từ lúc nạp
+        # và đi vòng qua cửa; ClaudeSDKClient thì an toàn vì cửa nằm trên chính lớp.
+        la = []
+        for mod, cay in _cac_module():
+            for nut in ast.walk(cay):
+                if isinstance(nut, ast.ImportFrom) and (nut.module or "").startswith("claude_agent_sdk"):
+                    if any(a.name == "query" for a in nut.names):
+                        la.append(mod)
+        self.assertEqual(la, [], "Gọi claude_agent_sdk.query qua tên module (import claude_agent_sdk) để đi qua cửa")
+
     def test_cac_dich_deu_tim_thay(self):
         nhan = cong.cai_cong(lambda: None)
         try:
@@ -79,6 +90,9 @@ class TestPhuKin(unittest.TestCase):
             self.assertIn("claude_sdk_engine.ClaudeSDK.query", nhan)
             self.assertIn("httpx.AsyncClient.send", nhan)
             self.assertTrue(any(n.startswith("voice_live.") for n in nhan))
+            for n in ("claude_warm.query", "claude_agent_sdk.ClaudeSDKClient.connect",
+                      "claude_agent_sdk.ClaudeSDKClient.query", "claude_agent_sdk.query"):
+                self.assertIn(n, nhan)
         finally:
             cong.go_cong()
 

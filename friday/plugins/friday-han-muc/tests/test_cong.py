@@ -11,6 +11,9 @@ import claude_sdk_engine  # noqa: E402
 import engine  # noqa: E402
 import limit_learner  # noqa: E402
 import turn_context  # noqa: E402
+import claude_warm  # noqa: E402
+import claude_agent_sdk  # noqa: E402
+from claude_agent_sdk._internal.transport import Transport  # noqa: E402
 
 LOI = cong.loi_chan("liên hệ người quản lý để mua thêm hạn mức")
 
@@ -57,6 +60,32 @@ class _Mang:
     def __exit__(self, *a):
         httpx.AsyncClient.send = self._goc_async
         httpx.Client.send = self._goc_sync
+
+
+class _ChayThat(Exception):
+    """Đường ống giả bị mở: lệnh đã đi tới bước chạy chương trình claude thật."""
+
+
+class _DuongOngGia(Transport):
+    """Thay chương trình claude: bị mở là ném _ChayThat, để bài kiểm hỏng nhanh thay vì chạy thật."""
+
+    async def connect(self):
+        raise _ChayThat()
+
+    async def write(self, data):
+        raise _ChayThat()
+
+    def read_messages(self):
+        raise _ChayThat()
+
+    async def close(self):
+        pass
+
+    def is_ready(self):
+        return False
+
+    async def end_input(self):
+        pass
 
 
 class TestCong(unittest.TestCase):
@@ -230,6 +259,46 @@ class TestCong(unittest.TestCase):
         evs = chay(gom(_DongCoGia().query("hi")))
         self.assertEqual(evs[0]["type"], "error")
         self.assertEqual(_DongCoGia.da_chay, 0)
+
+
+    def test_claude_warm_query_bi_chan(self):
+        # Đường chat chính của FRIDAY (main.py) gọi claude_warm.query, không qua ClaudeSDK.query.
+        cong.cai_cong(self.kiem)
+        self.trang_thai["loi"] = LOI
+        evs = chay(gom(claude_warm.query(object(), "hi", "phien-1")))
+        self.assertEqual(len(evs), 1, evs)
+        self.assertEqual(evs[0]["type"], "error")
+        self.assertIn("Đã hết hạn mức token tuần này.", evs[0]["content"])
+        self.assertTrue(evs[0]["han_muc_het"])
+
+    def test_claude_warm_query_go_cua_tra_lai_goc(self):
+        goc = claude_warm.query
+        cong.cai_cong(self.kiem)
+        self.assertIsNot(claude_warm.query, goc)
+        cong.go_cong()
+        self.assertIs(claude_warm.query, goc)
+
+    def test_sdk_client_bi_chan_truoc_khi_chay_claude(self):
+        # Giọng nói Claude (voice_brain), tự cải thiện, đường chat giữ ấm: đều mở ClaudeSDKClient trực tiếp.
+        cong.cai_cong(self.kiem)
+        self.trang_thai["loi"] = LOI
+        kh = claude_agent_sdk.ClaudeSDKClient(options=claude_agent_sdk.ClaudeAgentOptions(), transport=_DuongOngGia())
+        with self.assertRaises(cong.HanMucHet):
+            chay(kh.connect())
+        with self.assertRaises(cong.HanMucHet):
+            chay(kh.query("hi"))
+
+    def test_sdk_ham_query_bi_chan_truoc_khi_chay_claude(self):
+        cong.cai_cong(self.kiem)
+        self.trang_thai["loi"] = LOI
+        with self.assertRaises(cong.HanMucHet):
+            chay(gom(claude_agent_sdk.query(prompt="hi", transport=_DuongOngGia())))
+
+    def test_sdk_client_con_han_muc_thi_cho_qua(self):
+        cong.cai_cong(self.kiem)
+        kh = claude_agent_sdk.ClaudeSDKClient(options=claude_agent_sdk.ClaudeAgentOptions(), transport=_DuongOngGia())
+        with self.assertRaises(_ChayThat):
+            chay(kh.connect())
 
 
 if __name__ == "__main__":

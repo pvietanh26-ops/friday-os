@@ -1,8 +1,12 @@
 """Cửa chặn: trên FRIDAY nhân viên, mọi lượt gọi AI đi qua đây trước khi chạy.
 
-Ba lớp cửa, không sửa lõi:
-1. Động cơ chạy bằng chương trình ngoài (Claude Code, Codex, Grok, Antigravity): bọc `query` của lớp. Bị chặn thì
-   trả đúng một sự kiện {"type": "error"} rồi dừng, để lõi coi là lượt hỏng (chatbot khách không gửi gì).
+Bốn lớp cửa, không sửa lõi:
+1. Động cơ chạy bằng chương trình ngoài (Claude Code, Codex, Grok, Antigravity): bọc `query` của lớp, và
+   `claude_warm.query` (đường chat chính của FRIDAY, mở phiên Claude giữ ấm mà không qua ClaudeSDK.query). Bị chặn
+   thì trả đúng một sự kiện {"type": "error"} rồi dừng, để lõi coi là lượt hỏng (chatbot khách không gửi gì).
+1b. Gốc của mọi lần chạy Claude Code: `claude_agent_sdk.ClaudeSDKClient.connect`, `.query` và hàm
+   `claude_agent_sdk.query`. Phủ giọng nói Claude (voice_brain), tự cải thiện và mọi đường mở phiên Claude thêm về
+   sau. Bị chặn thì ném HanMucHet trước khi chương trình claude chạy.
 2. Mọi yêu cầu HTTP tới nhà cung cấp AI (httpx, cả bất đồng bộ lẫn đồng bộ): chat API, chuyển giọng nói, đọc giọng,
    tạo ảnh, sửa chính tả, mọi đường thêm về sau. Bị chặn thì ném HanMucHet; các động cơ bắt lỗi và trả sự kiện lỗi.
 3. Gọi thoại trực tiếp (voice_live, qua websockets): bọc `connect`.
@@ -41,6 +45,8 @@ class HanMucHet(RuntimeError):
 
 DICH_QUERY = [("claude_sdk_engine", "ClaudeSDK"), ("claude_cli", "CodexCLI"), ("grok_cli", "GrokCLI"),
               ("antigravity_cli", "AntigravityCLI")]
+# Hàm cấp module trả luồng sự kiện như động cơ (bọc như query của lớp: trả sự kiện lỗi).
+DICH_HAM_LUONG = [("claude_warm", "query")]
 DICH_HTTP = [(httpx.AsyncClient, "send"), (httpx.Client, "send")]
 
 HOST_AI = {"api.anthropic.com", "api.openai.com", "openrouter.ai", "generativelanguage.googleapis.com",
@@ -164,6 +170,22 @@ def _boc_connect(goc):
     return connect
 
 
+def _boc_luong_nem(goc):
+    """Hàm luồng không có self (claude_agent_sdk.query, tham số chỉ theo tên): bị chặn thì ném HanMucHet."""
+    @functools.wraps(goc)
+    async def ham(*a, **kw):
+        loi = kiem_luot()
+        if loi:
+            raise HanMucHet(loi)
+        agen = goc(*a, **kw)
+        try:
+            async for ev in agen:
+                yield ev
+        finally:
+            await agen.aclose()
+    return ham
+
+
 def _co_cua_minh(ham) -> bool:
     c, n = _chung(), 0
     while ham is not None and n < 20:
@@ -193,6 +215,18 @@ def _cac_dich():
             ds.append((getattr(importlib.import_module(mod), lop), "query", _boc_query, f"{mod}.{lop}.query"))
         except Exception:  # noqa: BLE001
             thieu.append(f"thieu:{mod}.{lop}.query")
+    for mod, ten in DICH_HAM_LUONG:
+        try:
+            ds.append((importlib.import_module(mod), ten, _boc_query, f"{mod}.{ten}"))
+        except Exception:  # noqa: BLE001
+            thieu.append(f"thieu:{mod}.{ten}")
+    try:
+        sdk = importlib.import_module("claude_agent_sdk")
+        for ten in ("connect", "query"):
+            ds.append((sdk.ClaudeSDKClient, ten, _boc_connect, f"claude_agent_sdk.ClaudeSDKClient.{ten}"))
+        ds.append((sdk, "query", _boc_luong_nem, "claude_agent_sdk.query"))
+    except Exception:  # noqa: BLE001
+        thieu.append("thieu:claude_agent_sdk.ClaudeSDKClient")
     for lop, ten in DICH_HTTP:
         boc = _boc_send_async if lop is httpx.AsyncClient else _boc_send_sync
         ds.append((lop, ten, boc, f"httpx.{lop.__name__}.{ten}"))
