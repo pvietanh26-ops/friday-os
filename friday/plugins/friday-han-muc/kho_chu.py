@@ -243,7 +243,9 @@ class KhoChu:
                     tt = "chua_noi"
                 elif luc - float(nv["bao_luc"]) > so_hoc.MAT_LIEN_LAC_GIAY:
                     tt = "mat_lien_lac"
-                elif het or (nv["bi_chan"] and nv["bao_ngat_tuan"] == t["tuan"]):
+                elif het:
+                    # Theo số của chủ (báo cáo gần nhất + trần + sổ cộng thêm). Không dựa vào cờ "bị chặn" trong báo
+                    # cáo: cộng thêm hay nâng trần sau báo cáo thì nhân viên mở lại ở lần đồng bộ sau (tối đa 5 phút).
                     tt = "da_ngat"
                 else:
                     tt = "dang_chay"

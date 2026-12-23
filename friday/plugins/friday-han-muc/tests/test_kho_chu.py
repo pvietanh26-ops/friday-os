@@ -89,6 +89,20 @@ class TestKhoChu(unittest.TestCase):
         d = self.kho.danh_sach(NAY)[0]
         self.assertEqual((d["trang_thai"], d["con_lai"]), ("da_ngat", 0))
 
+    def test_cong_them_sau_khi_ngat_thi_het_ghi_da_ngat_ngay(self):
+        # Chạy thử 23/12: anh cộng thêm xong, nhân viên đã chạy lại mà trang chủ vẫn ghi "Đã ngắt" tới lần báo sau.
+        self.kho.tao_ma(self.lan)
+        self.kho.ghi_bao_cao(self.lan, {"2026-12-22": T}, NAY, "lan.vn", True)
+        self.kho.cong_them(self.lan, 500_000, "chuyển khoản", NAY + 60)
+        d = self.kho.danh_sach(NAY + 61)[0]
+        self.assertEqual((d["trang_thai"], d["con_lai"]), ("dang_chay", 500_000))
+
+    def test_nang_tran_sau_khi_ngat_thi_het_ghi_da_ngat_ngay(self):
+        self.kho.tao_ma(self.lan)
+        self.kho.ghi_bao_cao(self.lan, {"2026-12-22": T}, NAY, "lan.vn", True)
+        self.kho.doi_tran(self.lan, T + 1_000_000, NAY + 60)
+        self.assertEqual(self.kho.danh_sach(NAY + 61)[0]["trang_thai"], "dang_chay")
+
     def test_bao_ngat_moi_tuan_mot_lan(self):
         self.kho.tao_ma(self.lan)
         self.assertTrue(self.kho.ghi_bao_cao(self.lan, {"2026-12-22": T}, NAY, "x", True))

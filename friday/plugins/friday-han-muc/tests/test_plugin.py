@@ -92,6 +92,17 @@ class TestPlugin(unittest.TestCase):
         self.assertIn("Tuần này", js)
         self.assertEqual(client(ctx).get("/logo.svg").status_code, 200)
 
+    def test_trang_dat_kieu_qua_cssom_vi_csp(self):
+        # CSP style-src 'self' chặn thuộc tính style viết thẳng (setAttribute): thanh tiến độ mất độ rộng, luôn đầy.
+        self.cau_hinh(None)
+        ctx = self.nap_plugin()
+        r = client(ctx).get("/")
+        self.assertNotIn("'unsafe-inline'", r.headers["content-security-policy"])
+        js = client(ctx).get("/app.js").text
+        self.assertIn('k === "style"', js)
+        self.assertIn("e.style.cssText = v", js)
+        self.assertNotIn('"·"', js, "dấu chấm giữa đứng riêng thì dính chữ: flex gộp các đoạn chữ liền nhau")
+
 
 if __name__ == "__main__":
     unittest.main()

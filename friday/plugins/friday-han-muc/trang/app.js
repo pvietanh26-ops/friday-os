@@ -15,6 +15,8 @@ function el(tag, thuoc, ...con) {
     if (v === null || v === undefined || v === false) continue;
     if (k === "on") for (const [ev, fn] of Object.entries(v)) e.addEventListener(ev, fn);
     else if (k === "class") e.className = v;
+    // CSP style-src 'self' chặn thuộc tính style viết thẳng; đặt qua CSSOM thì được.
+    else if (k === "style") e.style.cssText = v;
     else e.setAttribute(k, v === true ? "" : v);
   }
   for (const c of con.flat()) if (c !== null && c !== undefined && c !== false) e.append(c instanceof Node ? c : String(c));
@@ -50,8 +52,10 @@ function truoc(luc) {
 }
 
 function gioPhut(luc) {
-  return new Date(luc * 1000).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit",
-    minute: "2-digit", day: "2-digit", month: "2-digit" });
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit",
+    minute: "2-digit", day: "2-digit", month: "2-digit", hourCycle: "h23" }).formatToParts(new Date(luc * 1000))
+    .map((x) => [x.type, x.value]));
+  return `${p.hour}:${p.minute} ${p.day}/${p.month}`;
 }
 
 let hen;
@@ -100,8 +104,8 @@ async function veNhanVien(th) {
       el("p", { class: "phu" }, `Tuần ${ngayThang(th.tuan)} – ${ngayThang(congNgay(th.tuan, 6))}. Đếm mọi token như trang Mức dùng.`),
       el("div", { class: "lon" }, `Tuần này ${trieu(th.dung)} / ${trieu(th.tran)} `, el("small", {}, "triệu token")),
       el("div", { class: "thanh" + (th.bi_chan ? " het" : pt >= 80 ? " canh" : "") }, el("i", { style: `width:${pt}%` })),
-      el("div", { class: "hang phu" }, `${pt}%`, "·", `Còn ${trieu(th.con_lai)} triệu`, "·",
-        `Mua thêm còn ${trieu(muaCon)}`, "·", `Làm mới: ${lamMoi(th.tuan)}`)),
+      el("p", { class: "phu" }, [`${pt}%`, `Còn ${trieu(th.con_lai)} triệu`, `Mua thêm còn ${trieu(muaCon)} triệu`,
+        `Làm mới: ${lamMoi(th.tuan)}`].join(" · "))),
     el("section", { class: "muc" },
       el("h2", {}, "Đồng bộ"), dongBo,
       el("p", { class: "phu" }, `Trần tuần và hạn mức mua thêm do người quản lý đặt. Muốn thêm: ${th.lien_he}.`),
