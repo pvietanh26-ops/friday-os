@@ -33,6 +33,16 @@ check("ban chep trung ban goc", chep.exists() and chep.read_bytes() == goc.read_
 check("style.css co kieu vien", ".fhm-vien" in style)
 check("rebrand.py mang cac muc", rebrand.count("friday-han-muc") >= 3)
 
+import json  # noqa: E402
+
+vi = json.loads((ROOT / "dashboard" / "i18n" / "vi.json").read_text(encoding="utf-8"))
+en = json.loads((ROOT / "dashboard" / "i18n" / "en.json").read_text(encoding="utf-8"))
+KHOA = ["page.han_muc.label", "han_muc.het", "han_muc.het_chi_tiet", "han_muc.tieu", "han_muc.mua_con", "han_muc.don_vi"]
+check("nhan thanh ben lay qua tu dien", 'get label() { return t("page.han_muc.label"); }' in console and 'label: "Hạn mức"' not in console)
+check("tu dien vi co du khoa", all(k in vi for k in KHOA) and vi.get("page.han_muc.label") == "Hạn mức")
+check("tu dien en co du khoa", all(k in en for k in KHOA))
+check("rebrand.py dat lai khoa vao vi.json va en.json", rebrand.count('"han_muc.tieu"') >= 2 and rebrand.count('"page.han_muc.label"') >= 3)
+
 if fails:
     print(f"\n{len(fails)} FAIL")
     sys.exit(1)

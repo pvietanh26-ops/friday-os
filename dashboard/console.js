@@ -119,7 +119,7 @@
     launch() { window.open("/ext/friday-cham-khach-zalo/", "_blank", "noopener"); } });
   // FRIDAY OS (23/12/2026): loi vao Han muc (plugin friday-han-muc), mo tab moi.
   const HAN_MUC_ICO = "<svg class='ic-han-muc' viewBox='0 0 64 64' aria-hidden='true'><rect width='64' height='64' rx='14' fill='#032D23' stroke='none'/><circle cx='32' cy='32' r='18' fill='none' stroke='#2c4a42' stroke-width='7'/><path d='M32 14a18 18 0 1 1-17.1 23.6' fill='none' stroke='#B2987F' stroke-width='7' stroke-linecap='round'/><circle cx='32' cy='32' r='4' fill='#F8F5EE' stroke='none'/></svg>";
-  RAIL_ITEMS.push({ id: "han_muc", icon: HAN_MUC_ICO, label: "Hạn mức",
+  RAIL_ITEMS.push({ id: "han_muc", icon: HAN_MUC_ICO, get label() { return t("page.han_muc.label"); },
     launch() { window.open("/ext/friday-han-muc/", "_blank", "noopener"); } });
 
   // ---- Gom rail thành nhóm theo chức năng (dễ tìm hơn danh sách phẳng 18 mục) ----
