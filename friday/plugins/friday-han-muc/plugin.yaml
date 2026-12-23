@@ -1,0 +1,12 @@
+name: "Hạn mức"
+name_en: "Token quota"
+slug: friday-han-muc
+version: 1.0.0
+description: "Hạn mức token theo tuần cho FRIDAY của nhân viên. Trên FRIDAY của người quản lý: trang Hạn mức nhân viên (thêm nhân viên, tạo mã nối, đổi trần, cộng thêm hạn mức đã bán, xem ai đang chạy, ai đã bị ngắt, ai mất liên lạc). Trên FRIDAY nhân viên (bật bằng tệp cấu hình của root): đếm mọi token, báo trước ở 80% và 95%, hết hạn mức thì ngừng mọi việc dùng AI kể cả trả lời khách, gửi số về FRIDAY của người quản lý vài phút một lần."
+description_en: "Weekly token quota for employees' FRIDAY. On the manager's FRIDAY: the employee quota page (add employees, create connection codes, change caps, add purchased quota, see who is running, cut off or out of touch). On an employee's FRIDAY (enabled by a root-owned config file): counts every token, warns at 80% and 95%, stops all AI use including customer replies when the quota runs out, reports usage to the manager's FRIDAY every few minutes."
+author: FRIDAY OS (Phạm Việt Anh)
+enabled: false
+min_mode: readonly
+page: ""
+tools: []
+hooks: []
