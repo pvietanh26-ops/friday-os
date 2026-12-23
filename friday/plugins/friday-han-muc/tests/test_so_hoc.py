@@ -75,6 +75,13 @@ class TestSoHoc(unittest.TestCase):
         self.assertEqual((so_hoc.NHIP_DONG_BO_GIAY, so_hoc.MAT_LIEN_LAC_GIAY, so_hoc.NGAY_GUI), (300, 7200, 14))
         self.assertEqual(so_hoc.LIEN_HE_MAC_DINH, "liên hệ người quản lý để mua thêm hạn mức")
 
+    def test_trieu(self):
+        self.assertEqual(so_hoc.trieu(182_000_000), "182")
+        self.assertEqual(so_hoc.trieu(182_400_000), "182")
+        self.assertEqual(so_hoc.trieu(1_500_000), "1,5")
+        self.assertEqual(so_hoc.trieu(300_000), "0,3")
+        self.assertEqual(so_hoc.trieu(0), "0")
+
 
 if __name__ == "__main__":
     unittest.main()

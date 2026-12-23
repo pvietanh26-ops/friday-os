@@ -93,3 +93,12 @@ def so_du_dau_tuan(tuan_nay: str, tuan_cu: list, cong_them: list) -> int:
         so_du = max(0, so_du + cong[i][1])
         i += 1
     return so_du
+
+
+def trieu(n: int) -> str:
+    """Số token đọc theo triệu, kiểu Việt Nam: 182_000_000 → "182", 1_500_000 → "1,5"."""
+    x = max(0, int(n)) / 1_000_000
+    if x >= 10:
+        return str(int(round(x)))
+    s = f"{x:.1f}".rstrip("0").rstrip(".")
+    return s.replace(".", ",")
