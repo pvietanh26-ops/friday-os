@@ -124,6 +124,11 @@ trần thì FRIDAY của bạn đó ngừng gọi AI. Muốn dùng tiếp, nhân
 - **Mã nối:** mỗi nhân viên một mã riêng, chủ tạo trên trang "Hạn mức nhân viên" và dán vào FRIDAY nhân viên một lần
   lúc cài. Mã chỉ làm được hai việc: gửi số dùng của chính bạn đó, đọc trần và số dư của chính bạn đó. FRIDAY chủ chỉ
   lưu bản băm của mã. Chủ thu hồi hay cấp lại được.
+- **Biết dòng nào là của ai:** chủ thêm nhân viên bằng tên trước, rồi mới tạo mã cho đúng tên đó; mỗi mã chỉ thuộc
+  một dòng. Số nào gửi về kèm mã đó là của người đó.
+- **[đề xuất] Mã gắn với một máy:** lần đầu dùng, mã ghi nhận máy đã gửi (địa chỉ FRIDAY và một mã máy). Trang của
+  chủ hiện địa chỉ FRIDAY ở từng dòng. Mã bị đem sang máy khác thì trang báo "mã đang dùng ở máy khác" và không nhận
+  số từ máy lạ cho tới khi chủ bấm xác nhận (ví dụ khi chuyển máy chủ thật).
 - **Nhịp:** FRIDAY nhân viên gửi số dùng và lấy hạn mức mới định kỳ (vài phút một lần) và ngay sau khi bị chặn. Trang
   của nhân viên có nút "Kiểm tra lại" để lấy hạn mức mới ngay sau khi chủ cộng.
 - **Mất kết nối:** FRIDAY nhân viên vẫn chặn theo trần và số dư nhận được lần cuối. Không chặn nhầm vì mất mạng, cũng
@@ -158,10 +163,10 @@ Muốn dùng tiếp: liên hệ anh Việt Anh để mua thêm hạn mức.
 **FRIDAY chủ.** Trang "Hạn mức nhân viên":
 
 ```
-Nhân viên   Tuần này        Còn       Mua thêm còn   Báo lần cuối   Trạng thái
-Lan         182/300 tr      118 tr    0              2 phút trước   Đang chạy
-Minh        300/300 tr      0         0              1 phút trước   Đã ngắt     [Cộng thêm]
-Hoa         41/300 tr       259 tr    50 tr          3 giờ trước    Mất liên lạc
+Nhân viên   FRIDAY ở đâu           Tuần này     Còn      Mua thêm còn   Báo lần cuối   Trạng thái
+Lan         lan.example.com        182/300 tr   118 tr   0              2 phút trước   Đang chạy
+Minh        minh.example.com       300/300 tr   0        0              1 phút trước   Đã ngắt     [Cộng thêm]
+Hoa         hoa.example.com        41/300 tr    259 tr   50 tr          3 giờ trước    Mất liên lạc
 
 [Thêm nhân viên]  [Tạo mã nối]   Bấm một dòng: dùng theo ngày, đổi trần, sổ cộng thêm, thu hồi mã
 ```
@@ -174,6 +179,8 @@ nhập), gửi xuống cùng hạn mức, không viết cứng trong code.
 - **Khuyến nghị:** mỗi bạn một khóa API Anthropic trong một workspace riêng, chủ đặt trần chi tiêu tháng cho workspace
   đó. Đây là khóa cứng nhân viên không gỡ được, và Anthropic tự đếm số dùng thật, độc lập với số FRIDAY báo.
 - **Nếu dùng gói thuê bao** thì không có khóa cứng theo tiền; trần trong FRIDAY là rào duy nhất.
+- Đặt tên workspace và khóa theo tên nhân viên (ví dụ "FRIDAY - Lan"), để trang quản lý của Anthropic cũng cho thấy
+  ai dùng bao nhiêu, khớp với trang trong FRIDAY của chủ.
 - Chủ chọn loại tài khoản trước khi cài cho nhân viên đầu tiên. Code ở các mục trên không phụ thuộc lựa chọn này.
 
 ## 7. Để lại cho người làm
@@ -197,3 +204,4 @@ nhập), gửi xuống cùng hạn mức, không viết cứng trong code.
 9. Trần áp cho cả máy, mọi brain cộng chung.
 10. Phần vượt trần không trừ sang tuần sau.
 11. Việc nền bị chặn thì bỏ qua và chờ, không chạy bù dồn.
+12. Mã nối gắn với máy dùng nó lần đầu; đem sang máy khác thì báo chủ và chờ chủ xác nhận.
