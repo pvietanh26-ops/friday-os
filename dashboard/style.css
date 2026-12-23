@@ -5538,4 +5538,17 @@ a.cp-mi.gh-more-conn { text-decoration: none; color: inherit; }
 }
 .msg-javis .bubble a:not(.jv-img-link):not(.jv-wikilink):not(.jv-fcode):hover,
 .msg-user .bubble a:not(.jv-img-link):not(.jv-wikilink):not(.jv-fcode):hover { text-decoration-color: currentColor; }
+
+/* Vien han muc token tuan nay canh vong Han muc goi (plugin friday-han-muc, 23/12/2026). Chi hien tren FRIDAY nhan vien. */
+.fhm-hop { display: inline-flex; flex: none; }
+.fhm-vien { position: relative; flex: none; height: 32px; padding: 0 10px 0 10px; border-radius: 999px; overflow: hidden;
+  border: 1px solid var(--border); background: transparent; color: var(--text2); font: inherit; font-size: 12px;
+  display: inline-flex; align-items: center; cursor: pointer; white-space: nowrap; }
+.fhm-vien span { position: relative; z-index: 1; }
+.fhm-vien i { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: #B2987F; }
+.fhm-vien:hover { border-color: var(--accent); color: var(--accent); }
+.fhm-vien.canh { border-color: #c9893a; color: #a86f2a; }
+.fhm-vien.canh i { background: #c9893a; }
+.fhm-vien.het { border-color: #b4463c; color: #b4463c; background: color-mix(in srgb, #b4463c 8%, transparent); }
+@media (max-width: 768px) { .fhm-vien { min-height: 38px; } }
 /* <<< FRIDAY OS theme <<< */
