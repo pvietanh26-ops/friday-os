@@ -24,7 +24,7 @@ import types
 
 import httpx
 
-LIEN_HE_MAC_DINH = "liên hệ người quản lý để mua thêm hạn mức"
+from .so_hoc import LIEN_HE_MAC_DINH
 LOI_KHONG_KIEM_DUOC = ("Không kiểm được hạn mức token trên máy này.\nFRIDAY tạm ngừng mọi việc dùng AI.\n"
                        "Muốn dùng tiếp: " + LIEN_HE_MAC_DINH + ".")
 GIU_LUOT_GIAY = 7200

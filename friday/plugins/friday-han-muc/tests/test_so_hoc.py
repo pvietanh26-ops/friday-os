@@ -67,6 +67,14 @@ class TestSoHoc(unittest.TestCase):
         luc = utc(2026, 12, 22, 3)
         self.assertEqual(so_hoc.so_du_dau_tuan("2026-12-21", [], [(luc, 10), (luc + 1, -50)]), 0)
 
+    def test_tuan_cua_ngay(self):
+        self.assertEqual(so_hoc.tuan_cua_ngay("2026-12-27"), "2026-12-21")
+        self.assertEqual(so_hoc.tuan_cua_ngay("2026-12-28"), "2026-12-28")
+
+    def test_hang_so(self):
+        self.assertEqual((so_hoc.NHIP_DONG_BO_GIAY, so_hoc.MAT_LIEN_LAC_GIAY, so_hoc.NGAY_GUI), (300, 7200, 14))
+        self.assertEqual(so_hoc.LIEN_HE_MAC_DINH, "liên hệ người quản lý để mua thêm hạn mức")
+
 
 if __name__ == "__main__":
     unittest.main()

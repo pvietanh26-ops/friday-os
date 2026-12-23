@@ -14,6 +14,10 @@ from zoneinfo import ZoneInfo
 TRAN_MAC_DINH = 300_000_000
 MUC_BAO = (80, 95)
 MUI_GIO = "Asia/Ho_Chi_Minh"
+NHIP_DONG_BO_GIAY = 300
+MAT_LIEN_LAC_GIAY = 7200
+NGAY_GUI = 14
+LIEN_HE_MAC_DINH = "liên hệ người quản lý để mua thêm hạn mức"
 _TZ = ZoneInfo(MUI_GIO)
 
 
@@ -27,6 +31,11 @@ def ngay_cua(luc: float) -> str:
 
 def tuan_cua(luc: float) -> str:
     d = _luc_vn(luc).date()
+    return (d - timedelta(days=d.weekday())).isoformat()
+
+
+def tuan_cua_ngay(ngay: str) -> str:
+    d = datetime.strptime(ngay, "%Y-%m-%d").date()
     return (d - timedelta(days=d.weekday())).isoformat()
 
 
