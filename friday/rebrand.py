@@ -434,10 +434,10 @@ PATCHES = [
     # Hop thu bot nhan ra tin thoai qua loi dan may chu ghi (server/stt.py: "Javis da nghe thanh chu..."). Loi dan do giu
     # chu Javis, con luat doi ten lam bieu thuc o day thanh "Friday": khong khop nua va loi dan noi bo lo ra (24/12/2026).
     ("dashboard/ht-media.js",
-     "qua .+?\\. Friday |", "qua .+?\\. (?:Javis|Friday) |",
+     "qua .+?\\. Friday |", "qua .+?\\. (?:J\\u0061vis|Friday) |",
      "hop thu bot: nhan loi dan tin thoai voi ca hai ten (1/2)"),
     ("dashboard/ht-media.js",
-     "(?:\\. Friday| nh\\u01b0ng Friday|", "(?:\\. (?:Javis|Friday)| nh\\u01b0ng (?:Javis|Friday)|",
+     "(?:\\. Friday| nh\\u01b0ng Friday|", "(?:\\. (?:J\\u0061vis|Friday)| nh\\u01b0ng (?:J\\u0061vis|Friday)|",
      "hop thu bot: nhan loi dan tin thoai voi ca hai ten (2/2)"),
     ("dashboard/manifest.json",
      '/static/icon-maskable-192.png?v=1"', '/static/icon-maskable-192.png?v=friday1"',
@@ -512,12 +512,40 @@ PATCHES = [
     # So lieu "dem so may cai" gui ve tac gia Javis OS, khong phai ve FRIDAY: noi ro gui cho ai (24/12/2026).
     ("dashboard/i18n/vi.json",
      'Mỗi ngày Friday gửi một mã ngẫu nhiên, số phiên bản và việc có đang dùng gói trả phí hay không, để chúng tôi biết có bao nhiêu máy đang cài Friday. Không gửi',
-     'Mỗi ngày Friday gửi cho nhà phát triển Javis OS (javisos.com) một mã ngẫu nhiên, số phiên bản và việc có đang dùng gói trả phí hay không, để họ biết có bao nhiêu máy đang cài. Không gửi',
+     'Mỗi ngày Friday gửi cho nhà phát triển bản gốc (javisos.com) một mã ngẫu nhiên, số phiên bản và việc có đang dùng gói trả phí hay không, để họ biết có bao nhiêu máy đang cài. Không gửi',
      "noi ro so lieu dem may gui cho nha phat trien Javis OS (vi)"),
     ("dashboard/i18n/en.json",
      'Once a day Friday sends a random ID, its version number and whether a paid add-on is active, so we know how many machines run Friday. No names',
-     'Once a day Friday sends the developer of Javis OS (javisos.com) a random ID, its version number and whether a paid add-on is active, so they know how many machines run it. No names',
+     'Once a day Friday sends the developer of the original app (javisos.com) a random ID, its version number and whether a paid add-on is active, so they know how many machines run it. No names',
      "noi ro so lieu dem may gui cho nha phat trien Javis OS (en)"),
+    # Treo luc khoi dong (24/12/2026, VPS): tien trinh con cua uvloop chay _ReaderKeeper.__del__ va cho khoa mai mai.
+    # Bai kiem: tests/python/test_reader_keeper_fork.py. Tac gia sua o ban goc thi bo muc nay.
+    ("server/sessions.py",
+     '    __slots__ = ("store", "conn")\n'
+     '\n'
+     '    def __init__(self, store: "SessionStore", conn: sqlite3.Connection):\n'
+     '        self.store = weakref.ref(store)\n'
+     '        self.conn = conn\n'
+     '\n'
+     '    def __del__(self):\n'
+     '        try:\n',
+     '    __slots__ = ("store", "conn", "pid")\n'
+     '    _left_in_child: list = []\n'
+     '\n'
+     '    def __init__(self, store: "SessionStore", conn: sqlite3.Connection):\n'
+     '        self.store = weakref.ref(store)\n'
+     '        self.conn = conn\n'
+     '        self.pid = os.getpid()\n'
+     '\n'
+     '    def __del__(self):\n'
+     "        # FRIDAY OS (24/12/2026): uvloop forks to start a subprocess and drops every other thread's storage in the\n"
+     '        # child, which lands here. A lock another thread held at the fork is never released there: the child waited\n'
+     '        # for ever, and the server with it. In a child, touch nothing and keep the connection (it closes at exec).\n'
+     '        if os.getpid() != self.pid:\n'
+     '            self._left_in_child.append(self.conn)\n'
+     '            return\n'
+     '        try:\n',
+     "khong treo khi mo tien trinh con luc luong khac dang giu khoa"),
     # Ubuntu 24.04 trang (Hostinger) khong co python3-venv: install.sh chet o buoc tao .venv
     # ("ensurepip is not available"). Gap khi dua FRIDAY len VPS 26/11/2026.
     ("install.sh",

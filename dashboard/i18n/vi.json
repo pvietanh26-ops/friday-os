@@ -967,7 +967,7 @@
   "settings.c2pa_keeping": "Đang giữ",
   "settings.c2pa_desc": "Ảnh Friday tạo ra mang sẵn dấu nguồn gốc (Content Credentials) ghi rằng ảnh do AI sinh ra. Facebook đọc dấu này để gắn nhãn \"Nội dung do AI tạo\" lên bài. Gỡ dấu đi thì nhãn thường không hiện nữa, nhưng bạn vẫn phải tự chịu trách nhiệm công bố nội dung AI theo luật và điều khoản của nền tảng nơi bạn đăng. Nhãn tác giả javisos.com luôn được giữ dù bật hay tắt.",
   "settings.install_count": "Thống kê số máy dùng Friday",
-  "settings.install_count_info": "Mỗi ngày Friday gửi cho nhà phát triển Javis OS (javisos.com) một mã ngẫu nhiên, số phiên bản và việc có đang dùng gói trả phí hay không, để họ biết có bao nhiêu máy đang cài. Không gửi tên, nội dung trò chuyện, file hay dữ liệu nào của bạn.",
+  "settings.install_count_info": "Mỗi ngày Friday gửi cho nhà phát triển bản gốc (javisos.com) một mã ngẫu nhiên, số phiên bản và việc có đang dùng gói trả phí hay không, để họ biết có bao nhiêu máy đang cài. Không gửi tên, nội dung trò chuyện, file hay dữ liệu nào của bạn.",
   "settings.c2pa_keep": "Giữ dấu",
   "settings.c2pa_strip": "Gỡ dấu",
   "settings.c2pa_meta_strip": "Đang GỠ dấu nguồn gốc khỏi ảnh mới tạo. Ảnh đã tạo trước đó không đổi.",

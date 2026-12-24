@@ -354,10 +354,10 @@ en = json.loads((ROOT / "dashboard" / "i18n" / "en.json").read_text(encoding="ut
 check("vi label", vi.get("settings.install_count") == "Thống kê số máy dùng Friday")
 check("en label", en.get("settings.install_count") == "Count this install")
 check("vi explanation", vi.get("settings.install_count_info") == (
-    "Mỗi ngày Friday gửi cho nhà phát triển Javis OS (javisos.com) một mã ngẫu nhiên, số phiên bản và việc có đang "
+    "Mỗi ngày Friday gửi cho nhà phát triển bản gốc (javisos.com) một mã ngẫu nhiên, số phiên bản và việc có đang "
     "dùng gói trả phí hay không, để họ biết có bao nhiêu máy đang cài. Không gửi tên, nội dung trò chuyện, file hay dữ liệu nào của bạn."))
 check("en explanation", en.get("settings.install_count_info") == (
-    "Once a day Friday sends the developer of Javis OS (javisos.com) a random ID, its version number and whether a "
+    "Once a day Friday sends the developer of the original app (javisos.com) a random ID, its version number and whether a "
     "paid add-on is active, so they know how many machines run it. No names, chats, files or any of your data are sent."))
 check("the Settings save route stores the switch (section general)",
       re.search(r'if "install_ping" in patch:[^\n]*\n\s+cfg\["install_ping"\] = bool\(patch\["install_ping"\]\)', main_src)

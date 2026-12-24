@@ -3384,13 +3384,21 @@ class _ReaderConn(sqlite3.Connection):
 class _ReaderKeeper:
     """Lives in a thread's local storage next to its reader and closes the reader when the thread ends."""
 
-    __slots__ = ("store", "conn")
+    __slots__ = ("store", "conn", "pid")
+    _left_in_child: list = []
 
     def __init__(self, store: "SessionStore", conn: sqlite3.Connection):
         self.store = weakref.ref(store)
         self.conn = conn
+        self.pid = os.getpid()
 
     def __del__(self):
+        # FRIDAY OS (24/12/2026): uvloop forks to start a subprocess and drops every other thread's storage in the
+        # child, which lands here. A lock another thread held at the fork is never released there: the child waited
+        # for ever, and the server with it. In a child, touch nothing and keep the connection (it closes at exec).
+        if os.getpid() != self.pid:
+            self._left_in_child.append(self.conn)
+            return
         try:
             self.conn.close()
         except Exception:  # noqa: BLE001 - never raise from a finalizer
