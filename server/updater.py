@@ -117,9 +117,25 @@ def has_launchd_job():
     try:
         r = subprocess.run(["launchctl", "print", _launchd_target()],
                            capture_output=True, text=True, creationflags=_CAM)
-        return r.returncode == 0
+        if r.returncode == 0:
+            return True
     except Exception:
-        return False
+        pass
+    # 2026-11-19: `launchctl print` can fail when the updater runs outside the login session (started from a
+    # remote shell, for one). The updater then fell back to nohup and started a uvicorn launchd did not know about;
+    # that copy held port 7777 for 8 days while launchd's KeepAlive copy failed to bind every 10 s. Our own plist
+    # on disk is enough to know launchd owns this install.
+    return launchd_plist_path() is not None
+
+
+def launchd_plist_path(home=None):
+    """This install's LaunchAgent plist, or None when there is none or it points at another checkout."""
+    p = Path(home or Path.home()) / "Library" / "LaunchAgents" / f"{LAUNCHD_LABEL}.plist"
+    try:
+        text = p.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    return p if str(ROOT / "server") in text else None
 
 
 def service_mode(osname=None, systemd=None, launchd=None):
@@ -163,9 +179,12 @@ def _kill_pid(pid, timeout_s=15):
 
 
 def _pids_on_port(port):
-    """PID đang giữ cổng (lsof có sẵn trên Mac lẫn đa số Linux). Fallback khi thiếu --server-pid."""
+    """PID đang giữ cổng (lsof có sẵn trên Mac lẫn đa số Linux). Fallback khi thiếu --server-pid.
+
+    Only the LISTENING process: plain `lsof -ti tcp:<port>` also lists every client connected to the port
+    (cloudflared, the browser), and stopping those is not stopping the server."""
     try:
-        r = subprocess.run(["lsof", "-ti", f"tcp:{port}"], capture_output=True, text=True,
+        r = subprocess.run(["lsof", "-t", f"-iTCP:{port}", "-sTCP:LISTEN"], capture_output=True, text=True,
                            creationflags=_CAM)
         return [int(x) for x in (r.stdout or "").split() if x.strip().isdigit()]
     except Exception:
@@ -233,15 +252,58 @@ def start_server(mode, port=""):
     elif mode == "launchd":
         # kickstart -k: launchd tự hạ bản đang chạy rồi bật bản mới - MỘT người điều phối,
         # không còn cửa cho hai tiến trình cùng bind cổng.
-        run(["launchctl", "kickstart", "-k", _launchd_target()])
+        if run(["launchctl", "kickstart", "-k", _launchd_target()]).returncode == 0:
+            return
+        # The job is not loaded in this session (or launchctl cannot reach it): load our plist, then try again.
+        plist = launchd_plist_path()
+        if plist is not None:
+            run(["launchctl", "bootstrap", f"gui/{os.getuid()}", str(plist)])
+            if run(["launchctl", "kickstart", "-k", _launchd_target()]).returncode == 0:
+                return
+        # Still nothing: stop the running copy and let KeepAlive bring the new code up. Do not start a uvicorn of our
+        # own while launchd may still do it, a copy outside launchd is exactly what held the port on 2026-11-19.
+        pids = [p for p in _pids_on_port(port or "7777") if p != os.getpid()]
+        log(_chu("launchctl không đổi ca được: dừng bản đang chạy để launchd KeepAlive tự bật lại.",
+                 "launchctl could not swap the server: stopping the running copy so launchd KeepAlive restarts it.")
+            if pids else _chu("launchctl không đổi ca được và không có bản nào đang chạy.",
+                              "launchctl could not swap the server and no copy is running."))
+        for p in pids:
+            _kill_pid(p)
+        # Last resort: if launchd does not bring a server up (the plist is left over from an old install, or the
+        # agent was switched off), Javis must not stay down until someone opens it by hand. A copy outside launchd
+        # is still better than none, and port_guard hands the port back to launchd once its own copy starts.
+        if not _wait_for_listener(port or "7777", LAUNCHD_RESPAWN_WAIT_S):
+            log(_chu("launchd không bật lại Javis: khởi động trực tiếp để Friday không nằm chết.",
+                     "launchd did not bring Friday back: starting it directly so it does not stay down."))
+            _start_nohup(port)
     else:  # nohup: chạy lại uvicorn nền y như install.sh (fallback không systemd)
-        host = os.getenv("JAVIS_HOST", "127.0.0.1")
-        logf = open(us.STATE_DIR / "javis.log", "a", encoding="utf-8")
-        subprocess.Popen(   # noqa: JAVIS_CONSOLE - server mới phải sống lâu hơn updater
-            [venv_python(), "-m", "uvicorn", "main:app", "--host", host, "--port", str(port or "7777")],
-            cwd=str(ROOT / "server"), stdout=logf, stderr=subprocess.STDOUT,
-            start_new_session=True,
-            env={**os.environ, "JAVIS_STATE_DIR": os.getenv("JAVIS_STATE_DIR", str(us.STATE_DIR))})
+        _start_nohup(port)
+
+
+# How long the launchd path waits for KeepAlive to bring a server up before starting one itself.
+LAUNCHD_RESPAWN_WAIT_S = 45
+
+
+def _wait_for_listener(port, timeout_s):
+    """True once some process listens on `port` again, False after `timeout_s` seconds of nothing."""
+    deadline = time.monotonic() + max(0.0, float(timeout_s))
+    while True:
+        if [p for p in _pids_on_port(port) if p != os.getpid()]:
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(1)
+
+
+def _start_nohup(port=""):
+    """Start uvicorn in the background exactly as install.sh does (the fallback with no service manager)."""
+    host = os.getenv("JAVIS_HOST", "127.0.0.1")
+    logf = open(us.STATE_DIR / "javis.log", "a", encoding="utf-8")
+    subprocess.Popen(   # noqa: JAVIS_CONSOLE - server mới phải sống lâu hơn updater
+        [venv_python(), "-m", "uvicorn", "main:app", "--host", host, "--port", str(port or "7777")],
+        cwd=str(ROOT / "server"), stdout=logf, stderr=subprocess.STDOUT,
+        start_new_session=True,
+        env={**os.environ, "JAVIS_STATE_DIR": os.getenv("JAVIS_STATE_DIR", str(us.STATE_DIR))})
 
 
 def git_dirty():
@@ -287,6 +349,62 @@ def restore_local_changes(stash_oid):
     return False, detail
 
 
+# Runtime state the server writes into STATE_DIR (server/ by default) but that older releases tracked in git (#2090).
+# Releases kept committing new copies, so the stash of a running install conflicted with the release on every update.
+# Only these exact paths are handled; a conflict on any other file keeps the stash behaviour above.
+RUNTIME_STATE_FILES = (
+    "server/engine_down_notified.json",
+    "server/mcp-stdio-pids.json",
+    "server/push_policy.json",
+)
+
+
+def set_aside_runtime_state():
+    """Keep this machine's copy of each tracked runtime state file out of the stash and the merge.
+
+    Return {path: bytes} for each listed file that is tracked in HEAD and changed locally, after putting the HEAD copy
+    back on disk. put_back_runtime_state writes the saved bytes back once the merge or rollback is done."""
+    saved = {}
+    for rel in RUNTIME_STATE_FILES:
+        path = ROOT / rel
+        if path.is_symlink() or not path.is_file():
+            continue
+        if run(["git", "cat-file", "-e", f"HEAD:{rel}"]).returncode != 0:
+            continue   # not tracked: the stash and the merge leave it alone already
+        if run(["git", "diff", "--quiet", "HEAD", "--", rel]).returncode != 1:
+            continue   # same as HEAD (or git could not tell): nothing of this machine's to keep
+        try:
+            data = path.read_bytes()
+        except OSError:
+            continue
+        saved[rel] = data
+        if run(["git", "checkout", "HEAD", "--", rel]).returncode != 0:
+            log(f"Could not set {rel} aside; it goes into the stash as before.")
+            _write_runtime_file(rel, data)
+            saved.pop(rel)
+    return saved
+
+
+def _write_runtime_file(rel, data):
+    path = ROOT / rel
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)   # git drops a folder the merge left empty
+        path.write_bytes(data)
+        return True
+    except OSError as e:
+        log(f"Could not write {rel} back: {e}")
+        return False
+
+
+def put_back_runtime_state(saved):
+    """Write the bytes set_aside_runtime_state kept back to disk, whether the file is still tracked or not."""
+    for rel, data in (saved or {}).items():
+        if (run(["git", "ls-files", "-u", "--", rel]).stdout or "").strip():
+            log(f"{rel} is in a git conflict; not overwritten.")
+            continue
+        _write_runtime_file(rel, data)
+
+
 def drop_update_stash(stash_oid, restored):
     """Delete only a successfully applied backup, if it is still the top stash."""
     if not restored or _stash_head() != stash_oid:
@@ -295,8 +413,30 @@ def drop_update_stash(stash_oid, restored):
 
 
 def release_source():
-    """The same official release branch that /version checks in main.py."""
-    return "https://github.com/blogminhquy/javis-os.git", "main"
+    """The same official release branch that /version checks in main.py.
+
+    git.javisos.com (0.685.0) serves the branch from GitHub, GitLab or the Cloudflare R2 copy, whichever answers, so
+    updates keep working when one provider is down or locks the account."""
+    return "https://git.javisos.com/javis-os.git", "main"
+
+
+def _switch_to_rebuilt_history(branch):
+    """Move onto a release branch whose history was rebuilt, when nothing local would be lost.
+
+    The release history moved once (0.685.0: from GitHub to git.javisos.com, rebuilt from 0.671.4), so a plain merge
+    refuses it as unrelated. When this checkout's tree is exactly the tree of one commit in the new history, the
+    checkout holds no local commit the release lacks, and switching the branch to the release loses nothing. The old
+    commits stay in the reflog, so the automatic rollback still finds them. Return the git result, or None when the
+    trees do not match (local commits, or a release older than the new history) and the merge error stands.
+    """
+    tree = run(["git", "rev-parse", "HEAD^{tree}"])
+    trees = run(["git", "log", "--format=%T", "FETCH_HEAD"])
+    if not branch or tree.returncode != 0 or trees.returncode != 0:
+        return None
+    if (tree.stdout or "").strip() not in (trees.stdout or "").split():
+        return None
+    # checkout (not reset --hard): it refuses to overwrite an untracked file the release adds.
+    return run(["git", "checkout", "-B", branch, "FETCH_HEAD"])
 
 
 def _clean_tracked_tree():
@@ -333,6 +473,12 @@ def merge_release():
     if fetched.returncode != 0:
         return fetched, True
     merged = run(["git", "merge", "--no-edit", "FETCH_HEAD"])
+    if merged.returncode != 0 and "unrelated histories" in ((merged.stderr or "") + (merged.stdout or "")).lower():
+        switched = _switch_to_rebuilt_history((current_branch.stdout or "").strip())
+        if switched is not None:
+            if switched.returncode != 0:
+                return switched, _head_hien_tai() == before and _clean_tracked_tree()
+            merged = switched
     if merged.returncode == 0:
         if _clean_tracked_tree():
             return merged, True
@@ -392,16 +538,25 @@ def chan_doan_pull_hong(loi: str, nhanh: str = "", theo_doi: str = "",
                     "Các commit riêng vẫn ở nhánh hiện tại; xem update.log để xử lý bằng tay.",
                     "The release branch history and the current branch have diverged, so Git could not "
                     "merge. Your commits are still on the current branch; see update.log to fix it by hand.")
+    if "unrelated histories" in thap:
+        return _chu("Nhánh phát hành đã chuyển sang lịch sử git mới (git.javisos.com) và máy này có commit riêng "
+                    "hoặc đang ở bản cũ hơn 0.671.4, nên updater không tự chuyển. Commit riêng giữ nguyên. Chuyển "
+                    f"bằng tay: git fetch {remote} {branch}, rồi git rebase --onto FETCH_HEAD <commit gốc> nếu có "
+                    "commit riêng, hoặc git checkout -B main FETCH_HEAD nếu không có.",
+                    "The release branch moved to a new git history (git.javisos.com) and this machine has its own "
+                    "commits or runs a release older than 0.671.4, so the updater does not switch by itself. Your "
+                    f"commits are kept. Switch by hand: git fetch {remote} {branch}, then git rebase --onto FETCH_HEAD "
+                    "<base commit> if you have your own commits, or git checkout -B main FETCH_HEAD if not.")
     if "you are not currently on a branch" in thap or nhanh == "HEAD":
         return _chu("Máy đang ở trạng thái detached HEAD; hãy chọn một nhánh trước khi cập nhật.",
                     "This machine is on a detached HEAD; check out a branch before updating.")
     if "authentication" in thap or "permission denied" in thap or "403" in thap:
-        return _chu("GitHub từ chối quyền truy cập. Kiểm tra lại thông tin đăng nhập git của máy.",
-                    "GitHub denied access. Check this machine's git credentials.")
+        return _chu("Nguồn phát hành từ chối quyền truy cập. Kiểm tra lại thông tin đăng nhập git của máy.",
+                    "The release source denied access. Check this machine's git credentials.")
     if ("could not resolve host" in thap or "unable to access" in thap
             or "connection" in thap or "timed out" in thap):
-        return _chu("Không nối được tới GitHub. Kiểm tra mạng rồi bấm cập nhật lại.",
-                    "Could not reach GitHub. Check the network, then press update again.")
+        return _chu("Không nối được tới nguồn phát hành. Kiểm tra mạng rồi bấm cập nhật lại.",
+                    "Could not reach the release source. Check the network, then press update again.")
     if "local changes" in thap or "would be overwritten" in thap:
         return _chu("Có file cục bộ chặn bản phát hành. Kiểm tra git status, cất hoặc đổi tên "
                     "file đó rồi cập nhật lại; bản sao sửa đổi đã cất vẫn ở git stash.",
@@ -417,7 +572,10 @@ def pip_install():
     Javis) là một trong hai đường dẫn thẳng tới cảnh "cập nhật xong máy chết hẳn": server mới
     thiếu thư viện nên không lên, rồi đường lùi cũng chạy pip và cũng hỏng y hệt. Nuốt mã lỗi
     thì cả hai lần đều im lặng, và người dùng chỉ nhận được một câu chung chung."""
-    r = run([venv_python(), "-m", "pip", "install", "-r", "requirements.txt", "-q"])
+    # --prefer-binary: a package that drops its wheel for this machine (cryptography has none for 32-bit or ARM64
+    # Windows since 49 and 47) resolves to its newest release that still has one, instead of a source build that a
+    # PC without compilers cannot finish (customer report, 30/11/2026).
+    r = run([venv_python(), "-m", "pip", "install", "-r", "requirements.txt", "-q", "--prefer-binary"])
     if r.returncode != 0:
         log(f"pip LỖI (rc={r.returncode}). Server sắp tới nhiều khả năng KHÔNG lên được.")
     return r
@@ -446,6 +604,113 @@ def poll_health(port, timeout_s=90):
             pass
         time.sleep(3)
     return False
+
+
+# ─── Why the new version did not start ───
+# 27/11/2026: 0.646.0 died at startup on Python 3.15 (a TypeError in accept_guard). The updater rolled back, the old
+# server's start rotated or appended its log over the failed one, and the screen said only "the new version failed".
+# Nobody could tell why until someone ran the new version by hand. Now the failed start's own output is read BEFORE
+# rolling back: its last lines go into update.log and its error line onto the screen.
+LOG_TAIL_LINES = 40
+_LOG_READ_MAX = 256 * 1024
+_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+def _server_log_files():
+    """Where the server writes its output: start-javis.vbs, install.sh and javis-autostart.sh use server/javis.log,
+    a nohup restart from here uses the state folder's javis.log (often the same file)."""
+    out, seen = [], set()
+    for p in (ROOT / "server" / "javis.log", us.STATE_DIR / "javis.log"):
+        try:
+            key = os.path.normcase(str(p.resolve()))
+        except OSError:
+            key = str(p)
+        if key not in seen:
+            seen.add(key)
+            out.append(p)
+    return out
+
+
+def mark_server_logs():
+    """Remember where each server log ends right now, so the next start's lines can be told from older ones."""
+    files = {}
+    for p in _server_log_files():
+        try:
+            st = p.stat()
+            files[str(p)] = (st.st_size, st.st_ino)
+        except OSError:
+            files[str(p)] = (0, None)
+    return {"files": files, "since": time.time()}
+
+
+def _read_new_log(mark):
+    """Text written to the server logs since `mark`. A file that was rotated or rewritten (start-javis.vbs moves
+    javis.log aside and starts a new one) is read from its beginning."""
+    parts = []
+    for path, (size, ino) in mark.get("files", {}).items():
+        try:
+            st = os.stat(path)
+            start = size if (st.st_ino == ino and st.st_size >= size) else 0
+            start = max(start, st.st_size - _LOG_READ_MAX)
+            with open(path, "rb") as f:
+                f.seek(start)
+                text = f.read().decode("utf-8", "replace")
+        except OSError:
+            continue
+        if text.strip():
+            parts.append(text)
+    return "\n".join(parts)
+
+
+def _read_journal(since):
+    """A systemd service logs to the journal, not to a file."""
+    name = systemd_service_name()
+    for scope in ([], ["--user"]):
+        try:
+            r = subprocess.run(["journalctl", *scope, "-u", name, "--since", f"@{int(since)}", "--no-pager",
+                                "-o", "cat", "-n", "400"], capture_output=True, text=True, timeout=20,
+                               creationflags=_CAM)
+        except Exception:  # noqa: BLE001 - no journalctl, no journal: nothing to show
+            continue
+        if r.returncode == 0 and (r.stdout or "").strip():
+            return r.stdout
+    return ""
+
+
+def startup_error(text):
+    """The one line that says why a start failed: the exception line of the last traceback, else the last line that
+    reports an error (uvicorn's "ERROR: [Errno 98] ..."). Empty when the output says nothing of the sort."""
+    lines = [_ANSI.sub("", x).rstrip() for x in (text or "").splitlines()]
+    last_tb = max((i for i, x in enumerate(lines) if "Traceback (most recent call last)" in x), default=-1)
+    if last_tb >= 0:
+        for x in lines[last_tb + 1:]:
+            body = re.sub(r"^(ERROR|CRITICAL):\s*", "", x)
+            if body and not body[0].isspace() and not body.startswith("Traceback"):
+                if re.match(r"[A-Za-z_][\w.]*(:|$)", body):
+                    return body.strip()[:300]
+    for x in reversed(lines):
+        if re.search(r"\b(ERROR|CRITICAL|Error|Exception)\b", x) and x.strip():
+            return x.strip()[:300]
+    return ""
+
+
+def record_startup_failure(mode, mark):
+    """Save the failed start's output to update.log and return its error line (empty when nothing was found)."""
+    text = _read_new_log(mark)
+    if mode in ("systemd", "systemd-signal"):
+        text = "\n".join(t for t in (text, _read_journal(mark.get("since", time.time()))) if t.strip())
+    tail = [x.rstrip() for x in text.splitlines() if x.strip()][-LOG_TAIL_LINES:]
+    if not tail:
+        log(_chu("Bản mới không ghi gì ra log lúc khởi động.", "The new version wrote nothing to its log while starting."))
+        return ""
+    log(_chu(f"Log của bản mới lúc khởi động ({len(tail)} dòng cuối):",
+             f"The new version's log while starting (last {len(tail)} lines):"))
+    for x in tail:
+        log("  | " + _ANSI.sub("", x)[:500])
+    cause = startup_error(text)
+    if cause:
+        log(_chu("Lỗi khởi động: ", "Startup error: ") + cause)
+    return cause
 
 
 def _systemd_worker_command(a, service_name, user=False):
@@ -563,7 +828,7 @@ def main():
 
     target = a.target or None
     us.write_state({"phase": "preparing", "started_at": _now(), "finished_at": None,
-                    "result": None, "error": None, "old_sha": a.old_sha,
+                    "result": None, "error": None, "cause": None, "old_sha": a.old_sha,
                     "old_version": a.old_version, "target_version": target, "stashed": False})
 
     log(f"Chế độ restart: {mode}")
@@ -573,9 +838,11 @@ def main():
     time.sleep(2)
 
     us.write_state({"phase": "pulling"})
+    runtime_saved = set_aside_runtime_state()
     stash_oid, stash_error = stash_local_changes()
     if stash_error:
         log(stash_error)
+        put_back_runtime_state(runtime_saved)
         start_server(mode, a.port)
         them = "" if poll_health(a.port, 60) else _chu(" Server cũ chưa lên lại.",
                                                         " The old server has not come back up.")
@@ -600,6 +867,7 @@ def main():
                          "trước khi khởi động lại.",
                          "Could not confirm the Git tree is safe. Check git status and update.log "
                          "before restarting."))
+            put_back_runtime_state(runtime_saved)
             us.write_state({"phase": "error", "result": "pull_failed", "error": note,
                             "finished_at": _now()})
             return 1
@@ -616,6 +884,7 @@ def main():
                                   f"trong git stash: {restore_error}",
                                   f" Could not restore your changes; the copy {stash_oid[:12]} is still "
                                   f"in git stash: {restore_error}")
+        put_back_runtime_state(runtime_saved)
         # Merge đã hủy hoặc fetch thất bại; xác nhận server cũ thật sự lên lại.
         start_server(mode, a.port)
         them = "" if poll_health(a.port, 60) else _chu(
@@ -643,6 +912,7 @@ def main():
                               f"Local changes could not be restored on the new version; the copy "
                               f"{stash_oid[:12]} is still in git stash: {restore_error}")
             log(stash_note)
+    put_back_runtime_state(runtime_saved)
 
     us.write_state({"phase": "installing"})
     log("Cài thư viện…")
@@ -650,6 +920,7 @@ def main():
 
     us.write_state({"phase": "restarting"})
     log("Khởi động bản mới…")
+    log_mark = mark_server_logs()
     start_server(mode, a.port)
 
     us.write_state({"phase": "health_check"})
@@ -689,11 +960,14 @@ def main():
         return 1
 
     # need_rollback
+    # Read the failed start's output now: the old version's start below rotates or appends to the same log.
+    cause = record_startup_failure(mode, log_mark)
     log("Bản mới KHÔNG lên được → tự lùi về bản cũ…")
-    us.write_state({"phase": "rolling_back"})
+    us.write_state({"phase": "rolling_back", "cause": cause or None})
     if not a.old_sha:
         us.write_state({"phase": "error", "result": "rollback_failed",
-                        "error": _chu("Không có commit cũ để lùi. ", "There is no old commit to roll back to. ")
+                        "error": (_chu(f"Bản mới lỗi ({cause}). ", f"The new version failed ({cause}). ") if cause else "")
+                                 + _chu("Không có commit cũ để lùi. ", "There is no old commit to roll back to. ")
                                  + (_chu(f"Bản sao sửa đổi {stash_oid[:12]} vẫn trong git stash.",
                                          f"The copy of your changes {stash_oid[:12]} is still in git stash.")
                                     if stash_oid else ""), "finished_at": _now()})
@@ -731,6 +1005,7 @@ def main():
         else:
             stash_note = _chu(f"Bản sao sửa đổi {stash_oid[:12]} vẫn trong git stash.",
                               f"The copy of your changes {stash_oid[:12]} is still in git stash.")
+    put_back_runtime_state(runtime_saved)
 
     if pip_install().returncode != 0:
         hong.append(_chu("cài lại thư viện cho bản cũ thất bại - kiểm tra mạng rồi chạy lại: "
@@ -756,8 +1031,11 @@ def main():
                             "finished_at": _now()})
             return 1
         us.write_state({"phase": "done", "result": "rolled_back",
-                        "error": _chu("Bản mới lỗi, đã tự quay về bản cũ.",
-                                      "The new version failed, so Friday rolled back to the old one."),
+                        "error": (_chu(f"Bản mới không khởi động được ({cause}), đã tự quay về bản cũ.",
+                                       f"The new version did not start ({cause}), so Friday rolled back to the old one.")
+                                  if cause else
+                                  _chu("Bản mới lỗi, đã tự quay về bản cũ.",
+                                       "The new version failed, so Friday rolled back to the old one.")),
                         "finished_at": _now()})
         return 0
 
@@ -769,8 +1047,11 @@ def main():
     if stash_note:
         hong.append(stash_note)
     us.write_state({"phase": "error", "result": "rollback_failed",
-                    "error": (_chu("Bản mới lỗi và bản cũ cũng chưa lên. ",
-                                   "The new version failed and the old one has not come up either. ")
+                    "error": ((_chu(f"Bản mới lỗi ({cause}) và bản cũ cũng chưa lên. ",
+                                    f"The new version failed ({cause}) and the old one has not come up either. ")
+                               if cause else
+                               _chu("Bản mới lỗi và bản cũ cũng chưa lên. ",
+                                    "The new version failed and the old one has not come up either. "))
                               + ("; ".join(hong) if hong else
                                  _chu("Mã nguồn đã lùi đúng và thư viện cài xong, nhưng server vẫn "
                                       "không lên - nhiều khả năng cổng đang bị tiến trình khác giữ.",

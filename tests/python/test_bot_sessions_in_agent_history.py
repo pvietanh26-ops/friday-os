@@ -98,12 +98,34 @@ check("Agent không có bot nào thì không thêm kênh bot nào (chỉ kênh a
       main._agent_history_channels("brain", "agent:khong-ai-dung") == [f"{c}@khong-ai-dung" for c in main.OWNER_TURN_CHANNELS])
 check("kênh không phải agent: thì không gộp gì", main._agent_history_channels("brain", "workflow:viet-bai") == []
       and main._agent_history_channels("brain", "") == [] and main._agent_history_channels("brain", None) == [])
-b3, err3 = chatbot_store.create_bot({"name": "Bot Brain Riêng", "agent_slug": "lan", "brain": "brain-rieng"})
+# A REAL second brain folder: a name that is no folder runs (and stores its chats) in the default brain, see below.
+BRAIN_RIENG = tempfile.mkdtemp(prefix="brain-rieng-")
+b3, err3 = chatbot_store.create_bot({"name": "Bot Brain Riêng", "agent_slug": "lan", "brain": BRAIN_RIENG})
 check("(chuẩn bị) một bot cùng Agent nhưng ở brain RIÊNG", b3 and not err3, err3)
 k2 = main._agent_history_channels("brain", "agent:lan")
 check("bot ở brain khác thì không lẫn vào lịch sử của brain đang mở", bots_of(k2) == ["bot:" + slug1], k2)
-k3 = main._agent_history_channels("brain-rieng", "agent:lan")
+k3 = main._agent_history_channels(BRAIN_RIENG, "agent:lan")
 check("và lịch sử của brain riêng có kênh bot của nó", "bot:" + chatbot_store.get_bot(b3)["slug"] in k3, k3)
+
+# 2026-11-20 (owner: Telegram chats of a bot missing from its agent's history): a bot is matched by the brain its
+# chats are STORED under (`_brain_key`, what `_tg_answer` writes), not by the raw string in its record. Each of these
+# is the default brain spelled another way, so its chats sit in the default brain and must show there.
+DEF = str(main._default_brain_dir())
+lech = {}
+for ten, br in (("Bot Duong Dan", DEF), ("Bot Gach Cuoi", DEF.rstrip("/") + "/"),
+                ("Bot Duong Cu", "/khong-con/thu-muc-brain-cu")):
+    bx, ex = chatbot_store.create_bot({"name": ten, "agent_slug": "lan", "brain": br})
+    lech[ten] = "bot:" + chatbot_store.get_bot(bx)["slug"]
+k4 = main._agent_history_channels("brain", "agent:lan")
+for ten, kenh in lech.items():
+    check(f"bot lưu brain mặc định bằng cách viết khác ({ten}) vẫn vào lịch sử Agent", kenh in k4, k4)
+check("brain riêng THẬT vẫn không lẫn vào", "bot:" + chatbot_store.get_bot(b3)["slug"] not in k4, k4)
+import unicodedata  # noqa: E402
+bn, en = chatbot_store.create_bot({"name": "Bot Vu", "agent_slug": unicodedata.normalize("NFD", "javis-vũ"),
+                                    "brain": "brain"})
+kn = main._agent_history_channels("brain", "agent:" + unicodedata.normalize("NFC", "javis-vũ"))
+check("tên Agent có dấu: NFD (tên file macOS) và NFC vẫn khớp", bn and "bot:" + chatbot_store.get_bot(bn)["slug"] in kn,
+      (en, kn))
 
 # 5. Endpoint: gộp phiên bot là OPT-IN. Lúc trang Cộng sự chọn "phiên gần nhất để mở tiếp" (limit=1) mà lẫn phiên
 #    của khách vào thì tin chủ gõ sẽ rơi vào cuộc chat của khách.
@@ -130,8 +152,13 @@ check("tìm bots=1: gộp phiên bot", {x["session_id"] for x in r} == {own2, bo
 js = (ROOT / "dashboard" / "sessions-ui.js").read_text(encoding="utf-8")
 check("giao diện: phiên bot trong lịch sử Agent mang nhãn sess.bot_badge",
       'window.t("sess.bot_badge")' in js and 'indexOf("bot:") === 0' in js)
+# 2026-11-30: one helper (chanQuery) builds the channel part for the list, the search and the project counts of the
+# history column, so the three never disagree on which chats an Agent's history holds.
+_chan = js[js.index("function chanQuery()"):]
+_chan = _chan[:_chan.index("\n  }\n")]
 check("giao diện: chỉ cột lịch sử và ô tìm của Agent xin gộp phiên bot (bots=1)",
-      js.count('"&bots=1"') == 2 and 'indexOf("agent:") === 0' in js)
+      js.count('"&bots=1"') == 1 and '"&bots=1"' in _chan and 'indexOf("agent:") === 0' in _chan
+      and js.count("chanQuery()") == 5)   # the definition, the list, the search, /projects, the chip's fallback load
 ws = (ROOT / "dashboard" / "workspace.js").read_text(encoding="utf-8")
 check("trang Cộng sự chọn phiên để mở tiếp KHÔNG xin gộp phiên bot", "&limit=1" in ws and "bots=" not in ws)
 import json  # noqa: E402

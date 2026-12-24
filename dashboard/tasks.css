@@ -7,7 +7,6 @@
 .nv-root .c-all { color: #14b8a6; } .nv-root .c-today { color: #e3a008; } .nv-root .c-week { color: #8b5cf6; }
 .nv-root .c-rep { color: #0ea5e9; } .nv-root .c-err { color: var(--nv-ask); } .nv-root .c-done { color: var(--text3); } .nv-root .c-log { color: var(--text3); }
 .nv-root .agent-avatar .aa-eyes { animation: none !important; }   /* small avatars stand still (owner, 30/10) */
-.cview.cview-nv .cview-head { display: none; }
 /* 0.429.0: a chatbot that owns jobs but whose assistant is not in this brain: its icon in a round chip */
 .nv-botav { display: inline-grid; place-items: center; flex: none; border-radius: 50%; background: var(--surface-3); color: var(--text2, var(--text)); }
 .nv-root .nv-botav .ic { width: 62%; height: 62%; }
@@ -153,6 +152,8 @@
 .nv-sec2 { border-top: 1px solid var(--hairline); padding-top: 14px; display: flex; flex-direction: column; gap: 8px; }
 .nv-cap { font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text3); }
 .nv-res { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.nv-left { margin: 0; padding-left: 1.2em; line-height: 1.5; overflow-wrap: anywhere; }
+.nv-left li + li { margin-top: 4px; }
 .nv-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .nv-acts.end { justify-content: flex-end; }
 .nv-kv { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }

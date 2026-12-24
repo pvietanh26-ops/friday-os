@@ -33,6 +33,7 @@ from typing import Any, Dict, List, Optional
 
 import fastyaml
 import main_prompt_rendering
+from private_files import staged_bytes
 import yaml
 
 _LOCK = threading.RLock()
@@ -197,10 +198,11 @@ def set_learning(mem_dir: Path, on: bool) -> bool:
     return bool(on)
 
 
-LEARNING_OFF_NOTE = ("\n\n# === GHI NHỚ MỚI ĐANG TẮT ===\n"
-                     "Người dùng đã tắt việc lưu ghi nhớ mới cho brain này. Vẫn dùng bộ nhớ đã có, nhưng KHÔNG tạo hay "
-                     "sửa file trong memory/ và không thêm dòng vào MEMORY.md. Nếu người dùng nhờ nhớ điều gì, nói rõ "
-                     "việc ghi nhớ đang tắt và chỉ chỗ bật lại (Javis Core > Trí nhớ).")
+LEARNING_OFF_NOTE = ("\n\n# === GHI NHỚ MỚI ĐANG TẮT (saving new memories is OFF) ===\n"
+                     "The user has turned off saving new memories for this brain. Keep using the memory that exists, "
+                     "but do NOT create or edit files in memory/ and do not add lines to MEMORY.md. If the user asks "
+                     "you to remember something, say clearly that saving memories is off and where to turn it back on "
+                     "(Javis Core, its memory section).")
 
 
 # ── list / edit / forget ──────────────────────────────────────────────────────
@@ -328,9 +330,8 @@ def write_profile(text: str) -> str:
     text = str(text or "").strip()[:PROFILE_MAX]
     p = _profile_path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(p.name + ".tmp")
-    tmp.write_text(text + ("\n" if text else ""), encoding="utf-8")
-    tmp.replace(p)
+    with staged_bytes(p, (text + ("\n" if text else "")).encode("utf-8")) as tmp:
+        tmp.replace(p)
     return text
 
 
@@ -395,6 +396,29 @@ def background_writer(root, mode: str = "full"):
         yield
     finally:
         span[2] = time.time()
+
+
+def background_active(root) -> bool:
+    """Background work (loop, reminder, Kanban job) is running in brain `root` right now. luot_dang_chay asks before it
+    guesses which chat a tool call without a turn came from: during such work the call may be that work's own."""
+    if not root:
+        return False
+    key = _brain_key(root)
+    with _LOCK:
+        return any(not end and (key == k or key.startswith(k.rstrip(os.sep) + os.sep))
+                   for k, _start, end in _WRITER_SPANS)
+
+
+def background_at(root, ts: float, slack: float = 2.0) -> bool:
+    """A background writer of brain `root` was running at time `ts` (change_receipt: a schedule or file that appeared
+    then may be that work's, not the chat turn's)."""
+    if not root:
+        return False
+    try:
+        ts = float(ts)
+    except (TypeError, ValueError):
+        return False
+    return any(start - slack <= ts <= end + slack for start, end in _writer_spans(root, ts - slack))
 
 
 def _writer_spans(mem_dir, since: float) -> List[tuple]:

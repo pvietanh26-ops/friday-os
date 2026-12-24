@@ -188,6 +188,15 @@ check("anh noi bo: bam la XEM phong to, khong tai ve",
   has(h, 'class="jv-img-link"') && !has(h, "dl=1") && !has(h, 'class="jv-fdownload"'));
 h = mdToHtml("[video](attachments/demo.mp4)");
 check("video noi bo: bam la tai ve", has(h, 'class="jv-fdownload"') && has(h, "download"));
+// #2241: a video in the brain also plays in place, its download link kept; only metadata loads before Play.
+check("brain video: an inline player", has(h, '<video class="jv-video" controls playsinline preload="metadata" src="') &&
+  /<video [^>]*src="[^"]*demo\.mp4[^"]*"/.test(h) && !/<video [^>]*src="[^"]*dl=1/.test(h));
+["webm", "mov", "m4v", "MP4"].forEach(function (ext) {
+  check("brain video ." + ext + ": a player", has(mdToHtml("[v](clips/a." + ext + ")"), "<video "));
+});
+check("brain audio: still an audio player, no video", has(mdToHtml("[nghe](notes/a.mp3)"), "<audio ") && !has(mdToHtml("[nghe](notes/a.mp3)"), "<video"));
+check("web video URL: a link only, no player", !has(mdToHtml("[v](https://example.com/a.mp4)"), "<video"));
+check("other download file: no player", !has(mdToHtml("[v](clips/a.mkv)"), "<video") && !has(mdToHtml("[d](docs/a.pdf)"), "<video"));
 h = mdToHtml("[note](notes/ke-hoach.md)");
 check("note md: van mo editor noi bo", has(h, 'class="jv-floc"') && !has(h, "jv-fdownload"));
 h = mdToHtml("[website](https://example.com/demo.html)");
@@ -271,6 +280,32 @@ check("copy giữa stream bỏ metadata chưa đóng",
   check("stray sentinels in the source are dropped", x.indexOf(O) === -1 && x.indexOf(C) === -1);
   check("real placeholders still resolve", has(mdToHtml("a `b` [c](https://d.com)\n\n| x |\n|---|\n| `y` |"), "<code>b</code>"));
   check("no placeholder is left in the output", !/[]/.test(mdToHtml("# T\n\n- `a`\n- [b](https://c.com)\n\n```js\n1\n```")));
+})();
+
+// ---- Cong thuc toan (KaTeX). Duoi node khong co window.katex: ra span du phong giu TeX ----
+(function () {
+  let m = mdToHtml(String.raw`Nghiem $x = \frac{-b}{2a}$ nhe`);
+  check("math inline: span jv-math", has(m, 'class="jv-math"') && has(m, String.raw`data-tex="x = \frac{-b}{2a}"`));
+  m = mdToHtml("Cong thuc:\n\n$$\na^2 + b^2 = c^2\n$$\n\nHet.");
+  check("math block: div jv-math-d", has(m, "jv-math-d") && has(m, 'data-tex="a^2 + b^2 = c^2"'));
+  check("math block: khong boc trong p", !has(m, "<p><div"));
+  m = mdToHtml("Gia $5 va $10 thoi");
+  check("math: tien do la khong thanh cong thuc", !has(m, "jv-math"));
+  m = mdToHtml("Chay `echo $HOME$` di");
+  check("math: trong inline code giu nguyen", !has(m, "jv-math"));
+  m = mdToHtml(String.raw`\(x^2\) va \[y^3\]`);
+  check("math: \\( \\) and \\[ \\]", has(m, 'data-tex="x^2"') && has(m, 'data-tex="y^3"'));
+  m = mdToHtml("$<img src=x onerror=alert(1)>$");
+  check("math: TeX bi escape", !has(m, "<img"));
+  m = mdToHtml("$x^2$", null, { trinhSua: true });
+  check("math: trinh sua giu nguyen van", !has(m, "jv-math") && has(m, "$x^2$"));
+  m = mdToHtml("**dam** $a_1 + a_2$ *nghieng*");
+  check("math: dau _ trong cong thuc khong thanh nghieng", has(m, 'data-tex="a_1 + a_2"') && has(m, "<strong>dam</strong>"));
+  // The CDN code runs with full rights in the dashboard: both files must be pinned by hash (SRI).
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "..", "dashboard", "chat-render.js"), "utf8");
+  check("math: KaTeX js and css pinned by SRI hash",
+    /css\.integrity = KX_SRI\.css/.test(src) && /s\.integrity = KX_SRI\.js/.test(src)
+    && (src.match(/sha384-[A-Za-z0-9+\/=]{64}/g) || []).length === 2);
 })();
 
 if (fails.length) {

@@ -1,7 +1,7 @@
 """GitHub connection and the repos a brain works on (spec docs/dev/2026-10-github-trong-chat-spec.md, phase G1).
 
 What lives here:
-  1. The ONE GitHub connection of this Javis (section 5.1). It is built into the core: the Connections page always
+  1. The ONE GitHub connection of this Javis (section 5.1). It is built into the core: the Apps page always
      shows it, no Store pack, no MCP. The token is stored encrypted (`secrets_store`), or the connection points at the
      brain-backup token (`settings.backup.token`) after a check, so a person who already set up backup has nothing to
      paste twice. One connection per install rather than per brain: the backup token is per install too, and a second
@@ -45,11 +45,12 @@ Stdlib plus httpx (through github_api), no FastAPI, no main import.
 from __future__ import annotations
 
 import base64
-import json
+import json_store
 import os
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -78,7 +79,16 @@ REPO_CACHE_S = 60.0
 
 
 class RepoError(Exception):
-    """A failure worth showing as is (already localized)."""
+    """A failure worth showing as is (already localized).
+
+    `code` names a failure the dashboard answers itself instead of only printing the sentence ("work_at_risk": it asks
+    whether to detach anyway); `data` carries what it needs for that. Both go out next to `error` (routes/github.py).
+    """
+
+    def __init__(self, msg: str = "", code: str = "", data: Optional[Dict[str, Any]] = None):
+        super().__init__(msg)
+        self.code = code
+        self.data = dict(data or {})
 
 
 def _c(vi: str, en: str) -> str:
@@ -107,6 +117,43 @@ def _write_conn(conn: Dict[str, Any]) -> None:
     empty = {"source": "", "token": "", "refresh_token": "", "expires_at": 0, "login": "", "user_id": 0, "missing": [],
              "connected_at": 0}
     _settings().update_settings({"github": {**empty, **(conn or {})}})
+
+
+_SOURCE_NAMES = {"own": "token", "app": "sign-in", "backup": "backup token"}
+
+
+def _conn_label(conn: Dict[str, Any]) -> str:
+    login = str(conn.get("login") or "").strip()
+    src = str(conn.get("source") or "")
+    return f"@{login or '?'} ({_SOURCE_NAMES.get(src, src or '?')})"
+
+
+def _log_conn_change(before: Dict[str, Any], after: Dict[str, Any], who: Optional[Dict[str, str]]) -> None:
+    """One line in the security log when the connection is made, swapped for another account or removed.
+
+    Owner incident 2026-11-22: GitHub was found signed out after a stranger took over the Javis account, and nothing
+    told who did it. `who` is {ip, ua, user} of the request (routes/github.py); a call from code has none and is
+    marked "internal". Reconnecting the same account and a token renewal are not changes and write nothing. Never
+    records the token."""
+    had = bool(before.get("source"))
+    has = bool(after.get("source"))
+    if had and has:
+        if (before.get("login"), before.get("source")) == (after.get("login"), after.get("source")):
+            return
+        event, detail = "github_changed", f"{_conn_label(after)}, was {_conn_label(before)}"
+    elif has:
+        event, detail = "github_connected", _conn_label(after)
+    elif had:
+        event, detail = "github_disconnected", _conn_label(before)
+    else:
+        return
+    who = who or {}
+    try:
+        import security_log
+        security_log.record(event, ip=who.get("ip", ""), ua=who.get("ua", ""), user=who.get("user", ""),
+                            detail=detail, source="" if who else "internal")
+    except Exception as e:  # noqa: BLE001 - the log must never undo a connect or disconnect the person asked for
+        print(f"[github] security log: {type(e).__name__}: {e}", file=sys.stderr)
 
 
 def backup_token() -> str:
@@ -195,29 +242,36 @@ def _is_classic(tok: str) -> bool:
     return not (tok or "").startswith(_NON_CLASSIC_PREFIXES)
 
 
-def connect(tok: str) -> Dict[str, Any]:
+def _replace_conn(conn: Dict[str, Any], who: Optional[Dict[str, str]]) -> None:
+    """A connect or disconnect the person asked for: store it, and log it when the account changes."""
+    before = _read_conn()
+    _write_conn(conn)
+    _log_conn_change(before, conn, who)
+
+
+def connect(tok: str, who: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     tok = (tok or "").strip()
     info = _check_token(tok)
-    _write_conn({"source": "own", "token": tok, "login": info["login"], "user_id": info["id"],
-                 "missing": info["missing"], "connected_at": _now()})
+    _replace_conn({"source": "own", "token": tok, "login": info["login"], "user_id": info["id"],
+                   "missing": info["missing"], "connected_at": _now()}, who)
     _REPO_CACHE.update(at=0.0, items=[])
     return status()
 
 
-def connect_app(fields: Dict[str, Any]) -> Dict[str, Any]:
+def connect_app(fields: Dict[str, Any], who: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """Store the token "Sign in with GitHub" just received (github_oauth.poll). Checked like a pasted token."""
     tok = str((fields or {}).get("access_token") or "").strip()
     info = _check_token(tok, app=True)
-    _write_conn({"source": "app", "token": tok, "refresh_token": str(fields.get("refresh_token") or ""),
-                 "expires_at": float(fields.get("expires_at") or 0), "login": info["login"], "user_id": info["id"],
-                 "missing": info["missing"], "connected_at": _now()})
+    _replace_conn({"source": "app", "token": tok, "refresh_token": str(fields.get("refresh_token") or ""),
+                   "expires_at": float(fields.get("expires_at") or 0), "login": info["login"], "user_id": info["id"],
+                   "missing": info["missing"], "connected_at": _now()}, who)
     _REPO_CACHE.update(at=0.0, items=[])
     _INSTALL_CACHE.update(at=0.0, n=-1)
     return status()
 
 
 # How many accounts the Javis app is installed on, as the signed-in person sees it. Zero means signed in but no repo
-# picked yet, the one step people miss. Cached briefly: the Connections page reads status on every visit.
+# picked yet, the one step people miss. Cached briefly: the Apps page reads status on every visit.
 _INSTALL_CACHE: Dict[str, Any] = {"at": 0.0, "n": -1}
 INSTALL_CACHE_S = 30.0
 
@@ -231,26 +285,26 @@ def _installs(tok: str) -> int:
         n = int((d or {}).get("total_count") or 0) if isinstance(d, dict) else 0
     except GitHubError:
         # unknown: say nothing rather than nag. 0.444.4: remembered too, so a GitHub outage or a dead network does
-        # not cost a fresh request (and its timeout) on every Connections visit.
+        # not cost a fresh request (and its timeout) on every Apps page visit.
         _INSTALL_CACHE.update(at=now, n=-1)
         return -1
     _INSTALL_CACHE.update(at=now, n=n)
     return n
 
 
-def connect_backup() -> Dict[str, Any]:
+def connect_backup(who: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     tok = backup_token()
     if not tok:
         raise RepoError(_c("Chưa có token sao lưu brain để dùng chung.", "There is no brain-backup token to reuse."))
     info = _check_token(tok)
-    _write_conn({"source": "backup", "login": info["login"], "user_id": info["id"], "missing": info["missing"],
-                 "connected_at": _now()})
+    _replace_conn({"source": "backup", "login": info["login"], "user_id": info["id"], "missing": info["missing"],
+                   "connected_at": _now()}, who)
     _REPO_CACHE.update(at=0.0, items=[])
     return status()
 
 
-def disconnect() -> Dict[str, Any]:
-    _write_conn({})
+def disconnect(who: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    _replace_conn({}, who)
     _REPO_CACHE.update(at=0.0, items=[])
     _INSTALL_CACHE.update(at=0.0, n=-1)
     return status()
@@ -283,8 +337,8 @@ def _oauth_install_url() -> str:
 def client() -> GitHub:
     tok = token()
     if not tok:
-        raise RepoError(_c("Chưa kết nối GitHub. Vào trang Kết nối để kết nối.",
-                           "GitHub is not connected. Connect it on the Connections page."))
+        raise RepoError(_c("Chưa kết nối GitHub. Vào trang Ứng dụng để kết nối.",
+                           "GitHub is not connected. Connect it on the Apps page."))
     return GitHub(tok)
 
 
@@ -350,8 +404,8 @@ def _config_entries(cwd: str) -> List[tuple]:
     if p is None or p.returncode != 0:
         # Unreadable config: nothing proves the call is safe, so the token stays home.
         why = ((p.stderr if p else "") or "").strip().splitlines()[-1:] or ["?"]
-        raise RepoError(_c(f"Không đọc được cấu hình git của repo nên Javis không dùng token ở đây: {why[0]}",
-                           f"Could not read this repo's git config, so Javis will not use the token here: {why[0]}"))
+        raise RepoError(_c(f"Không đọc được cấu hình git của repository nên Javis không dùng token ở đây: {why[0]}",
+                           f"Could not read this repository's git config, so Javis will not use the token here: {why[0]}"))
     parts = (p.stdout or "").split("\0")
     out = []
     for i in range(0, len(parts) - 1, 2):
@@ -399,12 +453,12 @@ def _vet_config(entries: List[tuple], origin: str) -> List[tuple]:
         refused.append("remote.origin.url")
     if refused:
         names = ", ".join(sorted(set(refused)))
-        raise RepoError(_c(f"Javis không dùng token GitHub trong repo này: cấu hình git của bản clone ({names}) có thể "
-                           "đưa token đi nơi khác. Gỡ các dòng đó (git config --unset-all <tên>), hoặc gỡ repo khỏi "
+        raise RepoError(_c(f"Javis không dùng token GitHub trong repository này: cấu hình git của bản clone ({names}) có thể "
+                           "đưa token đi nơi khác. Gỡ các dòng đó (git config --unset-all <tên>), hoặc gỡ repository khỏi "
                            "brain rồi thêm lại.",
-                           f"Javis will not use the GitHub token in this repo: the clone's git config ({names}) could "
+                           f"Javis will not use the GitHub token in this repository: the clone's git config ({names}) could "
                            "send the token somewhere else. Remove those settings (git config --unset-all <name>), or "
-                           "remove the repo from the brain and add it again."))
+                           "remove the repository from the brain and add it again."))
     return overrides
 
 
@@ -471,8 +525,8 @@ def auth_env(cwd: str, origin: str, tok: Optional[str] = None, in_repo: bool = T
     if not tok:
         return env
     if not origin:
-        raise RepoError(_c(f"Javis chỉ dùng token GitHub trong repo do chính nó clone, {cwd} không phải repo như vậy.",
-                           f"Javis only uses the GitHub token inside a repo it cloned itself; {cwd} is not one."))
+        raise RepoError(_c(f"Javis chỉ dùng token GitHub trong repository do chính nó clone, {cwd} không phải repository như vậy.",
+                           f"Javis only uses the GitHub token inside a repository it cloned itself; {cwd} is not one."))
     entries = [e for e in _config_entries(cwd) if in_repo or e[0] in _MACHINE_SCOPES]
     pairs = [("core.hooksPath", _no_hooks_dir())] + list(ISOLATION) + _vet_config(entries, origin)
     if origin.lower().startswith(("https://", "http://")):
@@ -584,26 +638,15 @@ def _empty() -> dict:
 
 
 def _load() -> dict:
-    try:
-        d = json.loads(STORE_PATH.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return _empty()
-    except Exception:
-        try:
-            STORE_PATH.rename(STORE_PATH.with_suffix(".json.broken"))
-        except Exception:
-            pass
-        return _empty()
+    # Not JSON: moved aside as .broken. A read error (EMFILE...) keeps the file (json_store, #2512).
+    d = json_store.load(STORE_PATH, empty=_empty, tag="broken")
     if not isinstance(d, dict) or not isinstance(d.get("repos"), list):
         return _empty()
     return d
 
 
 def _save(d: dict) -> None:
-    STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    tmp = STORE_PATH.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(STORE_PATH)
+    json_store.save(STORE_PATH, d)
 
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -614,7 +657,7 @@ def norm_full_name(full_name: str) -> str:
     if s.endswith(".git"):
         s = s[:-4]
     if not _NAME_RE.match(s) or ".." in s:
-        raise RepoError(_c(f"Tên repo không hợp lệ: {full_name}", f"Invalid repo name: {full_name}"))
+        raise RepoError(_c(f"Tên repository không hợp lệ: {full_name}", f"Invalid repository name: {full_name}"))
     return s
 
 
@@ -690,11 +733,42 @@ def _set_session_base(sid: str, full_name: str, base: str) -> None:
         _save(d)
 
 
+def set_initial_base(sid: str, name: str, branch: str) -> None:
+    """A selected branch must apply when the worktree is created, before any edits."""
+    if coding_store.thu_muc_cua_phien(sid):
+        raise RepoError(_c("Thư mục đã thay đổi.", "The folder has changed."))
+    _set_session_base(sid, norm_full_name(name), norm_branch(branch))
+
+
 def _forget_bases(sid: str) -> None:
     with _lock:
         d = _load()
-        if (d.get("bases") or {}).pop(str(sid), None) is not None:
+        gone = (d.get("bases") or {}).pop(str(sid), None) is not None
+        gone = (d.get("parked") or {}).pop(str(sid), None) is not None or gone
+        if gone:
             _save(d)
+
+
+# The branch a chat's worktree was on when the worktree cleanup removed it (worktree_janitor, 2026-12-15). After a
+# merge the worktree moves to `javis/<chat>-r<n>` (github_work._restart_branch), so rebuilding it on `javis/<chat>`
+# would put the chat back on the branch that was just merged.
+def parked_branch(sid: str, full_name: str) -> str:
+    per = (_load().get("parked") or {}).get(str(sid or ""), {}) or {}
+    return str(per.get(str(full_name or "").lower()) or "")
+
+
+def set_parked_branch(sid: str, full_name: str, branch: str) -> None:
+    with _lock:
+        d = _load()
+        parked = d.setdefault("parked", {})
+        per = parked.setdefault(str(sid), {})
+        if branch:
+            per[str(full_name).lower()] = branch
+        else:
+            per.pop(str(full_name).lower(), None)
+        if not per:
+            parked.pop(str(sid), None)
+        _save(d)
 
 
 def norm_branch(name: str) -> str:
@@ -742,7 +816,7 @@ def remote_repos(q: str = "", brain: str = "") -> List[Dict[str, Any]]:
         try:
             items = GitHub(tok).repos()
         except GitHubError as e:
-            raise RepoError(_c(f"Không lấy được danh sách repo: {e}", f"Could not list repos: {e}"))
+            raise RepoError(_c(f"Không lấy được danh sách repository: {e}", f"Could not list repositories: {e}"))
         _REPO_CACHE.update(at=now, token=tok, items=items)
     local = {str(r.get("full_name") or "").lower() for r in list_local(brain)}
     term = str(q or "").strip().lower()
@@ -769,9 +843,9 @@ def ensure_clone(brain: str, brain_root: str, full_name: str) -> Dict[str, Any]:
         meta = gh.repo(full_name)
     except GitHubError as e:
         if e.status == 404:
-            raise RepoError(_c(f"Không thấy repo {full_name}, hoặc token chưa được cấp quyền vào repo này.",
-                               f"Repo {full_name} not found, or the token has no access to it."))
-        raise RepoError(_c(f"Không đọc được repo {full_name}: {e}", f"Could not read repo {full_name}: {e}"))
+            raise RepoError(_c(f"Không thấy repository {full_name}, hoặc token chưa được cấp quyền vào repository này.",
+                               f"Repository {full_name} not found, or the token has no access to it."))
+        raise RepoError(_c(f"Không đọc được repository {full_name}: {e}", f"Could not read repository {full_name}: {e}"))
     full_name = meta.get("full_name") or full_name
     default_branch = meta.get("default_branch") or "main"
     clone_url = meta.get("clone_url") or f"https://github.com/{full_name}.git"
@@ -820,7 +894,7 @@ def _worktree_dir(rec: Dict[str, Any], sid: str) -> Path:
     return coding_store.WORKTREE_DIR / f"gh-{rec['id']}-{_sid8(sid)}"
 
 
-def ensure_worktree(sid: str, rec: Dict[str, Any]) -> Dict[str, str]:
+def ensure_worktree(sid: str, rec: Dict[str, Any], *, expected_sha: str = "") -> Dict[str, str]:
     """This conversation's worktree of the repo, created on `javis/<session>` from origin's default branch."""
     ensure_identity(rec["path"])       # the engine runs git in the worktree: merge and stash need a committer
     existing = coding_store.worktree_thu_muc(sid, rec["folder_id"])
@@ -829,9 +903,13 @@ def ensure_worktree(sid: str, rec: Dict[str, Any]) -> Dict[str, str]:
     dest = _worktree_dir(rec, sid)
     branch = session_branch(sid)
     clone = rec["path"]
+    parked = parked_branch(sid, rec.get("full_name") or "")
     with _repo_lock(clone):
         coding_store.WORKTREE_DIR.mkdir(parents=True, exist_ok=True)
         git(["worktree", "prune"], clone, check=False)
+        if parked and parked != branch and git(["rev-parse", "--verify", "--quiet", f"refs/heads/{parked}"], clone,
+                                               check=False).returncode == 0:
+            branch = parked           # the branch the chat was on when its worktree was cleaned up
         have = git(["rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"], clone, check=False).returncode == 0
         if dest.exists() and not (dest / ".git").exists():
             shutil.rmtree(dest, ignore_errors=True)
@@ -841,11 +919,18 @@ def ensure_worktree(sid: str, rec: Dict[str, Any]) -> Dict[str, str]:
                 git(["fetch", "origin", f"+refs/heads/{base_name}:refs/remotes/origin/{base_name}"], clone, auth=True,
                     timeout=300)
             base = f"origin/{base_name}"
+            if expected_sha:
+                ref = f"refs/heads/{branch}" if have else f"refs/remotes/{base}"
+                if git_out(["rev-parse", "--verify", ref], clone) != expected_sha:
+                    raise RepoError(_c("Nhánh đã thay đổi.", "The branch has changed."))
+                base = expected_sha
             args = ["worktree", "add", str(dest), branch] if have else ["worktree", "add", "-b", branch, str(dest), base]
             git(args, clone, **CHECKOUT)
             # The branch tracks nothing yet; the first push sets its upstream.
             git(["config", f"branch.{branch}.javisBase", base_name], clone, check=False)
     coding_store.dat_worktree_thu_muc(sid, rec["folder_id"], str(dest))
+    if parked:
+        set_parked_branch(sid, rec.get("full_name") or "", "")
     return {"worktree": str(dest), "branch": branch}
 
 
@@ -876,6 +961,140 @@ def attach(sid: str, brain: str, brain_root: str, full_names: List[str]) -> Dict
     return session_view(sid, brain)
 
 
+def _attach_one(sid: str, brain: str, brain_root: str, full_name: str, *, expected_sha: str = "") -> Dict[str, Any]:
+    """Bind ONE more repo to the chat, after what it already has, with its worktree. Nothing else is touched.
+
+    A folder bound without its worktree would put the engine in the shared clone, so a failure takes the binding off
+    again before it is raised."""
+    rec = ensure_clone(brain, brain_root, full_name)
+    ids = [r["id"] for r in coding_store.thu_muc_cua_phien(sid)]
+    fresh = rec["folder_id"] not in ids
+    try:
+        if fresh:
+            coding_store.dat_rang_buoc(sid, thu_muc_ids=ids + [rec["folder_id"]])
+        if expected_sha:
+            ensure_worktree(sid, rec, expected_sha=expected_sha)
+        else:
+            ensure_worktree(sid, rec)
+    except Exception:
+        if fresh:
+            try:
+                coding_store.dat_rang_buoc(sid, thu_muc_ids=ids)
+            except Exception:  # noqa: BLE001
+                pass
+        raise
+    return rec
+
+
+def add(sid: str, brain: str, brain_root: str, full_name: str, *, expected_sha: str = "") -> Dict[str, Any]:
+    """Attach one repo to a conversation and leave its other repos alone (the "+" of the picker, 2026-11-21).
+
+    The picker used to send the whole list (`attach`) for every tick. One repo that could not come off (unsaved work)
+    then refused the request as a whole, so the repo just ticked was dropped with it and the chat "jumped back" to the
+    old one. Adding and removing are separate requests now: this one, and `detach`."""
+    sid = str(sid or "").strip()
+    if not sid:
+        raise RepoError(_c("Thiếu mã cuộc trò chuyện.", "Missing conversation id."))
+    n = norm_full_name(full_name)
+    on_chat = {str(r.get("repo") or "").lower() for r in coding_store.thu_muc_cua_phien(sid) if r.get("nguon") == SOURCE}
+    if n.lower() not in on_chat:
+        if expected_sha:
+            _attach_one(sid, brain, brain_root, n, expected_sha=expected_sha)
+        else:
+            _attach_one(sid, brain, brain_root, n)
+    return session_view(sid, brain)
+
+
+# ============================================================
+# Repos a chat inherits from its project or its assistant (2026-11-15)
+# ============================================================
+# Owner, 15/11/2026: "ở chức năng project cũng có khả năng thêm repo để dễ dàng tạo các dự án code, hoặc cả trong tài
+# liệu của agent và team". A project (sessions.project_repos) or an assistant (`assets.repos` in its file) lists repos;
+# every chat of it gets them on its next turn, each on the chat's own branch like a repo picked in the composer.
+# Each repo is offered ONCE per chat (`seeded` in the registry): a repo the person detached from one chat stays
+# detached, while a repo added to the project later still reaches its older chats.
+def prepare(brain: str, brain_root: str, full_names: List[str]) -> List[str]:
+    """Validate inherited repo names. With the picker, defer cloning until Local is chosen."""
+    out: List[str] = []
+    for fn in full_names or []:
+        n = norm_full_name(fn)
+        if n.lower() in {o.lower() for o in out}:
+            continue
+        import cloud_policy
+        if cloud_policy.enabled("picker"):
+            try:
+                out.append(norm_full_name(client().repo(n)["full_name"]))
+            except GitHubError as exc:
+                raise RepoError(_c(f"Không đọc được {n}", f"Cannot read {n}")) from exc
+        else:
+            out.append(ensure_clone(brain, brain_root, n)["full_name"])
+    return out
+
+
+def seeded(sid: str) -> List[str]:
+    """Lower-cased names of the inherited repos this chat was already given (or already had)."""
+    got = (_load().get("seeded") or {}).get(str(sid or ""), [])
+    return [str(x) for x in got] if isinstance(got, list) else []
+
+
+def _mark_seeded(sid: str, names: List[str]) -> None:
+    if not names:
+        return
+    with _lock:
+        d = _load()
+        per = d.setdefault("seeded", {}).setdefault(str(sid), [])
+        for n in names:
+            if n.lower() not in per:
+                per.append(n.lower())
+        _save(d)
+
+
+def _forget_seeds(sid: str) -> None:
+    with _lock:
+        d = _load()
+        if (d.get("seeded") or {}).pop(str(sid), None) is not None:
+            _save(d)
+
+
+def seed_session(sid: str, brain: str, brain_root: str, full_names: List[str]) -> Dict[str, Any]:
+    """Attach to a chat the inherited repos it has not been given yet. Never detaches anything, never moves the chat's
+    main folder: a new repo goes after what the chat already has (a chat with nothing gets it as its main folder).
+
+    A repo that fails (GitHub disconnected, no access) is not marked, so the next turn tries again.
+    Returns {"attached": [names], "failed": [{"full_name", "error"}]}.
+    """
+    sid = str(sid or "").strip()
+    out: Dict[str, Any] = {"attached": [], "failed": []}
+    if not sid or not full_names:
+        return out
+    done = set(seeded(sid))
+    todo: List[str] = []
+    for fn in full_names:
+        try:
+            n = norm_full_name(fn)
+        except RepoError:
+            continue
+        if n.lower() not in done and n.lower() not in {t.lower() for t in todo}:
+            todo.append(n)
+    if not todo:
+        return out
+    on_chat = {str(r.get("repo") or "").lower() for r in coding_store.thu_muc_cua_phien(sid) if r.get("nguon") == SOURCE}
+    marked: List[str] = []
+    for n in todo:
+        if n.lower() in on_chat:
+            marked.append(n)          # already picked in the composer: nothing to add, only remember it was offered
+            continue
+        try:
+            rec = _attach_one(sid, brain, brain_root, n)
+        except Exception as e:  # noqa: BLE001 - one repo failing must not stop the turn or the other repos
+            out["failed"].append({"full_name": n, "error": str(e) or type(e).__name__})
+            continue
+        out["attached"].append(rec.get("full_name") or n)
+        marked.append(n)
+    _mark_seeded(sid, marked)
+    return out
+
+
 def _rec_for_folder(brain: str, folder: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     fn = folder.get("repo") or ""
     if not fn:
@@ -886,16 +1105,28 @@ def _rec_for_folder(brain: str, folder: Dict[str, Any]) -> Optional[Dict[str, An
         return None
 
 
-def _work_at_risk(path: str) -> str:
-    """Why deleting `path` would lose work, or "" when it is safe."""
+def _risk_of(path: str) -> tuple:
+    """What deleting `path` would lose: ("dirty", 0) for edits not committed, ("unpushed", n) for commits GitHub does
+    not have, ("", 0) when it is safe."""
     if not Path(path).is_dir():
-        return ""
+        return "", 0
     if is_dirty(path):
-        return _c("còn sửa đổi chưa commit", "has uncommitted changes")
+        return "dirty", 0
     n = unpushed_count(path)
-    if n:
+    return ("unpushed", n) if n else ("", 0)
+
+
+def _risk_text(kind: str, n: int) -> str:
+    if kind == "dirty":
+        return _c("còn sửa đổi chưa commit", "has uncommitted changes")
+    if kind == "unpushed":
         return _c(f"còn {n} commit chưa đẩy lên GitHub", f"has {n} commit(s) not pushed to GitHub")
     return ""
+
+
+def _work_at_risk(path: str) -> str:
+    """Why deleting `path` would lose work, or "" when it is safe."""
+    return _risk_text(*_risk_of(path))
 
 
 def _remove_worktree(clone: str, wt: str) -> None:
@@ -916,13 +1147,17 @@ def detach(sid: str, full_name: str, brain: str = "", force: bool = False) -> Di
     folder = folders[0]
     wt = coding_store.worktree_thu_muc(sid, folder["id"])
     if wt and not force:
-        risk = _work_at_risk(wt)
-        if risk:
+        kind, n = _risk_of(wt)
+        if kind:
+            risk = _risk_text(kind, n)
+            # The code lets the picker ask "detach anyway?" on that row (force) instead of leaving a dead end.
             raise RepoError(_c(f"Chưa bỏ được {full_name} khỏi cuộc trò chuyện: nhánh của cuộc này {risk} (tại {wt}).",
-                               f"Cannot detach {full_name}: this chat's branch {risk} (at {wt})."))
+                               f"Cannot detach {full_name}: this chat's branch {risk} (at {wt})."),
+                            code="work_at_risk", data={"full_name": full_name, "risk": kind, "count": n})
     if wt:
         _remove_worktree(folder["duong_dan"], wt)
     coding_store.dat_worktree_thu_muc(sid, folder["id"], "")
+    set_parked_branch(sid, full_name, "")
     ids = [r["id"] for r in coding_store.thu_muc_cua_phien(sid) if r["id"] != folder["id"]]
     coding_store.dat_rang_buoc(sid, thu_muc_ids=ids)
     return {"ok": True, "detached": True}
@@ -936,7 +1171,7 @@ def remove_from_brain(brain: str, full_name: str, busy: Optional[List[str]] = No
     """
     rec = find(brain, full_name)
     if not rec:
-        raise RepoError(_c(f"Brain này không có repo {full_name}.", f"This brain has no repo {full_name}."))
+        raise RepoError(_c(f"Brain này không có repository {full_name}.", f"This brain has no repository {full_name}."))
     problems: List[str] = []
     for b in busy or []:
         problems.append(_c(f"đang có việc chạy: {b}", f"a job is running: {b}"))
@@ -1141,19 +1376,62 @@ def forget_session(sid: str) -> Dict[str, Any]:
             continue
         _remove_worktree(folder["duong_dan"], wt)
         coding_store.dat_worktree_thu_muc(sid, folder["id"], "")
+    _forget_seeds(sid)
     if not kept:
         coding_store.xoa_rang_buoc(sid)
         _forget_bases(sid)
     return {"kept": kept}
 
 
-def set_checks(brain: str, full_name: str, checks: Optional[List[Dict[str, str]]]) -> Dict[str, Any]:
-    """Save the repo's local check commands (None = go back to the suggested ones)."""
+def missing_worktrees(sid: str) -> List[Dict[str, Any]]:
+    """GitHub folders bound to the chat whose worktree is gone (the cleanup took it, or it was deleted by hand)."""
+    out = []
+    for folder in coding_store.thu_muc_cua_phien(str(sid or "")):
+        if folder.get("nguon") != SOURCE:
+            continue
+        wt = coding_store.worktree_thu_muc(sid, folder["id"])
+        if not (wt and Path(wt).is_dir()):
+            out.append(folder)
+    return out
+
+
+def revive_worktrees(sid: str, brain: str = "") -> List[str]:
+    """Rebuild the worktrees of a chat that lost them, before an engine starts in it (2026-12-15).
+
+    The worktree cleanup (worktree_janitor) removes the worktree of a chat that has been quiet for days, only when it
+    holds nothing unsaved and every commit is on GitHub. The branch `javis/<chat>` stays in the clone, so the chat's
+    next turn gets the same branch back here. Without this the turn would fall back to the shared clone
+    (`thu_muc_cua_phien` uses the folder itself when the worktree is missing), where every chat would edit the same
+    files. Returns the names revived; a repo that cannot be rebuilt (clone gone, git error) is skipped and logged.
+    """
+    revived: List[str] = []
+    for folder in missing_worktrees(sid):
+        rec = _rec_for_folder(brain, folder)
+        if not rec or not Path(rec.get("path") or "").is_dir():
+            continue
+        try:
+            ensure_worktree(sid, rec)
+            revived.append(rec.get("full_name") or folder.get("repo") or "")
+        except Exception as e:  # noqa: BLE001 - one repo failing must not stop the turn
+            print(f"[worktree revive] {str(sid)[:12]} {folder.get('repo')}: {type(e).__name__}: {e}", file=sys.stderr)
+    return revived
+
+
+def set_checks(brain: str, full_name: str, checks: Optional[List[Dict[str, str]]],
+               timeout_s: Optional[int] = None) -> Dict[str, Any]:
+    """Save local checks or just the timeout. Both None restores the defaults."""
     rec = find(brain, full_name)
     if not rec:
-        raise RepoError(_c(f"Brain này không có repo {full_name}.", f"This brain has no repo {full_name}."))
+        raise RepoError(_c(f"Brain này không có repository {full_name}.", f"This brain has no repository {full_name}."))
+    if timeout_s is not None:
+        if not 10 <= timeout_s <= 7200:
+            raise RepoError(_c("Thời gian kiểm tra phải từ 10 đến 7200 giây.",
+                               "Check timeout must be between 10 and 7200 seconds."))
+        rec["check_timeout_s"] = timeout_s
     if checks is None:
-        rec.pop("checks", None)
+        if timeout_s is None:
+            rec.pop("checks", None)
+            rec.pop("check_timeout_s", None)
     else:
         clean = []
         for c in checks:
@@ -1168,11 +1446,12 @@ def set_checks(brain: str, full_name: str, checks: Optional[List[Dict[str, str]]
 def get_checks(brain: str, full_name: str) -> Dict[str, Any]:
     rec = find(brain, full_name)
     if not rec:
-        raise RepoError(_c(f"Brain này không có repo {full_name}.", f"This brain has no repo {full_name}."))
+        raise RepoError(_c(f"Brain này không có repository {full_name}.", f"This brain has no repository {full_name}."))
     import github_gate
     suggested = github_gate.suggest_checks(rec["path"]) if Path(rec["path"]).is_dir() else []
     saved = rec.get("checks")
     return {"full_name": rec["full_name"], "custom": isinstance(saved, list),
+            "timeout_s": rec.get("check_timeout_s", github_gate.CHECK_TIMEOUT_S),
             "checks": saved if isinstance(saved, list) else suggested, "suggested": suggested}
 
 
@@ -1184,7 +1463,7 @@ def auto_merge_on(rec: Dict[str, Any]) -> bool:
 def set_auto_merge(brain: str, full_name: str, on: bool) -> Dict[str, Any]:
     rec = find(brain, full_name)
     if not rec:
-        raise RepoError(_c(f"Brain này không có repo {full_name}.", f"This brain has no repo {full_name}."))
+        raise RepoError(_c(f"Brain này không có repository {full_name}.", f"This brain has no repository {full_name}."))
     rec["auto_merge"] = bool(on)
     _put(rec)
     return {"full_name": rec["full_name"], "auto_merge": bool(on)}
@@ -1200,7 +1479,7 @@ def review_settings(rec: Dict[str, Any]) -> Dict[str, Any]:
 def set_review(brain: str, full_name: str, on: bool, provider: str = "") -> Dict[str, Any]:
     rec = find(brain, full_name)
     if not rec:
-        raise RepoError(_c(f"Brain này không có repo {full_name}.", f"This brain has no repo {full_name}."))
+        raise RepoError(_c(f"Brain này không có repository {full_name}.", f"This brain has no repository {full_name}."))
     rec["review"] = {"on": bool(on), "provider": str(provider or "").strip()[:64]}
     _put(rec)
     return {"full_name": rec["full_name"], "review": review_settings(rec)}

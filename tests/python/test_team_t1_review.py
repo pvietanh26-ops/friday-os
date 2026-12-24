@@ -280,7 +280,6 @@ def section_r2():
     # Trần: tối đa 20 tin gần nhất, tối đa 8.000 ký tự.
     rec = Recorder()
     r, tm, ts, ss, t, d = world("r2-cap", rec.engine_for)
-    tm.set_caps(t["team_id"], {"daily_turns": 1000})
     for i in range(25):
         ss.append_team_message(t["session_id"], "user", f"MSG_{i:02d}", author_kind="owner", client_msg_id=f"m{i}")
     run(r.run_replies(r.submit(t["team_id"], "Câu hỏi cuối", client_msg_id="last")))
@@ -296,7 +295,7 @@ def section_r2():
 
 # ═════════════ R3: đầu ra không hợp lệ không ghi bộ nhớ bền ═════════════
 def section_r3():
-    LESSON = "\nJAVIS_LESSON: {}"
+    LESSON = "\nJAVIS_LESSON: when: {} | do: write the result down | evidence: this r3 test run"
 
 
     def lesson_events(mark):
@@ -307,13 +306,30 @@ def section_r3():
     check("R3 đối chứng: đầu ra hợp lệ ghi bài học vào bộ nhớ agent, tin sạch marker",
           "GOOD_LESSON_101" in memory_text(w["d"]) and w["task"]["status"] == "done"
           and "JAVIS_LESSON" not in w["msgs"][0]["content"])
-    good = [x for x in scoped_lessons() if x["text"] == "GOOD_LESSON_101"]
+    good = [x for x in scoped_lessons() if "GOOD_LESSON_101" in x["text"]]
     check("R3 + T3: bài học của lượt nhóm vào phạm vi team:<id> (nguồn self, gắn lượt), không vào MEMORY.md",
           len(good) == 1 and good[0]["scope"] == f"team:{w['t']['team_id']}" and good[0]["source"] == "self"
           and '"turn:' in good[0]["source_refs_json"] and "GOOD_LESSON_101" not in memory_files_text(w["d"]), good)
+    # A team turn has no owner talking straight to the agent: a JAVIS_RULE there is kept only as a lesson with a
+    # situation and evidence; a one-sentence rule (it could come from what another member wrote) is dropped.
     w = job_via_factory("r3-rule", [{"type": "final", "content": "Kết quả\nJAVIS_RULE: RULE_202 luôn viết ngắn"}])
-    check("R3 JAVIS_RULE trong lượt nhóm hạ thành bài học (không có chủ nói trực tiếp), ghi khi hợp lệ",
-          "RULE_202" in memory_text(w["d"]) and "JAVIS_RULE" not in w["msgs"][0]["content"])
+    check("R3 JAVIS_RULE một câu trong lượt nhóm: bóc khỏi tin, KHÔNG ghi bộ nhớ (không có bằng chứng)",
+          "RULE_202" not in memory_text(w["d"]) and "JAVIS_RULE" not in w["msgs"][0]["content"]
+          and w["task"]["status"] == "done", memory_text(w["d"]))
+    w = job_via_factory("r3-rule-shaped", [{"type": "final", "content": "Kết quả\nJAVIS_RULE: when: RULE_203 summary "
+                                            "| do: keep it short | evidence: the long draft was cut in this run"}])
+    check("R3 JAVIS_RULE có tình huống và bằng chứng trong lượt nhóm: ghi thành bài học phạm vi nhóm",
+          "RULE_203" in memory_text(w["d"]) and "JAVIS_RULE" not in w["msgs"][0]["content"])
+    # A reply turn answers the owner's own message in the team chat: a rule there is the owner's, kept as a team lesson.
+    r, tm, ts, ss, t, d = world("r3-rule-reply")
+    with patch.object(main, "_team_agent_info", side_effect=ident), \
+            patch_build(return_value=(Engine([{"type": "final", "content": "Dạ\nJAVIS_RULE: RULE_204 luôn viết ngắn"}]), {})):
+        outs = run(r.run_replies(r.submit(t["team_id"], "Từ giờ viết ngắn thôi", client_msg_id="r3-rule-reply")))
+    check("R3 JAVIS_RULE trong lượt trả lời tin của chủ nhóm: vẫn ghi thành bài học phạm vi nhóm, tin sạch marker",
+          [o["status"] for o in outs] == ["done"] and "RULE_204" in memory_text(d)
+          and any(x["scope"] == f"team:{t['team_id']}" for x in scoped_lessons() if "RULE_204" in x["text"])
+          and agent_msgs(ss, t) and "JAVIS_RULE" not in agent_msgs(ss, t)[0]["content"],
+          (outs, memory_text(d)))
 
     LATE = {
         "member_left": lambda r, tm, ts, ss, t, job: tm.remove_member(t["team_id"], "agent-one"),
@@ -502,7 +518,8 @@ def section_r5():
     check("R5 việc nhóm với kho chậm: event loop không bị chặn, việc vẫn xong", gap < 100
           and ts.get_task(job)["status"] == "done", (gap, ts.get_task(job)["status"]))
 
-    # Đồng thời: trần ngày 1, hai lượt cùng lúc chỉ một lượt được giữ chỗ (đếm và ghi cùng giao dịch).
+    # 17/11/2026: nhóm không còn trần lượt mỗi ngày. Trần ngày 1 gửi lên không lưu: hai lượt cùng lúc đều chạy.
+    # Đếm và ghi cùng giao dịch vẫn được kiểm ở kho bên dưới (trần ngày và trần lượt mỗi việc, nhiều luồng).
     rec = Recorder()
     r, tm, ts, ss, t, d = world("r5-cap", rec.engine_for)
     s1 = r.submit(t["team_id"], "A", mentions=["agent-one"], client_msg_id="x1")
@@ -517,9 +534,9 @@ def section_r5():
     with patch.object(tm, "reserve_turn", side_effect=slow(tm.reserve_turn, 0.1)):
         outs = run(both())
     statuses = sorted(o[0]["status"] for o in outs)
-    check("R5 hai lượt đồng thời, trần ngày 1: đúng một lượt chạy, lượt kia chạm trần, không lượt nào tới engine thừa",
-          statuses == ["cap", "done"] and len(rec.reqs) == 1
-          and len([x for x in tm.turns(t["team_id"]) if x["status"] != "refunded"]) == 1, (statuses, len(rec.reqs)))
+    check("R5 hai lượt đồng thời, trần ngày 1 gửi lên (đã bỏ): cả hai lượt chạy, không lượt nào chạm trần",
+          tm.get(t["team_id"])["caps"]["daily_turns"] is None and statuses == ["done", "done"] and len(rec.reqs) == 2
+          and len([x for x in tm.turns(t["team_id"]) if x["status"] != "refunded"]) == 2, (statuses, len(rec.reqs)))
     tm2 = team_store.TeamStore(TEMP / "r5-threads.sqlite3")
     got, errs = [], []
 
@@ -538,6 +555,23 @@ def section_r5():
         th.join()
     check("R5 tám luồng giữ chỗ cùng lúc, trần 3: đúng 3 lượt, 5 lượt bị từ chối", len(got) == 3 and len(errs) == 5,
           (len(got), len(errs)))
+    got_t, errs_t = [], []
+
+
+    def grab_task():
+        try:
+            got_t.append(tm2.reserve_turn("tmY", "t_y", None, "a", "work", task_cap=2))
+        except team_store.TurnCapReached as ex:
+            errs_t.append(str(ex))
+
+
+    ths = [threading.Thread(target=grab_task) for _ in range(8)]
+    for th in ths:
+        th.start()
+    for th in ths:
+        th.join()
+    check("R5 tám luồng giữ chỗ cùng một việc, trần lượt mỗi việc 2: đúng 2 lượt, 6 lượt bị từ chối",
+          len(got_t) == 2 and len(errs_t) == 6 and set(errs_t) == {"task_turns"}, (len(got_t), errs_t))
 
     # Huỷ (lặp) khi luồng phụ đang ghi lượt giữ chỗ: chờ ghi xong rồi hoàn, không lượt mồ côi, không kẹt khoá.
     rec = Recorder()

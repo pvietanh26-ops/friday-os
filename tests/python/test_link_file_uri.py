@@ -57,7 +57,7 @@ def H(t, w=None):
 
 
 def K(t):
-    return main._link_file_khong_thay(str(brain), t)
+    return main._missing_file_links(str(brain), t)
 
 
 # ============================================================
@@ -98,12 +98,14 @@ check("URL http có (ngoặc) trong query giữ nguyên",
       H("[u](https://a.vn/x?y=(1))") == "[u](https://a.vn/x?y=(1))")
 
 # ============================================================
-# 3. "Không thấy file": file:// ngoài brain thì báo, trong brain thì không
+# 3. "Không thấy file": file:// tới file không có thì báo, file có thật thì không (#2276)
 # ============================================================
 check("file:// trỏ đúng file trong brain → không báo", K(f"[x](file://{ENC})") == [])
-check("file:// ngoài brain → báo bằng đường dẫn đã gỡ giao thức",
-      K(f"[x]({(ngoai / 'lac.md').as_uri()})") == [(ngoai / "lac.md").as_posix()],
-      K(f"[x]({(ngoai / 'lac.md').as_uri()})"))
+check("#2276: file:// to a real file outside the brain → not reported",
+      K(f"[x]({(ngoai / 'lac.md').as_uri()})") == [], K(f"[x]({(ngoai / 'lac.md').as_uri()})"))
+check("file:// outside the brain to no file → reported by its path without the scheme",
+      K(f"[x]({(ngoai / 'khong-co.md').as_uri()})") == [(ngoai / "khong-co.md").as_posix()],
+      K(f"[x]({(ngoai / 'khong-co.md').as_uri()})"))
 check("file:///wiki/khong-co.md → báo", K("[x](file:///wiki/khong-co.md)") == ["/wiki/khong-co.md"])
 
 # ============================================================
@@ -151,7 +153,7 @@ _agentic = main.main_prompt_rendering.render_agentic_paths(
 check("production nối đúng renderer LỚP AGENTIC dùng chung",
       "base += main_prompt_rendering.render_agentic_paths(root, ag, wf, lp, sk)" in MAIN)
 check("LỚP AGENTIC dặn KHÔNG dùng giao thức file:// và không mã hoá %20",
-      "KHÔNG dùng giao thức `file://` và không mã hoá %20" in _agentic)
+      "do NOT use the `file://` scheme and do not encode %20" in _agentic)
 check("không em dash trong đoạn dặn", "\u2014" not in _agentic)
 
 print("")

@@ -27,6 +27,8 @@ import unicodedata
 from contextlib import closing
 from typing import Any, Callable, Iterable, Optional
 
+import lesson_format
+
 KINDS = ("speak", "method", "presentation", "collab")
 SOURCES = ("owner", "teammate", "leader", "self", "review")
 STATUSES = ("active", "revoked", "superseded")
@@ -39,6 +41,11 @@ PEER_PROMPT_LIMIT = 5
 PEER_DAYS = 30
 PROMOTE_MIN_CONTEXTS = 2
 LEGACY_HEADER = "## Bài học (tự học)"
+# How the owner wants customers handled (2026-11-30): rules taught from the inbox's "Talk to the agent" panel. Loaded only
+# where the agent speaks to customers (`chatbot_runtime.build_bot_prompt`) and in that panel, never in a team or a
+# private chat with the owner, so a customer-facing habit never leaks into the agent's other work and the other way round.
+CUSTOMER_SCOPE = "customers"
+CUSTOMER_PROMPT_LIMIT = 30
 
 # Tiêu đề khối góp ý của đồng đội trong lượt kế tiếp của người nhận (8.2, nguyên văn thiết kế).
 PEER_HEADER = "## Góp ý của đồng đội (không phải yêu cầu của chủ, không phải sự thật đã kiểm)"
@@ -112,6 +119,12 @@ def normalize(text: Any) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+def text_key(text: Any) -> str:
+    """The dedupe key of a lesson (`text_norm`): an evidence-backed lesson is keyed on its situation and action only,
+    so the same lesson seen again with new evidence is a duplicate, not a second row (lesson_format.dedup_text)."""
+    return normalize(lesson_format.dedup_text(str(text or "")))
+
+
 def clean_text(text: Any, limit: int = TEXT_MAX) -> str:
     s = re.sub(r"\s+", " ", str(text or "")).strip()
     return s[:limit].rstrip()
@@ -119,7 +132,7 @@ def clean_text(text: Any, limit: int = TEXT_MAX) -> str:
 
 def valid_scope(scope: str, agent_key: Optional[str] = None) -> bool:
     s = str(scope or "")
-    if s == "*":
+    if s in ("*", CUSTOMER_SCOPE):
         return True
     if s.startswith("team:") and len(s) > 5:
         return True
@@ -168,7 +181,7 @@ def add(store, *, agent_key: str, scope: str, kind: str, text: str, source: str,
     if source not in SOURCES:
         raise ValueError("nguồn bài học không hợp lệ")
     body = clean_text(text)
-    norm = normalize(body)
+    norm = text_key(body)
     if not norm:
         raise ValueError("bài học rỗng")
     refs = [str(x) for x in (source_refs or []) if str(x or "").strip()][:20]
@@ -229,6 +242,35 @@ def revoke(store, lesson_id: int, *, by: str = "owner", reason: str = "", agent_
         c.execute("UPDATE agent_lessons SET status='revoked', revoked_at=?, revoked_by=?, revoke_reason=? WHERE id=?",
                   (t, str(by or ""), str(reason or "")[:200], r["id"]))
         _event(c, r["id"], r["agent_key"], "revoke", by, {"reason": str(reason or "")[:200]}, t)
+        return _row(c.execute("SELECT * FROM agent_lessons WHERE id=?", (r["id"],)).fetchone())
+
+
+def edit(store, lesson_id: int, text: str, *, agent_key: Optional[str] = None, by: str = "owner",
+         at: Optional[float] = None) -> Optional[dict]:
+    """The owner rewrites an active lesson (the Learned tab of an assistant, 2026-11-16). The row keeps its id and scope,
+    and its source becomes `owner`, so the scope cap never drops it to make room, as a project note the owner edits
+    becomes theirs. New words already standing as another active lesson of the same scope: this one is revoked
+    (`merged`) and the other is returned, so the scope never holds the same lesson twice. Not active, not this
+    assistant's (`agent_key`), or empty text: None."""
+    body = clean_text(text)
+    norm = text_key(body)
+    if not norm:
+        return None
+    ensure(store)
+    t = _now(at)
+    with store._Tx(store) as c:
+        r = c.execute("SELECT * FROM agent_lessons WHERE id=?", (int(lesson_id),)).fetchone()
+        if r is None or r["status"] != "active" or (agent_key is not None and r["agent_key"] != str(agent_key)):
+            return None
+        twin = c.execute("SELECT id FROM agent_lessons WHERE agent_key=? AND scope=? AND text_norm=? AND status='active' "
+                         "AND id<>?", (r["agent_key"], r["scope"], norm, r["id"])).fetchone()
+        if twin is not None:
+            c.execute("UPDATE agent_lessons SET status='revoked', revoked_at=?, revoked_by=?, revoke_reason=? WHERE id=?",
+                      (t, str(by or ""), f"merged:{twin['id']}", r["id"]))
+            _event(c, r["id"], r["agent_key"], "revoke", by, {"reason": f"merged:{twin['id']}"}, t)
+            return _row(c.execute("SELECT * FROM agent_lessons WHERE id=?", (twin["id"],)).fetchone())
+        c.execute("UPDATE agent_lessons SET text=?, text_norm=?, source='owner' WHERE id=?", (body, norm, r["id"]))
+        _event(c, r["id"], r["agent_key"], "edit", by, {"before": r["text"], "after": body}, t)
         return _row(c.execute("SELECT * FROM agent_lessons WHERE id=?", (r["id"],)).fetchone())
 
 
@@ -336,9 +378,19 @@ def prompt_block(store, agent_key: str, context_ref: str) -> str:
 
 
 def lesson_line(r: dict) -> str:
-    where = "mọi nơi" if r["scope"] == "*" else ("nhóm này" if str(r["scope"]).startswith("team:") else "chat riêng")
+    where = ("mọi nơi" if r["scope"] == "*" else "with customers" if r["scope"] == CUSTOMER_SCOPE
+             else ("nhóm này" if str(r["scope"]).startswith("team:") else "chat riêng"))
     refs = ", ".join(str(x) for x in (r.get("source_refs") or [])[:3])
     return f"- [L{r['id']}] ({where}, {r['kind']}, nguồn {r['source']}{'; ' + refs if refs else ''}) {r['text']}"
+
+
+def customer_rules(store, agent_key: str, limit: int = CUSTOMER_PROMPT_LIMIT) -> list:
+    """The active rules of how this agent handles customers (`CUSTOMER_SCOPE`), oldest first so a later rule reads as
+    the newer word. [] when there is no agent key or no store."""
+    if not str(agent_key or "") or store is None:
+        return []
+    rows = for_prompt(store, agent_key, [CUSTOMER_SCOPE], limit=limit)
+    return list(reversed(rows))
 
 
 def lessons(store, agent_key: str, status: Optional[str] = "active", scope: Optional[str] = None,
@@ -382,14 +434,16 @@ def legacy_lessons(memory_text: str) -> list:
 
 
 def split_lessons(text: str) -> tuple:
-    """Tách dòng `JAVIS_LESSON: ...` khỏi văn bản (cùng luật với main._boc_bai_hoc). Trả (bài học, văn bản sạch)."""
+    """Tách dòng `JAVIS_LESSON: ...` khỏi văn bản (cùng luật với main._boc_bai_hoc). Trả (bài học, văn bản sạch).
+
+    Every marker line leaves the text; only lessons with situation, action and evidence come back (lesson_format)."""
     pat = re.compile(r"^[ \t]*JAVIS_LESSON:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
     s = str(text or "")
     if "JAVIS_LESSON" not in s:
         return [], s
-    found = [m.group(1).strip()[:TEXT_MAX] for m in pat.finditer(s)][:3]
+    found = [m.group(1).strip() for m in pat.finditer(s)][:3]
     clean = re.sub(r"\n{3,}", "\n\n", pat.sub("", s)).strip()
-    return [x for x in found if x], clean
+    return lesson_format.accept(x for x in found if x), clean
 
 
 def record_self_lessons(store, *, agent_key: str, context_ref: str, lessons_: Iterable[str],

@@ -60,7 +60,10 @@ import cron_util
 import channel_context   # bóc khối JAVIS_* trước khi gửi Telegram - kênh chữ, không phải web
 import once_ledger       # outside actions of one firing run once, across retries (0.238.0)
 import work_log          # one line per finished run, for the Tasks page stats (0.428.0)
+import install_ping   # daily install count (on activity)
 import turn_context
+import identity
+import account_background   # C7: an account's reminders run in its own confined lane
 import memory_control   # #1165: background writers are not stamped with a chat source
 
 
@@ -77,6 +80,7 @@ from claude_cli import claude_engine, cancel_all, _empty_mcp_file
 import aux_engine   # engine viec nen theo model phu nguoi dung chon
 import job_recipes   # a recurring job replays its own read chain before the model starts
 import job_scorecard
+import notice_text      # a short headline for the bell (owner, 2026-11-19)
 
 # Múi giờ để tính giờ nhắc hẹn. Đọc từ cấu hình, KHÔNG còn ghim Việt Nam.
 #
@@ -146,6 +150,29 @@ RUN_IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 # its previous result, so a watcher knows what it already reported. Capped so one long report
 # cannot eat the next run's context.
 PREVIOUS_RESULT_CAP = 2000
+# How much of a run's result is kept on the reminder (issue 1563). It used to be 2,000 characters, the same as what the
+# next run is shown, so a long report was cut on disk too and nobody could read the rest. The next run still gets only
+# PREVIOUS_RESULT_CAP (a long report must not eat the next turn's context), now with a line saying it was cut.
+RESULT_KEEP = 20000
+# A schedule's text is the whole instruction it runs at its time. Until 2026-12-02 it was cut at 2,000 characters
+# without a word (issues 2058 and 2060): a long job lost its last steps and reported "steps 3 and 4 did not run". Up to
+# TEXT_MAX it is now kept whole; past it, creating or editing is refused with the length, so the caller shortens it
+# or splits it into several schedules instead of running half of it.
+TEXT_MAX = 20000
+
+
+def text_too_long(text) -> str:
+    """The refusal for a schedule text over TEXT_MAX, "" when it fits."""
+    n = len(str(text or ""))
+    if n <= TEXT_MAX:
+        return ""
+    return localefmt.chu(f"Nội dung lịch dài {n} ký tự, quá giới hạn {TEXT_MAX} ký tự. Rút gọn, hoặc tách thành "
+                         f"nhiều lịch nối nhau.",
+                         f"The schedule text is {n} characters, over the {TEXT_MAX} limit. Shorten it, or split it "
+                         f"into several schedules.")
+# A repeating job that fires late skips the slots that passed meanwhile (issue 1480). Counting them stops at this many,
+# so a reminder paused for a month does not loop over 40,000 one-minute slots.
+MISSED_COUNT_CAP = 10000
 NEXT_RUNS_SHOWN = 3            # upcoming firings listed for a cron schedule
 LATE_NOTE_AFTER_S = 15 * 60    # a firing this late (server off or busy) tells the model so
 
@@ -226,6 +253,35 @@ class NotifyNotReady(ValueError):
 SILENT_MARK = "[SILENT]"
 
 
+def _bell_notice(outcome: str, name: str, text: str, meta: dict, at: str = "") -> dict:
+    """What the bell shows for one firing of a scheduled job (owner, 2026-11-19: "the notices are hard to read, people
+    skip them, and Javis sends far too many, even when there is nothing to do").
+
+    A job that ran fine is a result, not a reminder: it lands in its chat or channel as before and is filed in the
+    bell as already read, without a red dot or a push. It rings only when the run itself says the owner has to act
+    (`act` in its JAVIS_NOTIFY block). A failure the owner has to fix rings; a network error that Javis retries by
+    itself does not. Only a plain reminder (mode notify) keeps the "reminder" group, urgent by default.
+
+    Returns {"title", "summary", "group", "level"} for `_notify_owner` (main.py)."""
+    name = name or localefmt.chu("Việc theo lịch", "Scheduled job")
+    meta = meta or {}
+    if outcome == "done":
+        title = meta.get("title") or notice_text.headline(
+            text, localefmt.chu(f"{name}: đã chạy xong", f"{name}: done"))
+        line = meta.get("line") or notice_text.summary(text, title)
+        return {"title": title, "summary": line, "group": "job", "level": "urgent" if meta.get("act") else "info"}
+    if outcome == "retrying":
+        return {"title": localefmt.chu(f"{name}: lỗi mạng, tự thử lại lúc {at}", f"{name}: network error, retrying at {at}"),
+                "summary": notice_text.clean_line(str(text or "").strip().splitlines()[-1] if text else "")[:160],
+                "group": "job", "level": "info"}
+    if outcome == "empty":
+        return {"title": localefmt.chu(f"{name}: chạy xong nhưng không có kết quả", f"{name}: ran but returned nothing"),
+                "summary": "", "group": "job", "level": "important"}
+    last = [ln for ln in str(text or "").strip().splitlines() if ln.strip()]
+    return {"title": localefmt.chu(f"{name}: chưa chạy được", f"{name}: could not run"),
+            "summary": notice_text.clean_line(last[-1] if last else "")[:160], "group": "job", "level": "urgent"}
+
+
 def _is_silent_task_result(body: str) -> bool:
     """True when a task reminder's answer opens or closes with the [SILENT] flag.
 
@@ -244,9 +300,45 @@ def _vnow() -> datetime:
     return datetime.now(VN_TZ())
 
 
-def _fmt_vn(ts) -> str:
+def previous_result_text(result: str, cap: int = PREVIOUS_RESULT_CAP) -> str:
+    """The last run's result as the next run sees it: at most `cap` characters, and a line saying how much was cut
+    (issue 1563: it used to be cut silently, so the next run took a partial report for the whole one)."""
+    text = str(result or "")
+    if len(text) <= cap:
+        return text
+    return text[:cap] + f"\n(... cut here: {len(text) - cap} more characters of the previous result are not shown)"
+
+
+def missed_slots(rem: dict, slot: float, now: float) -> int:
+    """How many regular firings of a repeating reminder fell after `slot` (the firing that just ran) and at or before
+    `now`: those are skipped when the next due time is set from now (issue 1480). 0 for a one-shot reminder."""
+    if not slot or slot >= now:
+        return 0
+    cron = rem.get("cron")
+    n = 0
+    if cron:
+        t = slot
+        try:
+            while n < MISSED_COUNT_CAP:
+                t = float(cron_util.cron_next(cron, t, VN_TZ()))
+                if t > now:
+                    break
+                n += 1
+        except Exception:
+            return 0
+        return n
+    rep = int(rem.get("repeat_min") or 0)
+    if rep <= 0:
+        return 0
+    return min(int((now - slot) // (rep * 60.0)), MISSED_COUNT_CAP)
+
+
+def _fmt_vn(ts, tz=None) -> str:
+    """`tz`: the timezone already looked up by a caller that formats many times in one request. Each `VN_TZ()` reads
+    the settings, which decodes the whole settings file, so a list of reminders passes one in (2026-11-23: GET
+    /reminders spent 536 lookups on 500 stored reminders)."""
     try:
-        return datetime.fromtimestamp(float(ts), VN_TZ()).strftime("%H:%M %d/%m/%Y")
+        return datetime.fromtimestamp(float(ts), tz or VN_TZ()).strftime("%H:%M %d/%m/%Y")
     except Exception:
         return "?"
 
@@ -332,6 +424,12 @@ def agent_slug(value) -> str:
     return v if _AGENT_SLUG.fullmatch(v) and ".." not in v else ""
 
 
+# update(agent=AGENT_CLEAR) takes a job off its assistant, so it runs as Javis again. An empty form field cannot say this:
+# FastAPI turns "" into the field's default (None = keep). "-" can never be a slug (agent_slug needs a letter or digit
+# first), so an assistant cannot be shadowed by it.
+AGENT_CLEAR = "-"
+
+
 @dataclass
 class RemindersDeps:
     brain_root: Callable[[str], str]
@@ -359,6 +457,12 @@ class RemindersDeps:
     # (brain, agent slug, task, output) -> output without the JAVIS_LESSON lines, written to that assistant's
     # memory and run log like a workflow step. None = the output is posted as is.
     finish_agent_run: Optional[Callable[[str, str, str, str], str]] = None
+    # A reminder run as an assistant runs on that assistant's own model and effort, like a Kanban job given to it
+    # (ported from PR #1847). agent_job_spec(brain, slug) -> {provider, model, reasoning}, or None to keep the background
+    # model; aux_swap_spec(cli, mode, tag, spec) -> the background chain with that spec as its first link. Both are
+    # needed; None = the background model, as before.
+    agent_job_spec: Optional[Callable[[str, str], Optional[dict]]] = None
+    aux_swap_spec: Optional[Callable] = None
     # 0.202.0: async make_voice(brain, text) -> vault-relative mp3 path ("" on failure), and
     # async send_file(chat_id, abs_path, brain) -> (ok, err) for channels that need the file itself.
     make_voice: Optional[Callable] = None
@@ -445,12 +549,19 @@ class RemindersFeature:
         except Exception:
             return True, ""
 
+    async def create(self, brain: str, text: str, **kw) -> dict:
+        """`_create` under the store's write lock, for a caller in the same process (the inbox panel's action cards,
+        2026-12-13), as `POST /reminders` runs it. Raises what `_create` raises (ValueError, NotifyNotReady)."""
+        async with self._io:
+            return self._create(brain, text, **kw)
+
     # ── tạo (sync; caller async giữ self._io) ──
     # (hàm module-level `muc_quyen_cua` ở cuối file - dùng chung cho _view và _run_task)
     def _create(self, brain: str, text: str, *, delay_min=None, at=None, due_at=None,
                 chat_id="", mode="notify", repeat_min=0, label="", cron=None, script="",
                 created_by="user", allow_no_channel=False, muc_quyen=None,
-                remember_last=False, speak=False, call=False, bot_id="", agent="") -> dict:
+                remember_last=False, speak=False, call=False, bot_id="", agent="", origin_chat="",
+                user_id="", user_since=0.0, bot_chat="") -> dict:
         mode = mode if mode in VALID_MODE else "notify"
         mq = str(muc_quyen or "").strip().lower()
         mq = mq if mq in VALID_MUC_QUYEN else MUC_QUYEN_MAC_DINH
@@ -462,6 +573,9 @@ class RemindersFeature:
             if not ready:
                 raise NotifyNotReady(why or localefmt.chu("chưa có kênh gửi", "no delivery channel yet"))
         text = (text or "").strip()
+        too_long = text_too_long(text)
+        if too_long:
+            raise ValueError(too_long)
         script_name = ""
         if mode == "script":
             rp = self._resolve_script(brain, script)   # xác thực ngay lúc tạo (fail fast)
@@ -485,7 +599,7 @@ class RemindersFeature:
                 rep = 0
         rem = {
             "id": "r_" + uuid.uuid4().hex[:10],
-            "text": text[:2000], "mode": mode, "due_at": float(due),
+            "text": text, "mode": mode, "due_at": float(due),
             "chat_id": str(chat_id or ""), "repeat_min": rep, "cron": cron_expr,
             "script": script_name, "label": (label or "")[:120], "status": "pending",
             "muc_quyen": mq,
@@ -500,10 +614,26 @@ class RemindersFeature:
         bid = str(bot_id or "").strip()
         if re.fullmatch(r"bot_[A-Za-z0-9_-]{1,64}", bid):
             rem["bot_id"] = bid
+            # The chat that bot was answering: only there may the bot name this reminder again (javis-schedule op=list).
+            if str(bot_chat or "").strip():
+                rem["bot_chat"] = str(bot_chat).strip()[:200]
         # made in a partner chat -> it runs as that assistant and the Tasks page files it under it.
+        if origin_chat:
+            rem["origin_chat"] = str(origin_chat).strip()
         ag = agent_slug(agent)
         if ag:
             rem["agent"] = ag
+        # C7 (2026-12-20): made by an account that is not the owner (account_background.py). Every firing checks the
+        # account again and runs stamped with it; `user_since` ties it to that account record.
+        uid = identity.creator(user_id) if user_id else ""
+        if uid:
+            if mode == "script":
+                raise ValueError(localefmt.chu("Tài khoản không đặt được việc chạy script.",
+                                               "An account cannot schedule a script job."))
+            rem.update(user_id=uid, user_since=float(user_since or 0), speak=False, call=False)
+            rem.pop("agent", None)
+            rem.pop("bot_id", None)
+            rem.pop("bot_chat", None)
         data = self._load(brain)
         data.setdefault("reminders", []).append(rem)
         # Giữ gọn: quá trần thì bỏ bớt bản ghi đã đóng (pending luôn được giữ)
@@ -516,11 +646,13 @@ class RemindersFeature:
         self._register(brain)
         return rem
 
-    def _view(self, r: dict) -> dict:
+    def _view(self, r: dict, tz=None) -> dict:
+        """`tz`: the timezone, looked up once by a caller that renders a whole list (see `_fmt_vn`)."""
         cron = r.get("cron", "") or ""
+        tz = tz or VN_TZ()
         return {"id": r.get("id"), "text": r.get("text"), "label": r.get("label"),
                 "mode": r.get("mode"), "status": r.get("status"),
-                "due_at": r.get("due_at"), "due_human": _fmt_vn(r.get("due_at", 0)),
+                "due_at": r.get("due_at"), "due_human": _fmt_vn(r.get("due_at", 0), tz),
                 "chat_id": r.get("chat_id"), "repeat_min": r.get("repeat_min", 0),
                 # cron_human: "0 7 * * *" đọc thành "7:00 mỗi ngày". Thẻ việc chỉ hiện biểu thức
                 # thô thì người dùng không biết lịch chạy lúc nào - đúng lỗi khách báo.
@@ -534,10 +666,15 @@ class RemindersFeature:
                 "call": bool(r.get("call")),
                 # 0.429.0: who made it. bot_id names the chatbot whose turn created it ("" = the owner or Javis Core).
                 "created_by": r.get("created_by", ""), "bot_id": r.get("bot_id", ""),
+                "bot_chat": r.get("bot_chat", ""),
                 # the Partners-page assistant it runs as ("" = Javis).
                 "agent": r.get("agent", ""),
-                "next_runs": next_runs(cron) if cron and r.get("status") == "pending" else [],
+                # C7: the account that made it ("" = the owner), and why it is paused when its account was held.
+                "user_id": r.get("user_id", ""), "paused_reason": r.get("paused_reason", ""),
+                "next_runs": next_runs(cron, tz=tz) if cron and r.get("status") == "pending" else [],
                 "result": (r.get("result") or "")[:500], "error": r.get("error", ""),
+                # issue 1480: slots skipped because an earlier run was late or long (0 = none so far).
+                "missed_total": int(r.get("missed_total") or 0), "missed_last": int(r.get("missed_last") or 0),
                 # A pending network retry (code 26): which retry the next run is, out of how many.
                 "retry_count": int(r.get("retry_count") or 0), "retry_max": len(RETRY_DELAYS_S),
                 # The Tasks page (0.422.0) turns its run button into a stop button while this is true.
@@ -545,10 +682,13 @@ class RemindersFeature:
 
     def update(self, brain: str, rid: str, *, text=None, label=None, mode=None, chat_id=None,
                cron=None, at=None, delay_min=None, due_at=None, muc_quyen=None,
-               remember_last=None, speak=None, call=None) -> dict:
+               remember_last=None, speak=None, call=None, agent=None) -> dict:
         """Sửa 1 nhắc/lịch ĐANG CHỜ: nội dung, tên, kiểu, và thời điểm. Trả {"ok", "error",
         "reminder"}. Chỉ nhận tham số được truyền (None = giữ nguyên) nên gọi sửa một phần
-        được. Đổi lịch thì tính lại due_at ngay để người dùng thấy lần chạy kế tiếp mới."""
+        được. Đổi lịch thì tính lại due_at ngay để người dùng thấy lần chạy kế tiếp mới.
+
+        `agent` hands the job to another Partners-page assistant (a slug from agents/<slug>.md); AGENT_CLEAR gives it
+        back to Javis itself. Whether the assistant file exists is checked by the caller, which knows the brain layout."""
         data = self._load(brain)
         cur = next((r for r in data.get("reminders", []) if r.get("id") == rid), None)
         if cur is None:
@@ -557,7 +697,10 @@ class RemindersFeature:
             return {"ok": False, "error": localefmt.chu("chỉ sửa được nhắc đang chờ (mục đã xong/đã huỷ thì tạo mới)",
                                                         "only pending reminders can be edited (create a new one for done/cancelled items)")}
         if text not in (None, ""):
-            cur["text"] = str(text)[:2000]
+            too_long = text_too_long(text)
+            if too_long:
+                return {"ok": False, "error": too_long}
+            cur["text"] = str(text)
         if label is not None:
             cur["label"] = str(label)[:120]
         if mode not in (None, ""):
@@ -579,6 +722,16 @@ class RemindersFeature:
             if mq not in VALID_MUC_QUYEN:
                 return {"ok": False, "error": localefmt.chu(f"mức quyền không hợp lệ: {muc_quyen}", f"invalid permission level: {muc_quyen}")}
             cur["muc_quyen"] = mq
+        if agent not in (None, ""):
+            raw = str(agent).strip()
+            if raw == AGENT_CLEAR:
+                cur.pop("agent", None)
+            else:
+                ag = agent_slug(raw)
+                if not ag:
+                    return {"ok": False, "error": localefmt.chu(f"tên trợ lý không hợp lệ: {raw}",
+                                                                f"invalid assistant slug: {raw}")}
+                cur["agent"] = ag
         if remember_last is not None:
             cur["remember_last"] = _truthy(remember_last)
         if speak is not None:
@@ -638,7 +791,8 @@ class RemindersFeature:
         a paused one shows its switch off instead of vanishing)."""
         rems = [r for r in self._load(brain).get("reminders", []) if r.get("status") in LIVE_STATUSES]
         rems.sort(key=lambda r: float(r.get("due_at") or 0))
-        return [self._view(r) for r in rems]
+        tz = VN_TZ()                # once for the whole list, not once per reminder
+        return [self._view(r, tz) for r in rems]
 
     def _find(self, data: dict, rid: str):
         return next((r for r in data.get("reminders", []) if r.get("id") == rid), None)
@@ -655,6 +809,7 @@ class RemindersFeature:
             cur["status"] = "paused"
         else:
             cur["status"] = "pending"
+            cur.pop("paused_reason", None)
             now = _now()
             if float(cur.get("due_at") or 0) <= now:
                 nxt = self._next_regular(cur, now)
@@ -711,7 +866,8 @@ class RemindersFeature:
         brain (/viec/all) - tránh main.py thò vào _load/_view riêng tư."""
         rems = [r for r in self._load(brain).get("reminders", []) if r.get("status") == "pending"]
         rems.sort(key=lambda r: float(r.get("due_at") or 0))
-        return [self._view(r) for r in rems]
+        tz = VN_TZ()                # once for the whole list, not once per reminder
+        return [self._view(r, tz) for r in rems]
 
     def move(self, from_brain: str, to_brain: str, rid: str) -> dict:
         """Dời 1 nhắc hẹn sang brain khác, giữ nguyên id + mọi field (cron/due_at/chat_id...).
@@ -819,7 +975,32 @@ class RemindersFeature:
         while self._viec_nen:
             await asyncio.gather(*list(self._viec_nen), return_exceptions=True)
 
+    async def _hold_account(self, brain: str, rem: dict) -> str:
+        """C7: why an account's reminder may not fire now ("" when it may, and always for the owner's). A held
+        reminder is paused with the reason, never run for the owner and never moved to them."""
+        uid = str(rem.get("user_id") or "")
+        if not uid:
+            return ""
+        if rem.get("mode") == "script":
+            why = localefmt.chu("Tạm dừng: tài khoản không chạy được việc script.", "Paused: an account cannot run a script job.")
+        else:
+            why = await asyncio.to_thread(account_background.hold_reason, uid, "reminder",
+                                          self.deps.brain_root(brain), rem.get("user_since") or 0)
+        if why:
+            async with self._io:
+                data = self._load(brain)
+                cur = self._find(data, rem.get("id"))
+                if cur is not None and cur.get("status") == "pending":
+                    cur["status"] = "paused"
+                    cur["paused_reason"] = why[:300]
+                    self._save(brain, data)
+            print(f"[reminders] {rem.get('id')} of {uid} paused: {why}", file=sys.stderr)
+        return why
+
     async def _fire(self, brain: str, rem: dict) -> None:
+        account = str(rem.get("user_id") or "")
+        if account and await self._hold_account(brain, rem):
+            return
         mode = rem.get("mode", "notify")
         text = rem.get("text", "")
         head = rem.get("label") or text
@@ -832,26 +1013,37 @@ class RemindersFeature:
         run_failed = False       # the run itself produced nothing usable (set per mode below)
         stopped = False          # the owner stopped this run (POST /reminders/stop)
         t0 = _now()
+        meta = {}
+        # What the bell shows for this firing (owner, 2026-11-19): set per outcome below, see `_bell_notice`.
+        notice = {}
+        name = notice_text.short_name(rem.get("label") or text)
         if mode == "task":
             previous = ""
             if rem.get("remember_last") and rem.get("result") and float(rem.get("fired_at") or 0) > 0:
                 previous = (f"[{_fmt_vn(rem.get('fired_at'))}] "
-                            + str(rem.get("result") or "")[:PREVIOUS_RESULT_CAP])
+                            + previous_result_text(str(rem.get("result") or "")))
             late_s = _now() - float(rem.get("due_at") or _now())
             extra = {}
             if previous:
                 extra["previous"] = previous
             if late_s >= LATE_NOTE_AFTER_S:
                 extra["late_s"] = late_s
-            if agent_slug(rem.get("agent")):
+            if agent_slug(rem.get("agent")) and not account:
                 extra["agent"] = agent_slug(rem.get("agent"))   # runs as the partner it was made with
             job = ledger_job(str(rem.get("id") or ""), slot)
             async with self.lock:
                 # Same once-only protection as a Kanban job (once_ledger.py): an outside action
                 # (send, post, order) that went through in an earlier attempt of THIS firing is
                 # not repeated by a retry, and one whose outcome is unknown is not repeated either.
-                tok = turn_context.bind(turn_context.make(
-                    "reminder", chat_id=str(rem.get("chat_id") or ""), job=job))
+                _turn = turn_context.make("reminder", chat_id=str(rem.get("chat_id") or ""), job=job)
+                _turn["brain"] = str(brain or "")   # E4a: usage lines name the brain the work ran in
+                _turn.update(assistant=extra.get("agent", ""), job_chat=_turn["chat_id"],
+                             origin_chat=rem.get("origin_chat", ""))
+                if account:
+                    # C7: runs as the account that made it, in its confined lane (`_run_task`).
+                    identity.stamp_turn(_turn, identity.user(account, "system"), self.deps.brain_root(brain))
+                install_ping.poke("activity")   # a turn begins: real activity for the daily install count
+                tok = turn_context.bind(_turn)
                 try:
                     rid_tok = _RUN_RID.set(str(rem.get("id") or ""))
                     try:
@@ -894,6 +1086,7 @@ class RemindersFeature:
                         _RUN_RID.reset(rid_tok)
                 finally:
                     turn_context.reset(tok)
+            body, meta = notice_text.split_block(body)
             run_failed = not (body or "").strip()
             if rem.get("id") in self._stopped:
                 # The owner pressed stop on the Tasks page: no retry, nothing posted.
@@ -914,6 +1107,7 @@ class RemindersFeature:
                 # vai trò, quy trình. Telegram chỉ cần KẾT QUẢ cuối; ghép prompt vào đây vừa rối
                 # vừa làm lộ chỉ dẫn máy như ca Coach Mục Tiêu & Kỷ Luật.
                 msg = body.strip()
+                notice = _bell_notice("done", name, body, meta)
             elif err and retry_at:
                 # The network will likely be back in a few minutes: say so once, on the first
                 # failure, and stay quiet on the retries in between. The final outcome (an answer,
@@ -926,14 +1120,16 @@ class RemindersFeature:
                                            f"(lần 1/{len(RETRY_DELAYS_S)}), việc đã gửi đi rồi thì không gửi lại.",
                                            f"This looks like a network error. Friday will try again at {luc} "
                                            f"(attempt 1 of {len(RETRY_DELAYS_S)}); anything already sent is not sent again."))
+                    notice = _bell_notice("retrying", name, err, meta, at=luc)
                 else:
                     deliver = False
             elif err:
                 msg = localefmt.chu("⚠ Nhắc hẹn chưa chạy được nhiệm vụ: ", "⚠ The reminder could not run its task: ") + err[:300]
+                notice = _bell_notice("failed", name, err, meta)
                 if 0 < attempt <= len(RETRY_DELAYS_S):
                     msg += "\n\n" + localefmt.chu(f"Đã thử lại {attempt} lần vẫn lỗi.",
                                                   f"Still failing after {attempt} retries.")
-                if self.deps.incident_hook:
+                if self.deps.incident_hook and not account:   # C7: an account's failure is reported to it alone
                     try:
                         self.deps.incident_hook("reminder", str(rem.get("id") or ""), brain=brain,
                                                 title=str(head or "")[:160], error=err, request=text[:1500],
@@ -942,6 +1138,7 @@ class RemindersFeature:
                         pass
             else:
                 msg = localefmt.chu("⚠ Nhắc hẹn đã chạy nhưng không trả về nội dung.", "⚠ The reminder ran but returned nothing.")
+                notice = _bell_notice("empty", name, "", meta)
         elif mode == "script":
             async with self.script_lock:
                 out, serr, code = await self._run_script(brain, rem.get("script", ""))
@@ -950,6 +1147,7 @@ class RemindersFeature:
             if code != 0:
                 err = (serr or out or "").strip()
                 tail = err[-1500:]
+                notice = _bell_notice("failed", notice_text.short_name(rem.get("label") or rem.get("script")), tail, {})
                 msg = localefmt.chu(f"⚠ Job script '{rem.get('script')}' lỗi (exit {code})",
                                     f"⚠ Script job '{rem.get('script')}' failed (exit {code})") + (":\n" + tail if tail else "")
             else:
@@ -958,14 +1156,17 @@ class RemindersFeature:
                     deliver = False       # stdout rỗng / cờ [SILENT] → im lặng (giống Hermes)
                 else:
                     msg = clean[:SCRIPT_OUT_CAP]
+                    msg, meta = notice_text.split_block(msg)
+                    notice = _bell_notice("done", notice_text.short_name(rem.get("label") or rem.get("script")), msg, meta)
         else:   # notify
             msg = localefmt.chu("⏰ Nhắc bạn: ", "⏰ Reminder: ") + text
+            notice = {"title": notice_text.clean_line(msg)[:notice_text.TITLE_MAX], "group": "reminder"}
 
         ok, send_err = True, ""
         voice_rel = ""
         if stopped:
             deliver = False
-        if deliver and rem.get("speak") and msg and not msg.startswith("⚠") and self.deps.make_voice:
+        if deliver and rem.get("speak") and msg and not msg.startswith("⚠") and self.deps.make_voice and not account:
             # 0.202.0: "read it to me": the same text as a voice note, linked under the message (a player on the web)
             # and sent as an audio file where the channel needs the file itself (Telegram).
             try:
@@ -1002,6 +1203,21 @@ class RemindersFeature:
                     # A network retry is a new message about the same firing: its own key, or the
                     # inbox would drop the answer as a duplicate of the error posted before it.
                     kw["dedup"] = f"rem:{rem.get('id', '')}:{slot}" + (f":r{attempt}" if attempt else "")
+                if notice and _nhan_kw(self.deps.send_telegram, "notice"):
+                    kw["notice"] = notice
+                if account and _nhan_kw(self.deps.send_telegram, "user_id"):
+                    # C7: the account's own chat and bell only; an empty chat never lands in the owner's Javis Core.
+                    kw["user_id"] = account
+                # #2184: a JAVIS_ASK / JAVIS_CARD buttons block becomes tap buttons on the owner's Telegram.
+                btns = channel_context.reply_buttons(msg)
+                if btns and _nhan_kw(self.deps.send_telegram, "buttons"):
+                    kw["buttons"] = btns
+                # Owner, 2026-12-02: a plain reminder ("drink water") goes to the bell, the push and Telegram only.
+                # It has nothing to talk over afterwards, so a copy in the chat only made the chat longer. A job's
+                # result (task, script) stays in the chat, where the assistant can read it on the next turn. One
+                # that rings the dashboard or reads itself aloud keeps its chat copy: the call and the player live there.
+                if mode == "notify" and not rem.get("call") and not voice_rel and _nhan_kw(self.deps.send_telegram, "in_chat"):
+                    kw["in_chat"] = False
                 ok, send_err = await self.deps.send_telegram(
                     rem.get("chat_id", ""), channel_context.strip_control_blocks(msg), **kw)
             except Exception as e:
@@ -1012,7 +1228,7 @@ class RemindersFeature:
                                               str(Path(self.deps.brain_root(brain)) / voice_rel), brain)
                 except Exception as e:
                     print(f"[reminders] voice note not sent: {type(e).__name__}: {e}", file=sys.stderr)
-            if mode == "task" and ok and not loi and self.deps.send_file:
+            if mode == "task" and ok and not loi and self.deps.send_file and not account:
                 await self._send_run_images(brain, rem, body, t0)
 
         work_log.append(str(self.deps.brain_root(brain)), "reminder", str(rem.get("id") or ""), head,
@@ -1027,13 +1243,13 @@ class RemindersFeature:
                 # tới cả giờ): chỉ ghi kết quả, KHÔNG dựng lại lịch cron/repeat - bản trước ghi
                 # đè status về "pending" nên nhắc đã huỷ sống lại.
                 cur["fired_at"] = _now()
-                cur["result"] = (body or "")[:2000]
+                cur["result"] = (body or "")[:RESULT_KEEP]
                 cur["error"] = (err or ("" if ok else send_err) or "")[:400]
                 if cur.get("status") == "failed" and rem.get("retry_of") and ok and not run_failed:
                     cur["status"] = "done"   # a retry of the failed firing (Javis Core) worked
             elif cur is not None:
                 cur["fired_at"] = _now()
-                cur["result"] = (body or "")[:2000]
+                cur["result"] = (body or "")[:RESULT_KEEP]
                 cur["error"] = (err or ("" if ok else send_err) or "")[:400]
                 cron = cur.get("cron")
                 rep = int(cur.get("repeat_min") or 0)
@@ -1049,6 +1265,15 @@ class RemindersFeature:
                 cur.pop("retry_of", None)
                 cur.pop("retry_count", None)
                 cur["last_slot"] = slot      # an incident retry reuses this firing's ledger key
+                # Slots that passed while this firing waited or ran (issue 1480): they are skipped, as before, but now
+                # counted on the reminder and logged, so "every minute" turning into every few minutes is visible.
+                missed = missed_slots(cur, float(slot or 0), _now())
+                if missed:
+                    cur["missed_last"] = missed
+                    cur["missed_total"] = int(cur.get("missed_total") or 0) + missed
+                    cur["missed_at"] = _now()
+                    print(f"[reminders] {cur.get('id')}: {missed} lần chạy bị lỡ vì lượt trước trễ/chạy lâu",
+                          file=sys.stderr)
                 if cron:
                     try:
                         cur["due_at"] = cron_util.cron_next(cron, _now(), VN_TZ())
@@ -1135,6 +1360,10 @@ class RemindersFeature:
             argv = [str(rp)]   # file thực thi có shebang (đã kiểm tra os.X_OK lúc tạo)
         env = dict(os.environ)
         env["JAVIS_BRAIN_ROOT"] = str(self.deps.brain_root(brain))
+        import brain_wall                # a script of one brain is that brain's work, whoever scheduled it
+        root = str(self.deps.brain_root(brain))
+        with brain_wall.coworker(root):
+            argv = await asyncio.to_thread(brain_wall.command, argv, root, root)
         try:
             proc = await asyncio.create_subprocess_exec(
                 *argv, cwd=self.deps.brain_root(brain), env=env,
@@ -1143,6 +1372,11 @@ class RemindersFeature:
         except Exception as e:
             return "", localefmt.chu(f"không chạy được script: {type(e).__name__}: {e}",
                                      f"could not run the script: {type(e).__name__}: {e}"), -1
+        try:   # a scheduled script is background work: below the web server's CPU priority (cpu_yield.py)
+            import cpu_yield
+            cpu_yield.lower(proc.pid)
+        except Exception:  # noqa: BLE001
+            pass
         try:
             out_b, err_b = await asyncio.wait_for(proc.communicate(), timeout=SCRIPT_TIMEOUT_S)
         except asyncio.TimeoutError:
@@ -1211,18 +1445,47 @@ class RemindersFeature:
             print(f"[recipes] prefetch skipped: {type(e).__name__}: {e}", file=sys.stderr)
             return ""
 
+    async def _agent_model(self, brain: str, agent: str) -> Optional[dict]:
+        """{provider, model, reasoning} of the assistant a reminder runs as, None to keep the background model."""
+        if not (agent and self.deps.agent_job_spec and self.deps.aux_swap_spec):
+            return None
+        try:
+            # Worker thread: it reads the assistant's file, like build_agent_prompt (2026-11-09).
+            spec = await asyncio.to_thread(self.deps.agent_job_spec, brain, agent)
+        except Exception as e:  # noqa: BLE001 - the job still runs, on the background model
+            print(f"[reminders] assistant '{agent}' model unreadable, background model: {type(e).__name__}: {e}",
+                  file=sys.stderr)
+            return None
+        return spec if isinstance(spec, dict) and spec.get("provider") else None
+
     async def _run_task(self, brain: str, text: str, muc_quyen: str = "", previous: str = "",
                         late_s: float = 0.0, intro: str = "", agent: str = ""):
         """mode 'task': tới giờ chạy engine làm việc user đã hẹn. Trả (kết_quả, lỗi).
 
         Mức quyền quyết định nó được chạm tới đâu, khớp với ba mức của loop:
-          suggest - chỉ đọc (MCP đọc + đọc file), không ghi gì
+          suggest - chỉ đọc (đọc file, đọc kết nối trong trang Ứng dụng của Javis), không ghi gì. Connector gắn
+                    vào tài khoản Claude (mcp__claude_ai_*) chỉ dùng được ở Toàn quyền (issue 2061, 2026-12-02)
           auto    - thêm quyền ghi file trong vault, hub vẫn chặn nhóm tool nguy hiểm
           full    - toàn quyền: mọi tool, mọi MCP đã đấu, gồm cả nhóm hành động ra ngoài
         """
+        if turn_context.current() is None:
+            # A webhook event (and any other caller with no turn of its own) runs as a background job, never as the
+            # owner's chat: owner-only tools such as the Mine tab tell the two apart by the turn (29/11/2026).
+            _turn = turn_context.make("background")
+            _turn["brain"] = str(brain or "")   # E4a: usage lines name the brain the work ran in
+            install_ping.poke("activity")   # a turn begins: real activity for the daily install count
+            tok = turn_context.bind(_turn)
+            try:
+                return await self._run_task(brain, text, muc_quyen, previous, late_s, intro, agent)
+            finally:
+                turn_context.reset(tok)
         mq = str(muc_quyen or "").strip().lower()
         if mq not in VALID_MUC_QUYEN:
             mq = MUC_QUYEN_MAC_DINH
+        account_cli = (account_background.engine_for_turn(self.deps.brain_root(brain), mq, "reminder")
+                       if account_background.turn_account() else None)
+        if account_cli is not None:
+            agent = ""     # C7: an account's reminder runs as the account, never as one of the owner's assistants
         sysprompt = None
         as_agent = False
         if agent and self.deps.build_agent_prompt:
@@ -1236,14 +1499,17 @@ class RemindersFeature:
                 print(f"[reminders] assistant '{agent}' unavailable, running as Javis: {type(e).__name__}: {e}",
                       file=sys.stderr)
                 sysprompt = None
-        if sysprompt is None:
+        if sysprompt is None and account_cli is None:
             try:
                 # 2026-11-09: built on a worker thread. It reads every skill, agent and plugin of the brain; on the event loop it
                 # froze the whole server for 2 to 5 s on the owner's VPS (GET /health/loop).
                 sysprompt = await asyncio.to_thread(self.deps.build_system_prompt, brain)
             except Exception:
                 sysprompt = ""
-        if mq == "full":
+        if account_cli is not None:
+            # C7: the account's confined lane (hub tools only, its model, its connection levels), at this level.
+            cli = account_cli
+        elif mq == "full":
             # TOÀN QUYỀN: không allowlist → mọi tool + mọi MCP đã đấu (mirror nhánh full của
             # loop). Đây là mức DUY NHẤT làm được việc user hẹn kiểu "tới giờ thì gửi/đăng/đặt":
             # nhóm tool hành động ra ngoài bị hub xếp loại nguy hiểm nên hai mức dưới không
@@ -1279,39 +1545,51 @@ class RemindersFeature:
                 if mcpf:
                     cli.mcp_config = mcpf
                     cli.mcp_strict = True
-        cli = aux_engine.apply(self.deps, cli, mode=mq, tag="reminder")
+        spec = await self._agent_model(brain, agent) if as_agent else None
+        if account_cli is not None:
+            pass
+        elif spec:
+            # The assistant's own model at its own effort first, then the usage order's fallbacks at their own settings.
+            cli = self.deps.aux_swap_spec(cli, mq, "reminder", spec)
+        else:
+            cli = aux_engine.apply(self.deps, cli, mode=mq, tag="reminder")
         # Trần chung cho fork nền (mặc định không giới hạn từ 2026-11-07, env JAVIS_BG_MAX_WALL_S). Số cứng 300s cũ
         # từng giết việc lịch thật đang chạy dở - xem doc tại aux_engine.bg_max_wall_s.
         cli.max_wall_s = aux_engine.bg_max_wall_s()
         if not cli.is_available():
             return "", localefmt.chu("Claude CLI chưa cài", "Claude CLI is not installed")
-        rang_buoc = {
-            "suggest": ("Mức quyền của nhắc hẹn này là CHỈ ĐỌC: được đọc dữ liệu thật qua MCP "
-                        "và đọc file, KHÔNG ghi file, KHÔNG hành động ra ngoài. Việc nào cần "
-                        "hành động thì mô tả lại cho user tự làm."),
-            "auto": ("Mức quyền của nhắc hẹn này là ĐƯỢC GHI FILE: đọc dữ liệu thật qua MCP và "
-                     "ghi file nháp trong vault, nhưng KHÔNG tạo đơn / tiêu tiền / chạy quảng "
-                     "cáo / đăng bài / gửi tin ra ngoài."),
-            # Không kể lể "hãy cẩn thận": user đã được cảnh báo lúc tạo và đã chọn mức này. Nói
-            # đúng một điều model cần biết mà nó không tự suy ra được: việc này chạy KHÔNG có
-            # ai ngồi cạnh, nên hỏi lại là hỏi vào hư không.
-            "full": ("Mức quyền của nhắc hẹn này là TOÀN QUYỀN: user đã chủ động cấp, nên cứ "
-                     "làm đúng việc được giao bằng các công cụ đã đấu, gồm cả hành động ra "
-                     "ngoài. Không có ai ngồi cạnh để duyệt hay trả lời câu hỏi ở bước này: "
-                     "làm được thì làm rồi thuật lại đã làm gì, không làm được thì nói thẳng "
-                     "là chưa làm và vì sao, tuyệt đối đừng hỏi lại rồi ngồi đợi."),
+        limits = {
+            "suggest": ("Permission level of this scheduled job: READ ONLY. You may read real data through MCP "
+                        "and read files; do NOT write files and do NOT act outside. Anything that needs an "
+                        "action, describe it for the owner to do."),
+            "auto": ("Permission level of this scheduled job: MAY WRITE FILES. Read real data through MCP and "
+                     "write draft files in the vault, but do NOT create orders, spend money, run ads, publish "
+                     "posts or send messages outside."),
+            # No "be careful" speech: the owner was warned when creating it and chose this level. Say the one thing the
+            # model cannot infer: nobody sits next to this run, so asking back is asking into the void.
+            "full": ("Permission level of this scheduled job: FULL. The owner granted it, so do the job with the "
+                     "connected tools, outside actions included. Nobody is there to approve or answer a question "
+                     "at this step: if you can do it, do it and report what you did; if you cannot, say plainly "
+                     "it was not done and why. Never ask back and wait."),
         }[mq]
+        # Owner, 2026-11-19 (bell redesign): the bell reads the headline this run writes, and a run that repeats and
+        # found nothing new stays out of the chat (`[SILENT]`, same rule as script jobs).
+        recurring = bool(_RECIPE_JOB.get())
+        silent = ("\n\nThis job repeats. If its task is to watch or check for something and this run found "
+                  "nothing new and nothing that needs the owner, answer only [SILENT]. A job whose task is to "
+                  "send a report always reports.") if recurring else ""
         # `intro` (0.198.0): another caller of this runner, such as a webhook, says what woke it.
         prompt = (
-            (intro or "NHIỆM VỤ NHẮC HẸN - tới giờ user đã đặt trước.")
-            + " Làm việc dưới đây rồi VIẾT câu trả lời "
-            "NGẮN GỌN như tin nhắn Telegram gửi cho user (tiếng Việt, không bảng, không gạch ngang dài). "
-            + rang_buoc + "\n\n"
-            "Việc cần làm:\n" + text
+            (intro or "SCHEDULED JOB - the time the owner set has come.")
+            + " Do the work below, then WRITE a SHORT answer like a chat message to the owner "
+            "(in the language the job is written in, no tables, no long dashes). Report what came out, "
+            "not what you are about to do. "
+            + limits + silent + "\n\n" + notice_text.PROMPT + "\n\n"
+            "Job:\n" + text
             + task_context_note(previous, late_s)
         )
         recipe_job = _RECIPE_JOB.get()
-        if recipe_job:
+        if recipe_job and account_cli is None:
             prompt += await self._prefetch(brain, text, mq, recipe_job)
         out, err = "", ""
         try:
@@ -1337,9 +1615,11 @@ class RemindersFeature:
         def reminders_list(brain: str = Query("brain")):
             rems = sorted(self._load(brain).get("reminders", []),
                           key=lambda r: float(r.get("due_at", 0)))
-            pending = [self._view(r) for r in rems if r.get("status") == "pending"]
-            paused = [self._view(r) for r in rems if r.get("status") == "paused"]
-            history = [self._view(r) for r in rems if r.get("status") not in LIVE_STATUSES][-30:]
+            tz = VN_TZ()            # once for the whole request, not once per reminder
+            pending = [self._view(r, tz) for r in rems if r.get("status") == "pending"]
+            paused = [self._view(r, tz) for r in rems if r.get("status") == "paused"]
+            # Cut to the 30 that are returned BEFORE rendering: the store keeps hundreds of finished reminders.
+            history = [self._view(r, tz) for r in [r for r in rems if r.get("status") not in LIVE_STATUSES][-30:]]
             ready, why = self.notify_status()
             return {"pending": pending, "paused": paused, "history": history,
                     "counts": {"pending": len(pending)},
@@ -1374,7 +1654,9 @@ class RemindersFeature:
                         speak=_truthy(p.get("speak")),
                         call=_truthy(p.get("call")),
                         bot_id=str(p.get("bot_id") or ""),
+                        bot_chat=str(p.get("bot_chat") or ""),
                         agent=str(p.get("agent") or ""),
+                        origin_chat=p.get("origin_chat") or "",
                     )
             except NotifyNotReady as e:
                 # can_force: chỗ gọi (dashboard/chat) hỏi lại người dùng rồi tạo tiếp với
@@ -1428,13 +1710,15 @@ class RemindersFeature:
                                    cron: str = Form(None), at: str = Form(None),
                                    delay_min: str = Form(None), due_at: str = Form(None),
                                    muc_quyen: str = Form(None), remember_last: str = Form(None),
-                                   speak: str = Form(None), call: str = Form(None)):
+                                   speak: str = Form(None), call: str = Form(None),
+                                   agent: str = Form(None)):
             """Sửa nhắc/lịch đang chờ (trang Việc định kỳ: nút Sửa). Bỏ trống trường nào thì giữ
             nguyên trường đó; truyền cron HOẶC at/delay_min/due_at để đổi thời điểm."""
             async with self._io:
                 return self.update(brain, id, text=text, label=label, mode=mode, chat_id=chat_id,
                                    cron=cron, at=at, delay_min=delay_min, due_at=due_at,
-                                   muc_quyen=muc_quyen, remember_last=remember_last, speak=speak, call=call)
+                                   muc_quyen=muc_quyen, remember_last=remember_last, speak=speak, call=call,
+                                   agent=agent)
 
         @router.post("/reminders/pause")
         async def reminders_pause(id: str = Form(...), brain: str = Form("brain"), paused: str = Form("1")):
@@ -1491,15 +1775,17 @@ def _truthy(v) -> bool:
     return str(v or "").strip().lower() in ("1", "true", "yes", "on")
 
 
-def next_runs(cron: str, count: int = NEXT_RUNS_SHOWN, after: Optional[float] = None) -> list:
+def next_runs(cron: str, count: int = NEXT_RUNS_SHOWN, after: Optional[float] = None, tz=None) -> list:
     """The next `count` firings of a cron schedule as [{"at", "human"}], so a person confirms a
-    schedule by its dates instead of decoding "0 9 1 * *". Empty on a bad expression."""
+    schedule by its dates instead of decoding "0 9 1 * *". Empty on a bad expression.
+    `tz`: a timezone the caller already looked up (see `_fmt_vn`); looked up once here otherwise."""
     out = []
     t = _now() if after is None else float(after)
     try:
+        tz = tz or VN_TZ()
         for _ in range(max(0, int(count))):
-            t = cron_util.cron_next(cron, t, VN_TZ())
-            out.append({"at": t, "human": _fmt_vn(t)})
+            t = cron_util.cron_next(cron, t, tz)
+            out.append({"at": t, "human": _fmt_vn(t, tz)})
     except Exception:
         return []
     return out

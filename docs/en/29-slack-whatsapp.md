@@ -12,7 +12,7 @@ Since 0.71.0 Javis talks on Slack and WhatsApp, in the same two ways as Telegram
 | How Javis connects | Socket Mode: Javis opens the connection, **no domain needed** | Webhook: Meta calls Javis, **needs an HTTPS domain** |
 | Groups | Channels (Javis answers when mentioned, in the thread) | Private chats only |
 | Files | Images and documents, both ways | Images and documents, both ways |
-| Voice messages | Transcribed (needs a Groq key on the Models page) | Transcribed (same) |
+| Voice messages | Transcribed (needs one ear: a ChatGPT plan, a Groq/OpenAI/Gemini key or the offline ear) | Transcribed (same) |
 | Writing first | Anytime | Only within 24 hours of the person's last message |
 
 ---
@@ -43,7 +43,11 @@ oauth_config:
       - im:read
       - im:write
       - channels:history
+      - channels:read
       - groups:history
+      - groups:read
+      - mpim:history
+      - mpim:read
       - files:read
       - files:write
       - users:read
@@ -54,10 +58,16 @@ settings:
       - message.im
       - message.channels
       - message.groups
+      - message.mpim
+      - member_joined_channel
+      - channel_left
+      - group_left
   socket_mode_enabled: true
   org_deploy_enabled: false
   token_rotation_enabled: false
 ```
+
+**Already made the app from an older version of this guide?** It keeps working. To also get channel names in the inbox, the join and leave notices, and group DMs, open the app's **App Manifest**, paste the manifest above again, save, then **Install App → Reinstall to Workspace**. The tokens stay the same.
 
 3. **Basic Information → App-Level Tokens → Generate Token and Scopes**: add the scope `connections:write`, generate, copy the token that starts with `xapp-`.
 4. **Install App → Install to Workspace**, then copy the **Bot User OAuth Token** that starts with `xoxb-`.
@@ -80,7 +90,9 @@ Bot commands start with `!` instead of `/` on Slack, because Slack keeps `/` for
 
 ## WhatsApp
 
-WhatsApp only works through Meta's official **WhatsApp Business Cloud API**. Javis never logs into a personal WhatsApp account (that breaks WhatsApp's terms and gets numbers banned).
+WhatsApp only works through Meta's official **WhatsApp Business Cloud API**. Javis itself never logs into a personal WhatsApp account (that breaks WhatsApp's terms and gets numbers banned).
+
+**Personal WhatsApp by QR code** comes from the `javis.whatsapp` Store pack, from Javis 0.681.0. It runs on the unofficial Baileys library: whoever installs it reads the warnings on the QR screen and takes the ban risk themselves. Guide and full warnings: [whatsapp-ca-nhan.md](https://git.javisos.com/javis-store/blob/main/huong-dan/whatsapp-ca-nhan.md). For a bot that answers many customers, keep the official path below.
 
 ### Before you start
 

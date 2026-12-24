@@ -223,12 +223,18 @@
       } catch (e) {}
       if (typeof ResizeObserver === "function") {
         try {
+          // Owner, 23/11/2026 (a pasted image over the grey suggestion): the attachment strip above the box grows over
+          // 0.2s and pushes the box DOWN without changing its size, so the size alone never told us. The place is
+          // part of the key now, and the card around the box is watched too (it grows as the strip does).
           var seen = "";
-          new ResizeObserver(function () {
-            var now = el.clientWidth + "x" + el.clientHeight;
+          var key = function () { return el.clientWidth + "x" + el.clientHeight + "@" + el.offsetLeft + "," + el.offsetTop; };
+          var ro = new ResizeObserver(function () {
+            var now = key();
             if (now !== seen && shownOn === el) show();
-            seen = el.clientWidth + "x" + el.clientHeight;
-          }).observe(el);
+            seen = key();
+          });
+          ro.observe(el);
+          if (el.parentNode && el.parentNode.nodeType === 1) ro.observe(el.parentNode);
         } catch (e) {}
       }
     }
@@ -280,6 +286,11 @@
       ghost.hidden = false;
       el.classList.add("sug-ghosted");
       if (typeof getComputedStyle !== "function" || !ghost.style) return;
+      // Owner, 17/11/2026 (Teams, a screenshot: the grey suggestion over the "is typing" line): the layer was placed
+      // against a box further up, so a line that showed up above the input afterwards (who is typing, a pill, a goal
+      // bar) pushed the input down and left the suggestion where it was. Placed against the input's own row, nothing
+      // above can move one without the other.
+      if (host.style && getComputedStyle(host).position === "static") host.style.position = "relative";
       var cs = getComputedStyle(el);
       MIRROR.forEach(function (p) { ghost.style[p] = cs[p]; });
       shrinkBack(el);

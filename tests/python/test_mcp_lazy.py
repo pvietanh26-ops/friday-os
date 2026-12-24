@@ -170,6 +170,13 @@ _AMB = [{"name": "Google Drive", "url": "https://g"}, {"name": "Gmail", "url": "
 # ---- _ambient_prefix / _match_ambient (pure) ----
 check("_ambient_prefix: 'Google Drive' → 'Google_Drive'", mcp_hub._ambient_prefix("Google Drive") == "Google_Drive")
 check("_ambient_prefix: rỗng → 'mcp'", mcp_hub._ambient_prefix("") == "mcp")
+check("_ambient_prefix keeps '-' like Claude Code: a plugin server's real tool prefix",
+      mcp_hub._ambient_prefix("plugin:small-business:hubspot") == "plugin_small-business_hubspot")
+_plug = [{"name": "plugin:small-business:hubspot", "url": ""}, {"name": "plugin:design:figma", "url": ""}]
+check("_match_ambient: a plugin server matches by its own name",
+      [s["name"] for s in mcp_hub._match_ambient(_plug, "mở file figma")] == ["plugin:design:figma"])
+check("_match_ambient: plugin and category words do not match every plugin server",
+      mcp_hub._match_ambient(_plug, "tạo plugin cho small business") == [])
 check("_match_ambient: 'tìm file trên drive' → Google Drive",
       [s["name"] for s in mcp_hub._match_ambient(_AMB, "tìm file trên drive")] == ["Google Drive"])
 check("_match_ambient: khớp theo prefix 'google_drive'",
@@ -437,7 +444,7 @@ check("thực đơn nêu tên hiển thị của plugin", "TTS Dropship" in _men
 check("thực đơn nói plugin đó LÀM GÌ (mô tả từ manifest)", "dropship" in _menu.lower())
 check("đếm đúng số tool của riêng plugin đó", "2 tool" in _menu)
 check("builtin vẫn ở nhóm javis với mô tả nội bộ",
-      "javis (" in _menu and "skill của brain" in _menu)
+      "javis (" in _menu and "skill của brain" in _menu and "nhóm chat" in _menu)
 
 # Không có `group_desc` (plugin đời cũ) thì vẫn phải gọi tên nhóm, chỉ là thiếu mô tả - suy
 # biến nghiêng về "nói được tên" chứ không quay lại gộp chung.

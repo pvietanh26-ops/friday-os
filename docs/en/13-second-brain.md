@@ -76,6 +76,33 @@ The starting brain is named **Brain Default** and cannot be deleted (it is the "
 
 Until you set an order, brains sort by their shown name with numbers read by value: "2-..." comes before "10-...". A brain created after you set an order goes to the end of the list.
 
+### Brains are closed to each other
+
+Each brain is a corner of its own. The coworkers, chatbots and background work of a brain read and change that brain only, even at Full access. There is nothing to turn on: closed is the default.
+
+To let coworkers of the other brains read one:
+
+1. Click the brain's name in the left corner of the top bar.
+2. Press the pencil on the row of the brain to open.
+3. Tick **Let coworkers of other brains read this one**. It takes effect at once, without Save. Untick it to close the brain again.
+
+An open brain can only be **read** from elsewhere, never changed. Its row shows **Open to others**. The tick belongs to the machine Javis runs on and does not travel with the GitHub backup: with several machines, tick it on each.
+
+| Who | Which brains it reads |
+|---|---|
+| Coworkers, workflows, Teams, chatbots | Their own brain, and the brains you opened |
+| Reminders, loops, Kanban, webhooks | The brain of that job, and the brains you opened |
+| A sub brain | Its main brain too, read only |
+| You, chatting with Javis directly | Every brain |
+
+**Connections** (Gmail, Facebook, a CRM...) are still shared by every brain, as before. This part is about files, memory and chat history.
+
+**How strong it is.** With Docker on Linux (kernel 5.13 or later, Docker 23 or later) the operating system itself refuses, however a command is written. On Windows, on macOS, or on Linux installed directly with the brains under the user's home folder, Javis stops the file tools and the shell of Claude Code and of the models that run on an API key; Codex, Grok Build and Antigravity are only told, and the brain picker says so. On those machines a shell command that writes into a brain that is open to others is not stopped yet either. On a kernel before 5.19 everything is stopped too, but a coworker cannot move a file from one folder to another with `git mv`: it copies and deletes instead.
+
+A few places are not split by brain yet, because the AI tools need them: files you just sent into a chat, long command output, the instructions of a running turn, files made by background work, and the transcripts Claude Code, Codex and the others keep in the machine's home folder. A plugin you write in a brain is code that runs inside Javis itself, so it is not limited either.
+
+`JAVIS_BRAIN_WALL` in [.env configuration](16-env-configuration.md) turns this off.
+
 ### Creating a new brain
 
 1. Click the ➕ button next to the brain selector.
@@ -221,6 +248,22 @@ If you have piled up unprocessed sources, you can hand Javis a **loop** running 
 
 Details of each mode, how to enable and disable, reading the log and safety tips: [Recurring jobs and reminders](08-recurring-jobs.md).
 
+## Asking the Wiki: search first, read after
+
+When you ask about something already in the brain ("what does the wiki say about pricing", "compare these two frameworks"), Javis no longer reads the whole `wiki/index.md` and then every page in full. It uses the `javis_wiki` tool to fetch just the passages it needs, so each question costs far fewer tokens once the Wiki is thick.
+
+There is nothing to switch on. On the first question Javis indexes every note in `wiki/` and `sources/`; after that it only rereads files that changed.
+
+The tool does three things:
+
+- **Search** (`op=search`): returns the best matching passages, Wiki pages ranked ahead of sources, plus the pages linked to them by `[[link]]`. Typing without Vietnamese accents still finds accented words.
+- **Read** (`op=read`): one passage with the text around it, or just one section of a page (as in `[[Page#Section]]`). For a long page with no section named, Javis gets its outline to choose from instead of the whole page.
+- **Map** (`op=map`): an overview of about 1,500 characters with page counts, the most linked pages, folders, orphan pages and broken links.
+
+Each answer from the tool has a character ceiling (6,000 by default for search, 8,000 for read). Over the ceiling the best match is always kept, and whatever was cut is named along with how many characters would fetch it all, so Javis knows what it is missing.
+
+The index lives in Javis's state folder (the file `wiki_recall.db`), not in the brain. Delete that file and Javis rebuilds it on the next question. To turn it off entirely, set `JAVIS_WIKI_RECALL=0` in `.env` and restart; Javis goes back to reading `wiki/index.md` as before. Customer-facing bots do not see this tool.
+
 ## Wiki linting (LINT)
 
 Once the Wiki is thick, you should audit it periodically. LINT only **reads and lists problems**, it never fixes anything, so it is very safe.
@@ -231,7 +274,7 @@ The standalone "LINT Wiki" button of old is gone. LINT now runs inside the **Cur
 2. Click **🧹 Curator now** to run one pass immediately. The button changes to "Cleaning...".
 3. Or click the status button under **Curator (periodic maintenance)** to flip it from "○ Off" to "● On", then click **💾 Save configuration** so Javis runs it on a cycle (the Curator is off by default, and the cycle when on is 24 hours).
 
-The result changes nothing, it only pours into the **Learning log** block as "Wiki LINT (suggestions, nothing changed)". It looks for: duplicate pages, pages nobody links to (orphans), broken `[[...]]` links, unresolved contradictions, and thin areas of knowledge (gaps). Read the list and decide yourself what to fix, do not let Javis fix everything at once.
+The result changes nothing, it only pours into the **Learning log** block as "Wiki LINT (suggestions, nothing changed)". It looks for: duplicate pages, pages nobody links to (orphans), broken `[[...]]` links, unresolved contradictions, and thin areas of knowledge (gaps). Read the list and decide yourself what to fix, do not let Javis fix everything at once. For a quick look at orphan pages and broken links without a full pass, ask Javis for the "wiki map" (the `javis_wiki` tool, op=map).
 
 ## Quick reference of buttons and states
 

@@ -175,6 +175,24 @@ check("cờ `da_chon` khớp danh sách của bot (people và groups)",
       by[P]["da_chon"] and by[G]["da_chon"] and not by[Q]["da_chon"] and not by[G2]["da_chon"])
 tim = chatbot_cuoc_chat.danh_sach(bot5.get("accounts") or [], "Lớp", 50, [], bot5)
 check("ô tìm lọc theo tên", [d["id"] for d in tim] == [G], [d["id"] for d in tim])
+# Owner, 18/11/2026: a ticked group the list did not hold (search, or past the page) showed as a bare id.
+ten = chatbot_cuoc_chat.ten_da_chon(bot5.get("accounts") or [], [P, G, G2, "khong-co-trong-hop-thu"])
+check("`ten_da_chon` trả tên thật của các cuộc chat đang tick, dù ô tìm lọc mất chúng",
+      ten.get(P) == "Học viên A" and ten.get(G) == "Lớp Javis OS", ten)
+check("nhóm chưa rõ tên vẫn ra tên dự phòng 'Nhóm …', không phải id trần, không mượn tên người nhắn",
+      ten.get(G2, "").startswith("Nhóm") and ten.get(G2) != G2 and "Học viên C" not in ten.get(G2, ""), ten)
+check("id Hộp thư chưa từng thấy thì không có tên (form giữ id như cũ)", "khong-co-trong-hop-thu" not in ten, ten)
+mot = chatbot_cuoc_chat.danh_sach(bot5.get("accounts") or [], "", 1, [], bot5)
+by1 = {d["id"]: d for d in mot}
+check("dòng đã chọn không bị giới hạn trang cắt mất, và mang tên thật",
+      by1.get(P, {}).get("ten") == "Học viên A" and by1.get(G, {}).get("ten") == "Lớp Javis OS", mot)
+private_chats = chatbot_cuoc_chat.danh_sach(
+    bot5["accounts"], limit=1, cho=[{"chat_id": G2, "loai": "group"}], bot=bot5, chat_type="private")
+check("group chats and approvals cannot take up the private chat limit",
+      {d["id"] for d in private_chats} == {P, Q}, private_chats)
+group_chats = chatbot_cuoc_chat.danh_sach(
+    bot5["accounts"], q="Lớp", bot=bot5, chat_type="group")
+check("group search still matches group names", [d["id"] for d in group_chats] == [G], group_chats)
 chatbot_runtime._ghi_nhom_cho(b5, {"chat_id": G2, "chat_type": "group", "chat_title": "Nhóm lạ"}, "hi")
 ds2 = chatbot_cuoc_chat.danh_sach(bot5.get("accounts") or [], "", 50, chatbot_runtime.nhom_cho(b5), bot5)
 check("cuộc chat đang chờ duyệt được đánh dấu `cho`", {d["id"]: d for d in ds2}[G2]["cho"])
@@ -233,6 +251,33 @@ def _tin(chat, ai, text, mid, loai, **them):
     return m
 
 
+WAIT_LIMIT = 30.0      # seconds; a ceiling for a slow machine, never a wait: every loop below stops on its condition
+
+
+async def turns_done(limit: float = WAIT_LIMIT):
+    """Wait until every bot turn the last read started has finished (`zc._VIEC` is empty), at most `limit` seconds.
+
+    The channel starts one background task per delivered message, in the same call that reads it, so an empty set
+    means the bot has decided and, if it answers, has sent. A step that expects silence can then be checked for real,
+    and no reply is left over to land in the next step's list."""
+    end = asyncio.get_running_loop().time() + limit
+    while zc._VIEC and asyncio.get_running_loop().time() < end:
+        await asyncio.sleep(0.02)
+
+
+async def wait_sent(sent: list, n: int, limit: float = WAIT_LIMIT):
+    """Wait until the fake Zalo has `n` sent messages, at most `limit` seconds, then a beat for a stray duplicate.
+
+    A fixed 0.3 s failed from 2026-12-14: the first bot turn after start also loads the plugins (about 0.3 s, now on a
+    worker thread), so the reply landed after the check and in the next step's. A 3 s limit on that one step still
+    failed under heavy CPU load (60 busy processes on 4 cores), and the later steps had kept the fixed 0.3 s, so every
+    step now waits for its turn to finish (`turns_done`) and a step that expects a reply also waits here."""
+    end = asyncio.get_running_loop().time() + limit
+    while len(sent) < n and asyncio.get_running_loop().time() < end:
+        await asyncio.sleep(0.05)
+    await asyncio.sleep(0.1)
+
+
 async def dau_cuoi():
     e2e, loi = chatbot_store.create_bot({"name": "E2E", "agent_slug": "e2e", "brain": "b",
                                          "account_ids": ["dt-1"], "audience": "chon",
@@ -241,9 +286,15 @@ async def dau_cuoi():
     ok, err = chatbot_runtime.start_bot(e2e)
     assert ok, err
 
-    async def doc(cho=0.3):
+    async def doc(replies=0):
+        """One read of the account, then wait for the turns it started. `replies` is how many messages the step
+        expects the bot to send; 0 means it expects silence, and keeps the fixed 0.3 s after the turns are done."""
         await zc.doc_mot_lan(dict(CONN))
-        await asyncio.sleep(cho)
+        await turns_done()
+        if replies:
+            await wait_sent(GUI, replies)
+        else:
+            await asyncio.sleep(0.3)
 
     KHO.append(_tin(Q, Q, "Xin chào, cho hỏi chút", "e1", 0))
     await doc()
@@ -254,7 +305,7 @@ async def dau_cuoi():
           chatbot_runtime.nhom_cho(e2e))
 
     KHO.append(_tin(P, P, "Em chào anh", "e2", 0))
-    await doc()
+    await doc(1)
     check("người TRONG danh sách nhắn riêng thì được trả lời, đúng chat riêng",
           len(GUI) == 1 and GUI[0]["threadId"] == P and GUI[0]["threadType"] == 0, GUI)
 
@@ -262,7 +313,7 @@ async def dau_cuoi():
     chatbot_store.update_bot(e2e, {"people": [P, Q]})
     chatbot_runtime.bo_nhom_cho(e2e, Q)
     KHO.append(_tin(Q, Q, "Anh ơi cho em hỏi", "e3", 0))
-    await doc()
+    await doc(1)
     check("cho phép người đó (sửa danh sách) thì tin kế tiếp được trả lời NGAY, không cần khởi động lại",
           len(GUI) == 1 and GUI[0]["threadId"] == Q, GUI)
 
@@ -276,7 +327,7 @@ async def dau_cuoi():
     assert ok, err
     chatbot_runtime.bo_nhom_cho(e2e)
     KHO.append(_tin(G2, "7770001", "@Javis Vũ hỏi cái này", "e5", 1))
-    await doc()
+    await doc(1)
     check("audience=all: nhóm CHƯA khai mà có tag thì được trả lời (type=1 vào đúng nhóm)",
           len(GUI) == 1 and GUI[0]["threadId"] == G2 and GUI[0]["threadType"] == 1, GUI)
 

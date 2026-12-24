@@ -197,7 +197,8 @@ Unlike `/plan`, `/goal` does real work (within the permissions you gave Javis), 
 
 **The goal bar (since 0.290.0).** While a goal exists, a bar sits right above the chat box in every chat view: an icon, the goal text, a timer of how long it has run, then three buttons: **delete**, **pause / resume** and an **arrow** that opens the details (full goal text, round out of five, what is still missing). With several goals (one per conversation) a **number** at the start of the bar says how many; press it to drop down the list and press a row to open that goal's conversation.
 
-- **Pause instead of stop:** pressing the chat's Stop button or typing a new message mid-run only pauses the goal (the timer stops), and your words still come first. Press resume on the bar and Javis runs the next round.
+- **Typing mid-run does not stop the goal:** a message you type while the goal runs is added to the goal. The running round reads it at its next step and every later round carries it, so you can adjust or widen the goal while Javis works. Each such message gives the goal one more round (10 at most). If the running round reports the goal met before it read your message, Javis still runs one more round for it.
+- **Pause instead of stop:** pressing the chat's Stop button only pauses the goal (the timer stops). Press resume on the bar and Javis runs the next round.
 - **Moving to another conversation:** the goal is not lost, it waits. It only moves on while its conversation is open, because the automatic rounds are sent by the browser into the chat you are looking at. Open that conversation again and it carries on.
 - **Reloading the page:** the goal stays on the bar, paused; press resume to run the next round. The five-round cap still holds.
 
@@ -245,7 +246,7 @@ The pinned chip is also a **way back**: click it and the file reopens in the edi
 
 The reverse direction works too: Javis can put images and files from the brain straight into an answer.
 
-- **Images**: Javis writes `![description](attachments/image-name.png)` and the dashboard renders the real image in the chat bubble. Click the image to open that exact file in the **Files** page.
+- **Images**: Javis writes `![description](attachments/image-name.png)` and the dashboard renders the real image in the chat bubble. Click the image to open that exact file in the **Files** page. An image on an outside site Javis does not know shows as a **Tap to load the image** button: tap once, and from then on images from that site show by themselves on this device. Images in the brain and from the big services (Facebook, Zalo, TikTok, Shopee...) still show at once.
 - **Other files** (pdf, docx, xlsx...): Javis writes a markdown link that opens the file in the Files page.
 - **Paths in backticks** such as `Javis/loops/morning-report.md` also become links that open the file.
 - **Wikilinks** `[[Note name]]` become Wikipedia-style navigation links: clicking one makes Javis find that note in the vault and open it.
@@ -517,7 +518,7 @@ Start a new chat that refers to an old one ("carry on with the fish sauce landin
 
 ## Voice notes
 
-Ask Javis to "read it to me", "send a voice note", or say you would rather hear a report than read it, and Javis calls the `javis_voice_note` tool: a short spoken message (up to 1000 characters) is saved as an mp3 in the brain's `attachments/voice/`. The chat shows a player next to the link, Telegram receives it as audio, and Javis still writes the words as text below. The voice is a free Edge voice picked by the language of the text.
+Ask Javis to "read it to me", "send a voice note", or say you would rather hear a report than read it, and Javis calls the `javis_voice_note` tool: a short spoken message (up to 1000 characters) is saved as an mp3 in the brain's `attachments/voice/`. The chat shows a player next to the link. Telegram receives a real **voice message**, like a recorded one: a waveform, the 1.5x or 2x speed button, and "Voice message" in the notification (without ffmpeg on the server it gets the mp3 file as before). Javis still writes the words as text below. The voice is a free Edge voice picked by the language of the text.
 
 Reminders also have a **Read it aloud** box: at the set time, the reminder or the report arrives with a voice note. If Javis is open on a computer or phone, the voice note plays at once like a call (press play when the browser blocks autoplay).
 
