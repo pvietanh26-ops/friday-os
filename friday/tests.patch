@@ -633,7 +633,7 @@ index 16a3a7e4..e46dfadb 100644
        'class="pl-bypack" data-open=' in src_js and "cs.pl_d_pack_note" in src_js)
  
 diff --git a/tests/python/test_install_ping.py b/tests/python/test_install_ping.py
-index b616e677..09e821ac 100644
+index b616e677..c18a3f6f 100644
 --- a/tests/python/test_install_ping.py
 +++ b/tests/python/test_install_ping.py
 @@ -351,14 +351,14 @@ for name in ("before-install.en.txt", "before-install.vi.txt"):
@@ -646,12 +646,12 @@ index b616e677..09e821ac 100644
  check("vi explanation", vi.get("settings.install_count_info") == (
 -    "Mỗi ngày Javis gửi một mã ngẫu nhiên, số phiên bản và việc có đang dùng gói trả phí hay không, để chúng tôi "
 -    "biết có bao nhiêu máy đang cài Javis. Không gửi tên, nội dung trò chuyện, file hay dữ liệu nào của bạn."))
-+    "Mỗi ngày Friday gửi cho nhà phát triển Javis OS (javisos.com) một mã ngẫu nhiên, số phiên bản và việc có đang "
++    "Mỗi ngày Friday gửi cho nhà phát triển bản gốc (javisos.com) một mã ngẫu nhiên, số phiên bản và việc có đang "
 +    "dùng gói trả phí hay không, để họ biết có bao nhiêu máy đang cài. Không gửi tên, nội dung trò chuyện, file hay dữ liệu nào của bạn."))
  check("en explanation", en.get("settings.install_count_info") == (
 -    "Once a day Javis sends a random ID, its version number and whether a paid add-on is active, so we know "
 -    "how many machines run Javis. No names, chats, files or any of your data are sent."))
-+    "Once a day Friday sends the developer of Javis OS (javisos.com) a random ID, its version number and whether a "
++    "Once a day Friday sends the developer of the original app (javisos.com) a random ID, its version number and whether a "
 +    "paid add-on is active, so they know how many machines run it. No names, chats, files or any of your data are sent."))
  check("the Settings save route stores the switch (section general)",
        re.search(r'if "install_ping" in patch:[^\n]*\n\s+cfg\["install_ping"\] = bool\(patch\["install_ping"\]\)', main_src)
@@ -771,6 +771,74 @@ index c5f57464..1d0a5548 100644
  
  # ═══════════ 2. the store route ═══════════
  tmp = Path(tempfile.mkdtemp(prefix="javis-pack-sig-dirs-"))
+diff --git a/tests/python/test_reader_keeper_fork.py b/tests/python/test_reader_keeper_fork.py
+new file mode 100644
+index 00000000..e472e352
+--- /dev/null
++++ b/tests/python/test_reader_keeper_fork.py
+@@ -0,0 +1,62 @@
++"""A forked child must never run the reader keeper's clean-up (FRIDAY OS, 2026-12-24).
++
++uvloop starts a subprocess with fork and runs CPython's after-fork hook in the child, which drops the thread-local
++storage of every other thread. That ran `_ReaderKeeper.__del__` in the child; `_reader_gone` then waited for a lock some
++thread of the parent held at the moment of the fork. No thread is left in the child to release it, so the child never
++reached exec, the parent never got its answer, and the whole server hung while it started (24/12/2026)."""
++from _paths import ROOT, SERVER  # noqa: E402,F401
++import os
++import signal
++import sys
++import tempfile
++import threading
++import time
++from pathlib import Path
++
++import sessions
++
++if not hasattr(os, "fork"):
++    print("ok   no fork on this system: nothing to check")
++    sys.exit(0)
++
++store = sessions.SessionStore(Path(tempfile.mkdtemp(prefix="javis-fork-")) / "c.db")
++ready, leave = threading.Event(), threading.Event()
++
++
++def reader():
++    store._read("SELECT 1")
++    ready.set()
++    leave.wait()
++
++
++t = threading.Thread(target=reader, daemon=True)
++t.start()
++ready.wait(10)
++held, release = threading.Event(), threading.Event()
++
++
++def holder():
++    with store._rconns_lock:
++        held.set()
++        release.wait()
++
++
++threading.Thread(target=holder, daemon=True).start()
++held.wait(10)
++pid = os.fork()   # os.fork runs the same after-fork hook uvloop runs
++if pid == 0:
++    os._exit(0)
++end, done = time.time() + 5, False
++while time.time() < end and not done:
++    done = os.waitpid(pid, os.WNOHANG)[0] == pid
++    time.sleep(0.05)
++if not done:
++    os.kill(pid, signal.SIGKILL)
++    os.waitpid(pid, 0)
++release.set()
++leave.set()
++t.join(10)
++print(("ok   " if done else "FAIL ") + "the child leaves the fork although a parent thread holds the readers' lock")
++gone = store._nreaders == 0
++print(("ok   " if gone else "FAIL ") + "in the parent the reader is still given back when its thread ends")
++sys.exit(0 if done and gone else 1)
 diff --git a/tests/python/test_tao_file_tu_chat.py b/tests/python/test_tao_file_tu_chat.py
 index a3ca4e9c..19fdbfc8 100644
 --- a/tests/python/test_tao_file_tu_chat.py

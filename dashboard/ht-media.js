@@ -25,7 +25,7 @@
   // Speech recognition adds a one-line instruction for the model before the transcript.
   // An inbox preview may end halfway through that instruction or a signed video URL.
   function recordingLabel(text) {
-    if (/^\s*\[(?:Tin THO\u1ea0I qua .+?\. (?:Javis|Friday) |Ng\u01b0\u1eddi d\u00f9ng (?:v\u1eeba )?g\u1eedi (?:m\u1ed9t )?tin tho\u1ea1i(?:\. (?:Javis|Friday)| nh\u01b0ng (?:Javis|Friday)| qu\u00e1 d\u00e0i))/i.test(text)) return "ht.voice";
+    if (/^\s*\[(?:Tin THO\u1ea0I qua .+?\. (?:J\u0061vis|Friday) |Ng\u01b0\u1eddi d\u00f9ng (?:v\u1eeba )?g\u1eedi (?:m\u1ed9t )?tin tho\u1ea1i(?:\. (?:J\u0061vis|Friday)| nh\u01b0ng (?:J\u0061vis|Friday)| qu\u00e1 d\u00e0i))/i.test(text)) return "ht.voice";
     if (/^\s*\[(?:The user sent a video on|Ng\u01b0\u1eddi d\u00f9ng g\u1eedi m\u1ed9t video qua) Messenger: https:\/\//i.test(text)) return "ht.video";
     return "";
   }
