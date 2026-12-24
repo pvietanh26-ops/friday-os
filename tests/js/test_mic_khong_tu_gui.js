@@ -80,8 +80,12 @@ const goiGui = (app.match(/(?<!function )\bsendMessage\(/g) || []).length;
 // 0.349.0: nút "Gửi lại câu này" nhường chỗ cho nút Tua lại, vốn chỉ đưa câu hỏi về ô nhập, không tự gửi: bớt một chỗ.
 // 06/11/2026: thêm một chỗ HOÃN, không phải đường mới: câu người dùng vừa nói cho ChatGPT Live lúc nó hết lượt
 // được gửi qua đường Cơ bản (chuyenSangCoBan), thay vì mất. Chỉ chạy khi máy chủ báo hết lượt (code quota/use_basic).
-check("có 11 chỗ gọi sendMessage (giọng nói, Enter, nút gửi, sau khi tải file xong, sau khi dừng lượt cũ, sau khi nối lại mạng, sau khi mở agent/workflow, adaptive commit, câu chờ lượt trong cuộc gọi, bấm Nghe cuộc gọi hẹn giờ, câu dở khi Live hết lượt)",
-  goiGui === 11, goiGui);
+// 19/11/2026: thêm một chỗ HOÃN nữa, không phải đường mới: tin có "/ten" giữa câu mà trang chưa biết (skill, agent,
+// workflow vừa cài) thì nạp lại danh sách một lần rồi mới gửi chính tin đó.
+check("có 12 chỗ gọi sendMessage (giọng nói, Enter, nút gửi, sau khi tải file xong, sau khi dừng lượt cũ, sau khi nối lại mạng, sau khi mở agent/workflow, adaptive commit, câu chờ lượt trong cuộc gọi, bấm Nghe cuộc gọi hẹn giờ, câu dở khi Live hết lượt, sau khi nạp lại danh sách lệnh /)",
+  goiGui === 12, goiGui);
+check("chỗ thứ 12 nằm TRONG sendMessage, chỉ chạy sau khi nạp lại danh sách lệnh, và chỉ một lần",
+  /window\.JavisSlash\.coLenhLa\(msg\)[\s\S]{0,250}_lenhMoi: true[\s\S]{0,100}sendMessage\(msg, o\);/.test(app));
 check("chỗ thứ 11 chỉ gửi câu đã nói dở, khi chuyển đường Cơ bản",
   /function chuyenSangCoBan\(cauDangNoi = ""[\s\S]{0,500}if \(cauDangNoi\) sendMessage\(cauDangNoi\);/.test(app));
 // Chỗ thứ 11 (0.203.0) KHÔNG phải mic tự gửi: người dùng bấm Nghe trên thẻ cuộc gọi hẹn giờ, đường giọng cơ bản
@@ -119,7 +123,15 @@ const ghiUser = (server.match(GHI_USER) || []).length;
 // 0.441.0 adds the tenth, main._gate_luu_luot: a Javis Gate note (chat_bridge.ghi_chep) in which ChatGPT or Claude
 // records what the OWNER said in that outside chat. It carries the Gate block naming its source, and no engine runs on
 // it. Written by an outside AI the owner connected and allowed (Draft or Full level), never the mic.
-check("chỉ 10 chỗ ghi vai user (web + bot + 3 Live + duyệt quy trình + nối tiếp việc nền + gửi thêm lúc đang chạy, web và kênh + ghi chép Javis Gate)", ghiUser === 10, ghiUser);
+// 2026-12-15 adds the eleventh, main._member_message: a message an account other than the owner TYPED and sent in its
+// own confined chat (member_chat.py). Typed by that person, never the mic.
+// 2026-12-16 adds the twelfth, main._member_channel_turn (D6): a message that account TYPED in its own chat with the
+// owner's Telegram or Zalo bot, linked to it with a code. Text only, never the mic.
+check("chỉ 12 chỗ ghi vai user (web + bot + 3 Live + duyệt quy trình + nối tiếp việc nền + gửi thêm lúc đang chạy, web và kênh + ghi chép Javis Gate + chat tài khoản trên web và trên kênh)", ghiUser === 12, ghiUser);
+check("the eleventh write sits INSIDE _member_message",
+  /async def _member_message[\s\S]{0,6000}append_message, conv_sid, "user", text, client_msg_id=cmid or None\)/.test(server));
+check("the twelfth write sits INSIDE _member_channel_turn",
+  /async def _member_channel_turn[\s\S]{0,4000}append_message, conv_sid, "user", text\)/.test(server));
 check("chỗ thứ sáu nằm TRONG _start_followup_turn",
   /async def _start_followup_turn[\s\S]{0,1600}store\.append_message\(conv_sid, "user", text\)/.test(server));
 const approvalBody = server.slice(server.indexOf('if action == "wf_resume":'), server.indexOf('if action == "resume_now":'));

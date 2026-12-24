@@ -45,7 +45,7 @@ Second Brain không nằm gọn trong một trang riêng mà rải ở vài ch�
 2. **Khung chat** (màn **Javis** hoặc trang **Trò chuyện**, nhóm **Trợ lý**): nơi thả file để INGEST và ra lệnh "nhớ điều này".
 3. **Trang Tự học** (nhóm **Bộ não**): số ký ức đã học, nút học ngay, Curator dọn dẹp, và khối đồng bộ brain lên GitHub. Xem [Tự học](22-tu-hoc.md).
 4. **Trang Tệp tin** (nhóm **Bộ não**): duyệt, sửa, tải lên/tải về mọi file trong brain. Xem [Quản lý tệp tin](05-quan-ly-tep-tin.md).
-5. **Trang Việc định kỳ** (nhóm **Việc**): đặt việc lặp để Javis tự tiêu hoá nguồn theo lịch. Xem [Việc định kỳ & Nhắc hẹn](08-viec-dinh-ky.md).
+5. **Trang Việc định kỳ** (nhóm **Làm việc**): đặt việc lặp để Javis tự tiêu hoá nguồn theo lịch. Xem [Việc định kỳ & Nhắc hẹn](08-viec-dinh-ky.md).
 6. **Trang Cài đặt** (nhóm **Hệ thống**): nhóm **Giao diện & Brain**, mục **Cấu trúc brain**, để chuẩn hoá thư mục.
 
 ## Đa-brain: nhiều bộ não trong một Javis
@@ -75,6 +75,33 @@ Brain khởi đầu tên **Brain Default**, không xoá được (đây là "nã
 3. Bấm **Xong**. Thứ tự lưu trên máy chủ Javis nên điện thoại và máy tính đều thấy giống nhau.
 
 Chưa sắp lần nào thì brain xếp theo tên hiển thị, số đọc theo giá trị: "2-..." đứng trước "10-...". Brain mới tạo sau khi đã sắp sẽ đứng cuối danh sách.
+
+### Các bộ não kín với nhau
+
+Mỗi bộ não là một góc riêng. Cộng sự, chatbot và việc chạy nền của bộ não nào chỉ đọc và sửa được bộ não đó, kể cả khi chạy ở Toàn quyền. Không cần bật gì, mặc định đã kín.
+
+Muốn cộng sự ở bộ não khác đọc được một bộ não:
+
+1. Bấm vào tên bộ não ở góc trái thanh trên cùng.
+2. Bấm cây bút ở hàng của bộ não muốn mở.
+3. Tích **Cho cộng sự ở bộ não khác đọc**. Có hiệu lực ngay, không cần Lưu. Bỏ tích là kín lại.
+
+Mở ra thì cộng sự nơi khác chỉ **đọc** được, không sửa được. Hàng của bộ não đó hiện dòng **Cho đọc chung**. Ô tích này là của riêng máy đang chạy Javis, không đi theo bản sao lưu GitHub: nhiều máy thì tích ở từng máy.
+
+| Ai | Đọc được bộ não nào |
+|---|---|
+| Cộng sự, quy trình, Nhóm, chatbot | Bộ não của nó, và bộ não bạn đã cho đọc chung |
+| Lịch nhắc, việc lặp, Kanban, webhook | Bộ não của việc đó, và bộ não bạn đã cho đọc chung |
+| Bộ não con | Thêm bộ não chính của nó, chỉ đọc |
+| Bạn chat trực tiếp với Javis | Mọi bộ não |
+
+Các **kết nối** (Gmail, Facebook, CRM...) vẫn dùng chung cho mọi bộ não như trước, phần này chỉ nói về tệp, ghi nhớ và lịch sử chat.
+
+**Chặn chắc tới đâu.** Chạy bằng Docker trên Linux (kernel 5.13 trở lên, Docker 23 trở lên) thì hệ điều hành tự từ chối, viết lệnh kiểu gì cũng không mở được. Máy Windows, macOS, hoặc Linux cài thẳng với bộ não nằm trong thư mục người dùng thì Javis chặn ở công cụ đọc tệp và lệnh máy của Claude Code và các model dùng API key; còn Codex, Grok Build và Antigravity mới chỉ được dặn, và bảng chọn bộ não ghi rõ điều đó. Cũng trên các máy này, lệnh máy ghi vào một bộ não đang cho đọc chung thì chưa bị chặn. Kernel cũ hơn 5.19 thì vẫn chặn, chỉ khác là cộng sự không chuyển thẳng tệp từ thư mục này sang thư mục khác bằng `git mv` được, phải chép rồi xoá.
+
+Còn vài chỗ chưa tách theo bộ não vì công cụ AI cần dùng: tệp bạn vừa gửi vào khung chat, kết quả dài của lệnh máy, lời dặn của lượt đang chạy, tệp do Việc nền làm ra, và nhật ký riêng của Claude Code, Codex... trong thư mục người dùng của máy. Plugin tự viết trong một bộ não là mã chạy trong chính Javis nên cũng không bị giới hạn.
+
+Biến `JAVIS_BRAIN_WALL` trong [Cấu hình .env](16-cau-hinh-env.md) tắt được phần này.
 
 ### Tạo brain mới
 
@@ -211,7 +238,7 @@ Nhớ luật vùng cache ở trên: ảnh gốc trong `attachments/` sẽ hết 
 
 Nếu bạn dồn nhiều nguồn chưa xử lý, có thể giao cho Javis một **việc lặp** chạy nền:
 
-1. Vào **Việc định kỳ** (nhóm **Việc** trên rail).
+1. Vào **Việc định kỳ** (nhóm **Làm việc** trên rail).
 2. Bấm **+ Thêm việc**.
 3. Ở **Loại việc**, giữ **🔁 Việc lặp**.
 4. Đặt **Tên** (ví dụ "Tiêu hoá nguồn mới").
@@ -220,6 +247,22 @@ Nếu bạn dồn nhiều nguồn chưa xử lý, có thể giao cho Javis một
 7. Đặt **Chu kỳ (phút, tối thiểu 5)**, chọn **Brain (nơi lưu việc)**, rồi bấm **💾 Lưu**.
 
 Chi tiết từng chế độ, cách bật/tắt, xem nhật ký và mẹo an toàn: [Việc định kỳ & Nhắc hẹn](08-viec-dinh-ky.md).
+
+## Hỏi Wiki: tìm trước, đọc sau
+
+Khi bạn hỏi điều đã có trong brain ("wiki có gì về giá bán", "so sánh hai framework"), Javis không đọc cả `wiki/index.md` rồi mở nguyên từng trang nữa. Nó dùng công cụ `javis_wiki` để lấy đúng đoạn cần, nên mỗi câu hỏi tốn ít token hơn hẳn khi Wiki đã dày.
+
+Bạn không phải bật gì. Lần hỏi đầu, Javis tự lập chỉ mục cho mọi ghi chú trong `wiki/` và `sources/`; các lần sau nó chỉ đọc lại file vừa đổi.
+
+Công cụ làm ba việc:
+
+- **Tìm** (`op=search`): trả về các đoạn khớp nhất, trang Wiki xếp trước trang nguồn, kèm các trang có `[[link]]` nối với chúng. Gõ không dấu vẫn ra chữ có dấu.
+- **Đọc** (`op=read`): một đoạn kèm chữ xung quanh, hoặc chỉ một mục của một trang (dạng `[[Trang#Mục]]`). Trang dài mà không nêu mục thì Javis nhận mục lục để chọn, không phải đọc cả trang.
+- **Bản đồ** (`op=map`): tổng quan khoảng 1.500 ký tự gồm số trang, các trang được nối nhiều nhất, các thư mục, trang mồ côi và link gãy.
+
+Mỗi câu trả lời của công cụ có trần ký tự (mặc định 6.000 khi tìm, 8.000 khi đọc). Vượt trần thì đoạn khớp nhất luôn được giữ, còn phần bị cắt được nêu tên kèm số ký tự cần để lấy đủ, nên Javis biết mình đang thiếu gì.
+
+Chỉ mục nằm trong thư mục state của Javis (file `wiki_recall.db`), không nằm trong brain. Xoá file đó thì lần hỏi sau Javis tự lập lại. Muốn tắt hẳn: đặt `JAVIS_WIKI_RECALL=0` trong `.env` rồi khởi động lại, Javis quay về cách đọc `wiki/index.md` như trước. Bot chăm khách không thấy công cụ này.
 
 ## Soát lỗi Wiki (LINT)
 
@@ -231,7 +274,7 @@ Nút "LINT Wiki" riêng lẻ ngày trước không còn nữa. LINT nay chạy b
 2. Bấm **🧹 Curator ngay** để chạy một lượt liền. Nút đổi thành "Đang dọn...".
 3. Hoặc bấm nút trạng thái ở mục **Curator (bảo trì định kỳ)** cho nó chuyển từ "○ Tắt" sang "● Bật", rồi bấm **💾 Lưu cấu hình** để Javis tự chạy theo chu kỳ (mặc định Curator đang tắt, chu kỳ khi bật là 24 giờ).
 
-Kết quả không sửa gì cả, chỉ đổ xuống khối **Nhật ký học** dưới dạng "Wiki LINT (đề xuất, chưa sửa)". Nó tìm: trang trùng lặp, trang không ai trỏ tới (orphan), liên kết `[[...]]` gãy, mâu thuẫn chưa giải, và vùng kiến thức mỏng (gap). Đọc danh sách rồi tự quyết định sửa cái nào, đừng để Javis sửa hàng loạt cùng lúc.
+Kết quả không sửa gì cả, chỉ đổ xuống khối **Nhật ký học** dưới dạng "Wiki LINT (đề xuất, chưa sửa)". Nó tìm: trang trùng lặp, trang không ai trỏ tới (orphan), liên kết `[[...]]` gãy, mâu thuẫn chưa giải, và vùng kiến thức mỏng (gap). Đọc danh sách rồi tự quyết định sửa cái nào, đừng để Javis sửa hàng loạt cùng lúc. Muốn xem nhanh trang mồ côi và link gãy mà không chạy cả lượt, hỏi Javis "bản đồ wiki" (công cụ `javis_wiki` op=map).
 
 ## Bảng tra nhanh nút và trạng thái
 

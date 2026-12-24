@@ -84,7 +84,7 @@ Every change shows a line at the bottom of the screen with **Undo**.
 
 The compose box has two buttons:
 
-- **Send**: sends your text as it is. On a computer **Enter** sends and Shift+Enter adds a line. On a phone (since 0.398.0) **Enter adds a line** like in the main chat; press the send button to send.
+- **Send**: sends your text as it is. On a computer **Enter** sends and Shift+Enter adds a line. On a phone (since 0.398.0) **Enter adds a line** like in the main chat; press the send button to send. A tablet with a hardware keyboard (an iPad with a Magic Keyboard) sends on Enter like a computer. On every device Cmd+Enter or Ctrl+Enter always sends.
 - **AI draft** (called "AI reply" before 0.397.0): what you typed is an **instruction for the AI**, for example "quote 20 cases wholesale, delivery Thursday". The AI writes a polite reply inside the compose box, naming your instruction, with Discard / Rewrite / Send. With an empty box it reads the chat and writes on its own. **It never sends by itself.** The instruction is read by the AI only and never lands in the inbox.
 
 Under the last customer message, a **"Bot silent: reason"** line appears when the reply policy logged one (for example "Score below threshold (0.52 / 0.60)"), with **Why** opening that bot's reply policy panel, and **Ask the AI to answer this**: the AI answers that message now and sends it, the chat stays in AI replies. If the policy had stayed silent on it, the bot also **learns one more case**. If sending fails after the AI wrote the reply, the text lands in the compose box for you to send by hand.
@@ -103,6 +103,7 @@ Two things to know:
 - **Customer**: name, nick or Page, the phone or email they left, **tags** (add, remove, create on the spot) and, in a private chat, the **customer profile** (since 12/11/2026, the note box before that): the AI writes down what is worth remembering about the customer after each chat and the bot reads it when it answers; you can still edit or add to it (saved when you click out of the box; it belongs to the customer, so their other chats show it too). Details in [Chatbots](25-chatbots.md), "Does the bot remember a customer over the long run?". A group keeps a plain **note** only you see.
 - **AI in this chat**: who replies (off here, or one of the three modes); for groups **the AI speaks up when** (called by name, it sees a need, every message); **when you type yourself, the AI waits** how long. The last two are settings of the whole bot, and the panel says so. A link opens the bot's settings.
 - **Channel**: the logo, the channel and the nick or Page.
+- **Block, Leave group, Delete chat** (since 21/11/2026): the three actions of the "..." menu in the list also sit at the foot of this panel, with the same words and the same small line saying whether it also happens on Zalo or the Page. **Leave group** (a Zalo group) leaves on Zalo, then deletes the chat from Javis too. A deleted chat does not come back because of its old messages: only a message sent AFTER the delete opens it again.
 
 ## The Channels tab
 
@@ -128,7 +129,7 @@ Two kinds of account, differing in how you get them, not in how they look:
 
 **Bot accounts** (Telegram, Zalo Bot) are a token. Press **Add account**, pick the channel type, paste the token, press **Check** so Javis asks the right platform which bot it is, give it a display name and Save. A bot account records into the inbox while the bot serving it is enabled; with no bot on duty the card says so and offers **Create a bot**, which opens the form on the Bot tab with that account ticked. It can be deleted once no bot serves it; recorded conversations stay.
 
-**Your own accounts** (personal Zalo) come from the **Connections** page (QR scan in Zalo Agent MCP) and appear here with a **Record conversations** switch. Turn it on and Javis reads new messages every 20 seconds through the MCP and writes them into the inbox. Three plain facts about this channel:
+**Your own accounts** (personal Zalo) come from the **Apps** page (QR scan in Zalo Agent MCP) and appear here with a **Record conversations** switch. Turn it on and Javis reads new messages every 20 seconds through the MCP and writes them into the inbox. Three plain facts about this channel:
 
 - **Off by default.** Turning it on keeps your Zalo session alive continuously through an unofficial API, meaning the account is signed in 24/7 on the machine running Javis. That is your choice, not Javis's. Use a secondary account.
 - **Stored from the moment you turn it on.** No old history is pulled. Messages you send from your phone show as "You".
@@ -158,7 +159,7 @@ Adding a channel = one file in the registry, one registration line, one logo in 
 - **Bot enabled but no conversations**: the store only records from the moment the channel was connected; send the bot a test message. Still empty, check the bot's Log tab on the Chatbots tab.
 - **Bot card says "no channel account yet"**: the bot serves no token. Press Edit, tick an existing account or paste a new token.
 - **Sending from the Inbox fails**: the error text comes from the platform itself (token revoked, customer blocked the bot, Zalo session expired). A message that did not go out is not written to the store.
-- **Personal Zalo shows a red error on the Channels tab**: usually an expired QR session or a machine without Node.js 20. Check the Zalo connection on the Connections page and rescan the QR if needed. The reader retries after 90 seconds.
+- **Personal Zalo shows a red error on the Channels tab**: usually an expired QR session or a machine without Node.js 20. Check the Zalo connection on the Apps page and rescan the QR if needed. The reader retries after 90 seconds.
 - **Pressed Take over but the bot still answered once**: that turn was already running before the click. From the next message on, the bot stays quiet.
 
 ## Want more: the Customer management (CRM) pack

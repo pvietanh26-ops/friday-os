@@ -9,6 +9,7 @@ This is where you create specialised AI assistants (Agents) and chain them into 
 - **An Agent** is an "AI employee" with a fixed role. Each agent has: a name, a role description, a detailed working instruction (system prompt), a list of skills it may use, a **model to run on**, and its **own memory** that accumulates over time. The model can come from **any provider you connected** on the Models page: Claude (Claude Code), ChatGPT (Codex), Grok Build CLI, Antigravity CLI, OpenRouter, Anthropic API, OpenAI, Google Gemini, Groq. The picker reads straight from your connected providers, so connecting more adds more choices. Every provider can read and write vault files and use MCP; Claude Code and Codex additionally have shell commands and can browse the web. If the chosen provider fails at runtime, Javis falls back to another brain rather than leaving the agent silent. (Ollama cannot run agents yet, so it does not appear here.) An agent's model is REALLY applied when the workflow runs.
   - Safety note: when a workflow runs **automatically in the background** (the Kanban dispatcher, restricted file-tool mode), the agent uses Claude Code to keep the safe tool restrictions, even if you picked another provider. Your chosen model applies when you send a message on the **Partners** page.
   - The one exception is an agent set to **ChatGPT**: its restricted background step really runs on ChatGPT (Codex). It can call only the step's own tool list through Javis Hub, at the job's permission level; shell commands, web, sub-agents and apps outside the Hub are off, and file writes go through the Hub. If Codex is not installed or the restricted environment cannot be built, that step runs on Claude Code as before.
+  - An agent set to **Ollama** (local or Ollama Cloud) works the same way: its restricted background step runs on Ollama with only the tools the step grants and no shell. If Ollama is not set up or cannot be reached, the step fails with a clear error instead of moving to Claude Code without a word.
 - **A Workflow** is a chain of steps, each handing one task to one agent. The result of a step can flow into the next. You can attach a **verification step**: another agent playing the reviewer, which by default assumes the result is wrong and must be proven otherwise; if it fails, the workflow retries a few times.
 - Every agent and workflow is stored as an **.md file in the vault** (the selected brain), so you can read them, edit them by hand, and Javis can create them from chat.
 
@@ -16,7 +17,7 @@ Related: choosing an agent model in [Models & engines](10-models-and-engines.md)
 
 ## Where to find it in Javis
 
-Open **Capabilities > Partners** in the dashboard sidebar (port 7777 by default). The page has **Agents | Workflows** tabs. Skills and Plugins remain in Capabilities.
+Open **Work > Partners** in the dashboard sidebar (port 7777 by default). The page has **Agents | Workflows** tabs. Skills and Plugins remain in Capabilities.
 
 - Left: choose a tab, search or filter by tag (workflows: by group), then select a partner. Recently used agents and workflows appear first.
 - Centre: chat with the selected partner.
@@ -39,13 +40,38 @@ Partner conversations are separate from Javis's main chat history. Returning to 
 
 From 0.403.0 Javis Core decides which notices ring (red dot on the bell, phone push, your Telegram).
 
-- Every notice belongs to a **group** (Reminders, Questions for you, Chatbot and customers, Connections and sign-in, Incidents, Job results, Assistants reaching out, Teams, Costs, Updates, Other) and has a **level**: normal, important or urgent.
-- **By default only urgent notices ring**: reminders, questions waiting for you, a customer asking for a person, a failing chatbot, Javis not usable, a change on a page you watch. Other notices stay in the bell, under **Filtered (N)** at the end of the list. A job you gave from a chat still reports back into that chat.
+- Every notice belongs to a **group** (Reminders, Assistant suggestions, Questions for you, Chatbot and customers, Connections and sign-in, Incidents, Job results, Assistants reaching out, Teams, Costs, Updates, Other) and has a **level**: normal, important or urgent.
+- **By default only urgent notices ring**: reminders, questions waiting for you, a customer asking for a person, a failing chatbot, Javis not usable, a change on a page you watch. The **Assistant suggestions** group rings from important by default (see Auto below). Other notices stay in the bell, under **Filtered (N)** at the end of the list. A job you gave from a chat still reports back into that chat.
 - The bell's **Filter** tab: each group picks **Everything**, **Important and up**, **Urgent only** or **Off**; see the kinds with their own rule; see and **Undo** recent changes.
 - Every notice has two buttons, **Needed** and **Not needed**. To rate it with an emoji, press **Open in Javis Core**: the notice becomes a message in the Javis Core chat, and you put a Resonance emoji (👍 ❤️ 😂 😮 😢 😡) on it like on any answer, with "Should have spoken" or "Should stay quiet" if you like. Javis Core adjusts itself from it: Not needed filters that kind; Needed on a filtered notice makes that kind always ring; a group that gets many bad reactions moves one notch down. Each time, Javis Core says so in its chat.
 - A kind that rings a 3rd time within 6 hours is filtered as "repeated" for the rest of those 6 hours.
 - Javis Core **never hides an urgent notice by itself**. Only you can, with Off or Not needed.
 - You can also say it in the Javis Core chat, for example "turn off Zalo sign-in notices" or "tell me everything": Javis Core uses the `javis_notify` tool and gives you a code to undo it.
+
+### Auto: assistants that suggest and remind on their own
+
+Turning **Auto** on for an assistant gives it **full access**. Javis asks once when you turn it on.
+
+- **It looks around, inside its role.** In its private chat with you, each time it wakes on its own the assistant opens only the sources its role works with (the ads assistant looks at ads, the website assistant at the website). Full access says how far it may go inside that role, not that it may do another assistant's work.
+- **Work outside its role is left alone.** What you just discussed with Javis or another assistant is background only: the assistant does not act on it, set a check-back for it or report on it. The one exception is something about to cause harm if nobody says it; then it tells you in one sentence and stops. To have an assistant look after more, write it into its **Role** line.
+- **It acts** when the job is within its role and you surely want it. Whatever it did is always reported.
+- **It sets its own check-backs.** When something has a date (a race, a meeting, a deadline) the assistant sets a time, such as the morning or evening before. At that time it checks the sources again, then decides whether to message you. Pending check-backs show under **Will check back** in the assistant's Proactive pulse section; it cancels the ones that no longer matter.
+- **It only messages when it is worth it.** New, timely and actionable. At most two short paragraphs, one concrete piece of advice, with real source links.
+- **Two kinds of message.** Reminders with a time go to **Reminders** (always ring). Suggestions go to **Assistant suggestions** (ring by default; lower or turn off in the bell's Filter tab).
+- **It learns from your feedback.** ❤️ or 👍 on a useful message makes it look around more often (up to hourly); ignoring or disliking slows it down. Each look counts toward the assistant's daily limit of self-started turns.
+
+Auto works this way in the **private chat** only. In a Team, permissions still follow the Team's **Full access**. A server admin can set `JAVIS_PULSE_TOOLS=0` to bring every assistant back to the text-only wake-up of before.
+
+### Improving itself when you ask
+
+Tell Javis or an assistant "improve yourself", "rework the email skill", "improve the whole system"... and it does it with the `javis_improve` tool:
+
+- **Changes in the brain, with a backup.** The assistant's own role, instructions, skills and model (`agents/<slug>.md`), other assistants, skills, workflows, loops, memory and the brain's `CLAUDE.md`. Every change gets an id and a few lines showing what changed.
+- **Undo by saying so.** "Undo #12" puts the file back as it was; a file it created is removed. The undo has an id too, so it can be undone.
+- **Javis's own code too.** Needs the GitHub card connected with a token that can reach `blogminhquy/javis-os`. The assistant attaches the repo to the chat and works on its own branch; after the turn Javis checks locally, opens a PR, follows CI and merges on green (see [GitHub in chat](34-github-in-chat.md)). The Release workflow numbers the new version.
+- **You press Update.** Javis never updates itself. Once a new version is released, Javis only tells you its number and points you to **Settings → Updates**, where you press Update yourself; if the new version does not come up, the machine rolls back as always.
+
+Only **you** can order it: your own chat, or a Kanban job or reminder you set up. Auto's own wake-ups and customer-facing bots never change themselves; they only suggest. Plugins keep their own path (`javis_plugin`, always off until you turn them on).
 
 ### Unread messages and muting
 
@@ -91,6 +117,20 @@ A tag is **not** a chat group: tagging adds the agent to no group chat. It also 
 
 A note on the Skills field: the list comes from the vault's skill folder. If the vault has no skills, the panel says so and notes that you can create the agent now and assign skills later. Creating skills is covered on the [Skills](06-skills.md) page.
 
+### The assistant's picture
+
+The editor opens with the assistant's picture. By default it is a Javis figure; change its shape, colour and eyes under **Change avatar**. To use your own picture:
+
+1. Click **Upload a picture** and choose an image (PNG, JPG, WEBP or GIF).
+2. The **Fit your picture** box opens. Drag the picture to move it. Zoom in or out with the slider, the **-** and **+** buttons, the mouse wheel, or two fingers on a phone. What sits inside the circle becomes the avatar.
+3. Click **Use this picture** (**Cancel** keeps the old one), then **Save changes**.
+
+**See the whole picture:** click the avatar to open the whole picture, uncropped, with zoom and download like a picture in the chat. Javis keeps a large copy, at most 2048px on the long side, without the location where it was taken.
+
+A picture uploaded before this feature only has its small 256px copy, so it opens small with a line saying so. Upload it once more to see it whole.
+
+A Team's picture (in the team settings) works the same way: fit it when you upload it, click it to see it whole. The mascot's own picture also goes through the fitting box when you upload it.
+
 ### What the Model picker offers
 
 | Option | Group | Runs on |
@@ -112,7 +152,7 @@ Under the Model field there is a note: agents run through the provider's CLI, so
 
 Besides the `.md` file, each agent has two more things inside the brain's `memory/agents/<slug>/` folder:
 
-- **`MEMORY.md`, its own memory.** Every time the agent runs, Javis reads this file and injects it into the agent's system prompt under the heading `# Your memory:`. This is where long-term knowledge accumulates: house conventions, a client list, mistakes it was corrected on. The file has **two writers**: you by hand, and the agent **adding to it as it runs**. At the end of a task, if it learned something reusable, the agent proposes it and Javis writes it into the `## Lessons (self-learned)` section. Javis holds the pen rather than the model, so there are hard rails: duplicate lessons are dropped, only the 15 newest lines are kept so the memory gets denser rather than longer, and the part you wrote by hand outside that section is never touched. That means the agent gets smarter with each use, with no bulk background job.
+- **`MEMORY.md`, its own memory.** Every time the agent runs, Javis reads this file and injects it into the agent's system prompt under the heading `# Your memory:`. This is where long-term knowledge accumulates: house conventions, a client list, mistakes it was corrected on. The file has **two writers**: you by hand, and the agent **adding to it as it runs**. At the end of a task, if it learned something reusable, the agent proposes it and Javis writes it into the `## Lessons (self-learned)` section. Javis holds the pen rather than the model, so there are hard rails: duplicate lessons are dropped, only the 15 newest lines are kept so the memory gets denser rather than longer, and the part you wrote by hand outside that section is never touched. That means the agent gets smarter with each use, with no bulk background job. A memory longer than 12,000 characters is no longer loaded whole: the rules you gave **most recently** are always loaded (up to about 8,000 characters), while older rules and other notes are searched for each question. A rule that must be there on every turn goes in its own section at the top of the file whose name ends with `(always)`, for example `## Core rules (always)`.
 - **`runs/`, the run log.** After each workflow step (verification steps included), Javis appends an entry to `runs/<YYYY-MM-DD>.md` with the time, the task given and the result (trimmed). This is where you check "what did this agent do yesterday" without reopening the run panel. This raw log does not go into the brain's git history.
 
 Both are ordinary text files: open, read and edit them through [File manager](05-file-manager.md). To teach an agent something, write it straight into `memory/agents/<slug>/MEMORY.md` and it knows on the next run.
@@ -252,7 +292,7 @@ Editing or cancelling the job voids its old cards. Words in the chat (yours or a
 - **Needs your approval** (default, older teams too): members read, search, write files in the brain and the team folder, and run read-only commands on their own. Sending, posting, paying, ordering, deleting data or other machine commands are stopped BEFORE they run and become an approval card.
 - **The team acts without asking**: the same rights as your private chat with each member (how Teams ran from 0.194.0 to 0.206.0).
 
-With Needs your approval, Claude Code, Codex (with its own sandbox) and the API-key brains stop an action before it runs. Grok Build only does the in-scope part (an approved action cannot run on Grok). Antigravity cannot stop its own tools, so that step is refused with an explanation: move the member to another brain or turn on "The team acts without asking".
+With Needs your approval, Claude Code, Codex (with its own sandbox) and the API-key brains stop an action before it runs. The Docker image turns Codex's sandbox off (`JAVIS_CODEX_SANDBOX=off`), so there a member on ChatGPT is refused; how to turn it back on is in [Env configuration](16-env-configuration.md). Grok Build only does the in-scope part (an approved action cannot run on Grok). Antigravity cannot stop its own tools, so that step is refused with an explanation: move the member to another brain or turn on "The team acts without asking".
 
 ## A Team's department mandate (from 0.208.0)
 

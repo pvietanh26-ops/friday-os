@@ -23,14 +23,16 @@ def _connected_id():
     except Exception:
         return None
     for c in mcp_store.list_connections():
-        if c.get("connector_id") == CONNECTOR_ID and oauth_mcp.status(c["id"]).get("connected"):
+        # A connection switched off on the Apps page is never used (2026-11-21).
+        if (c.get("connector_id") == CONNECTOR_ID and c.get("enabled", True)
+                and oauth_mcp.status(c["id"]).get("connected")):
             return c["id"]
     return None
 
 
 def _check():
     if not _connected_id():
-        return ("Chưa kết nối Facebook. Vào trang Kết nối, chọn 'Meta Ads (Facebook & Instagram)', "
+        return ("Chưa kết nối Facebook. Vào trang Ứng dụng, chọn 'Meta Ads (Facebook & Instagram)', "
                 "làm theo hướng dẫn tạo Facebook App rồi đăng nhập. Sau đó gọi lại tool này.")
     return None
 

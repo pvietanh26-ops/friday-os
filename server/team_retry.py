@@ -8,7 +8,7 @@ there all night because of one 529. The retry chain with a circuit breaker follo
 
 Rules (each one keeps cost and side effects bounded):
 - Only an error a later attempt can fix: overload, rate limit, network trouble, or the subscription plan out of quota
-  (then the step waits for the reset time the provider gave).
+  (move to another compatible card when possible, otherwise wait for the earliest reset).
 - Never a timeout (the step already ran up to `STEP_TIMEOUT_S`; running it again doubles the cost), never a login error,
   never an error raised before the model was called (configuration: the owner has to fix something first).
 - Never a step that may already have acted: a Work/Help step (tools on) retries only when it is KNOWN to have made zero
@@ -43,7 +43,11 @@ TRANSIENT_RE = re.compile(
     r"overloaded|rate[\s_-]?limit|too many requests|\b(?:429|502|503|504|529)\b|temporar(?:y|ily)"
     r"|service unavailable|bad gateway|gateway time-?out|server error|api_error|internal error"
     r"|connection (?:reset|refused|error|aborted|closed|lost)|econnreset|econnrefused|network|socket hang up"
-    r"|read timed out|timed out while|try again", re.I)
+    r"|read timed out|timed out while|try again"
+    # The machine's network dropping for a moment (Wi-Fi switch, sleep, VPN): macOS says "can't assign requested
+    # address", Linux "cannot assign", DNS fails with getaddrinfo / "nodename nor servname".
+    r"|(?:can'?t|cannot) assign requested address|eaddrnotavail|getaddrinfo|nodename nor servname"
+    r"|name or service not known", re.I)
 PLAN_NAMES = {"claude-code": "Claude", "codex": "ChatGPT", "grok-cli": "SuperGrok", "antigravity-cli": "Google"}
 
 
@@ -85,11 +89,19 @@ def plan(out: dict, *, role: str, tool_roles: tuple, failures: int, provider: st
     base = {"attempt": failures + 1, "of": limit + 1}
     if hit is not None:
         reset = float(getattr(hit, "reset_epoch", 0) or 0)
+        quota = out.get("team_quota") or {}
+        if quota.get("next") and out.get("tool_calls") == 0:
+            return dict(base, kind="limit", at=ts + 3, plan=quota["current"], next=quota["next"])
+        resting = quota.get("resting") or {}
+        times = [t for t in resting.values() if t > ts]
+        if times:
+            reset = min(times + ([reset] if reset > ts else []))
         at = reset + LIMIT_GRACE_S if reset > ts else ts + LIMIT_UNKNOWN_WAIT_S
         if at - ts > LIMIT_MAX_WAIT_S:
             return None
-        return dict(base, kind="limit", at=at, plan=PLAN_NAMES.get(str(getattr(hit, "engine", "") or ""), ""),
-                    reset_text=str(getattr(hit, "reset_text", "") or "").strip()[:80])
+        label = ", ".join(resting) or PLAN_NAMES.get(str(getattr(hit, "engine", "") or ""), "")
+        return dict(base, kind="limit", at=at, plan=label,
+                    reset_text="" if times else str(getattr(hit, "reset_text", "") or "").strip()[:80])
     if TRANSIENT_RE.search(text):
         return dict(base, kind="transient", at=ts + BACKOFF_S[min(failures, len(BACKOFF_S)) - 1])
     return None
@@ -108,6 +120,11 @@ def reason_text(retry: dict, who: str, error: str) -> str:
     when = clock_text(float(retry["at"]))
     n, of = int(retry["attempt"]), int(retry["of"])
     if retry["kind"] == "limit":
+        if retry.get("next"):
+            return localefmt.chu(
+                "{p} hết lượt. Bước của {w} sẽ chạy lại trên {next} (lần {n}/{m}).",
+                "{p} is out of quota. Retrying {w}'s step on {next} (attempt {n}/{m}).",
+                p=retry["plan"], w=who, next=retry["next"], n=n, m=of)
         said = retry.get("reset_text") or ""
         return localefmt.chu(
             "Gói {p} hết lượt{s}. Tự chạy lại bước của {w} lúc {t} (lần {n}/{m}).",

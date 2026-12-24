@@ -24,6 +24,11 @@
         "guide": "Làm 1 lần:\n1. Vào Composio For You → Connect my agent và chọn ứng dụng MCP client.\n2. Sao chép consumer key dạng ck_* trong hướng dẫn kết nối. Javis gửi key qua header x-consumer-api-key tới https://connect.composio.dev/mcp.\nKhông dùng Project API key ak_* hoặc MCP server tạo trong Platform.\n3. Dán key vào đây, bấm Kết nối. Nếu đã có kết nối Javis, chọn Kết nối lại trên thẻ Composio để thay key rồi bấm Kiểm tra.\n\nKết nối Calendar hoặc app khác ở Composio For You → Connect Apps.\nKết nối app không tự cập nhật consumer key đã lưu trong Javis. Sau khi đấu, Javis có thể tìm tool, mở link đăng nhập app và chạy hành động qua Composio.\n\nLƯU Ý: ở mức Chỉ đọc, Javis đọc được dữ liệu các app đã nối (xem lịch, đọc mail, liệt kê file...) và xem danh sách tài khoản đã nối. Muốn Javis sửa, gửi hoặc xoá thì nâng lên Toàn quyền.",
         "guide_url": "https://docs.composio.dev/docs/composio-connect"
       },
+      "gateway": {
+        "execute_tool": "COMPOSIO_MULTI_EXECUTE_TOOL",
+        "search_args": {"queries": [{"use_case": "<việc cần làm, viết bằng tiếng Anh, kèm tên app>"}], "session": {"generate_id": true}},
+        "note": "Kết quả tìm báo app chưa có kết nối thì gọi COMPOSIO_MANAGE_CONNECTIONS để lấy link đăng nhập và đưa link đó cho người dùng. Đừng nói không có tool trước khi đã tìm qua cổng."
+      },
       "tool_meta": {
         "read": ["COMPOSIO_SEARCH_TOOLS", "COMPOSIO_GET_TOOL_SCHEMAS", "COMPOSIO_WAIT_FOR_CONNECTIONS"],
         "write": ["COMPOSIO_MANAGE_CONNECTIONS"],
@@ -51,7 +56,7 @@
       "category": "Lập trình",
       "description": "Toàn bộ API Cloudflare ngay trong chat qua MCP chính chủ: DNS, Workers, Pages, KV, R2, D1, tường lửa, SSL, cache, thống kê lưu lượng, Zero Trust. Dán API token là xong, quyền của token quyết định Javis được làm gì.",
       "group": "cloudflare",
-      "group_line": "Dán API token: tự chọn quyền từng mảng, dùng chung được với gói Cloudflare Deploy (Wrangler).",
+      "group_line": "API key: chỉ cần khi deploy bằng Wrangler.",
       "status": "beta",
       "transport": "http",
       "url": "https://mcp.cloudflare.com/mcp",
@@ -114,7 +119,7 @@
       "category": "Lập trình",
       "description": "Cùng MCP chính chủ của Cloudflare nhưng không cần tạo API token: bấm Kết nối, đăng nhập Cloudflare rồi tick quyền muốn cấp ngay trên trang của Cloudflare. Quản lý DNS, Workers, Pages, KV, R2, D1, tường lửa, SSL, cache, thống kê lưu lượng.",
       "group": "cloudflare",
-      "group_line": "Đăng nhập trên web: một chạm, không tạo token. Quyền tick lúc đăng nhập, sửa được bằng cách kết nối lại.",
+      "group_line": "Một chạm, không cần tạo token. Quyền tick lúc đăng nhập, thiếu thì kết nối lại để tick thêm.",
       "status": "beta",
       "transport": "http",
       "url": "https://mcp.cloudflare.com/mcp",
@@ -148,7 +153,7 @@
       "status": "beta",
       "transport": "stdio",
       "command": "npx",
-      "args": ["-y", "--prefer-offline", "https://codeload.github.com/blogminhquy/javis-zalo/tar.gz/refs/tags/v1.11.0", "mcp", "start"],
+      "args": ["-y", "--prefer-offline", "https://git.javisos.com/javis-zalo/archive/v1.16.0.tar.gz", "mcp", "start"],
       "lenh_cu": [
         { "command": "npx", "args": ["-y", "zalo-agent-cli", "mcp", "start"] },
         { "command": "npx", "args": ["-y", "zalo-agent-cli@1.6.2", "mcp", "start"] },
@@ -164,16 +169,22 @@
         { "command": "npx", "args": ["-y", "--prefer-offline", "https://codeload.github.com/blogminhquy/javis-zalo/tar.gz/refs/tags/v1.8.0", "mcp", "start"] },
         { "command": "npx", "args": ["-y", "--prefer-offline", "https://codeload.github.com/blogminhquy/javis-zalo/tar.gz/refs/tags/v1.9.0", "mcp", "start"] },
         { "command": "npx", "args": ["-y", "--prefer-offline", "https://codeload.github.com/blogminhquy/javis-zalo/tar.gz/refs/tags/v1.9.1", "mcp", "start"] },
-        { "command": "npx", "args": ["-y", "--prefer-offline", "https://codeload.github.com/blogminhquy/javis-zalo/tar.gz/refs/tags/v1.10.0", "mcp", "start"] }
+        { "command": "npx", "args": ["-y", "--prefer-offline", "https://codeload.github.com/blogminhquy/javis-zalo/tar.gz/refs/tags/v1.10.0", "mcp", "start"] },
+        { "command": "npx", "args": ["-y", "--prefer-offline", "https://codeload.github.com/blogminhquy/javis-zalo/tar.gz/refs/tags/v1.11.0", "mcp", "start"] },
+        { "command": "npx", "args": ["-y", "--prefer-offline", "https://codeload.github.com/blogminhquy/javis-zalo/tar.gz/refs/tags/v1.12.0", "mcp", "start"] },
+        { "command": "npx", "args": ["-y", "--prefer-offline", "https://codeload.github.com/blogminhquy/javis-zalo/tar.gz/refs/tags/v1.13.0", "mcp", "start"] },
+        { "command": "npx", "args": ["-y", "--prefer-offline", "https://codeload.github.com/blogminhquy/javis-zalo/tar.gz/refs/tags/v1.14.0", "mcp", "start"] },
+        { "command": "npx", "args": ["-y", "--prefer-offline", "https://git.javisos.com/javis-zalo/archive/v1.14.0.tar.gz", "mcp", "start"] },
+        { "command": "npx", "args": ["-y", "--prefer-offline", "https://git.javisos.com/javis-zalo/archive/v1.15.0.tar.gz", "mcp", "start"] }
       ],
-      "ngoai_le_ban_chinh_thuc": "Zalo KHÔNG đi theo bản gốc nữa (chủ repo chốt 2026-10-05): Javis chạy bản CLI riêng javis-zalo (github.com/blogminhquy/javis-zalo), cài từ tarball của tag phát hành, chỉ thư viện zca-js bên dưới đi theo bản chính thức trên npm. Ghim theo tag vì đăng nhập QR (zalo_login.py), gửi ảnh/tag/ghi chú nhóm (zalo_cli.py) và gói javis.zalo đọc thẳng định dạng của đúng bản đó. Ba chỗ ghim (ở đây, zalo_cli.py, zalo_login.py) phải luôn trùng nhau; --prefer-offline vì tag không đổi nên khỏi hỏi lại GitHub mỗi lần khởi động.",
+      "ngoai_le_ban_chinh_thuc": "Zalo KHÔNG đi theo bản gốc nữa (chủ repo chốt 2026-10-05): Javis chạy bản CLI riêng javis-zalo (git.javisos.com/javis-zalo), cài từ tarball của tag phát hành, chỉ thư viện zca-js bên dưới đi theo bản chính thức trên npm. Ghim theo tag vì đăng nhập QR (zalo_login.py), gửi ảnh/tag/ghi chú nhóm (zalo_cli.py) và gói javis.zalo đọc thẳng định dạng của đúng bản đó. Ba chỗ ghim (ở đây, zalo_cli.py, zalo_login.py) phải luôn trùng nhau; --prefer-offline vì tag không đổi nên khỏi hỏi lại GitHub mỗi lần khởi động.",
       "requires": { "node": ">=20" },
       "isolate_home": true,
       "auth": {
         "type": "qr",
         "fields": [],
         "guide": "Cần Node.js 20+. Bấm Kết nối, quét QR bằng app Zalo rồi dùng trực tiếp các tool MCP của javis-zalo. Không còn listener/webhook/luật Zalo riêng của Javis.",
-        "guide_url": "https://github.com/blogminhquy/javis-os/blob/main/docs/12-zalo.md"
+        "guide_url": "https://git.javisos.com/javis-os/blob/docs/12-zalo.md"
       },
       "tool_meta": {
         "read": [
@@ -188,7 +199,7 @@
           "zalo_get_labels"
         ],
         "write": ["zalo_mark_read"],
-        "danger": ["zalo_send_message", "zalo_send_typing", "zalo_send_file", "zalo_add_reaction", "zalo_review_join_requests"]
+        "danger": ["zalo_send_message", "zalo_send_link", "zalo_send_typing", "zalo_send_file", "zalo_add_reaction", "zalo_review_join_requests"]
       },
       "default_perm": "full",
       "companion_pack": "javis.zalo",
@@ -235,9 +246,60 @@
       "default_perm": "readonly"
     },
     {
+      "id": "google-workspace-official",
+      "name": "Google Workspace",
+      "icon": "/static/logos/google-workspace.svg",
+      "key_family": "google",
+      "group_line": "Bản chính chủ Google: Gmail, Lịch, Drive, Docs, Sheets, Tasks... một lần đăng nhập, chạy cả trên VPS.",
+      "category": "Văn phòng",
+      "description": "Bản chính chủ Google: Gmail, Lịch, Drive, Docs, Sheets, Slides, Tasks, Chat và Danh bạ trong MỘT lần đăng nhập. Đăng nhập ngay trong dashboard nên chạy được cả trên VPS. Tạo OAuth client khoảng 3 phút bằng trang Personal mode của Google.",
+      "status": "beta",
+      "_transport_doc": "Google made its Workspace MCP servers and the Workspace CLI (gwscli) generally available on 2026-11-24 (developers.google.com/workspace/cli/release-notes). gwscli is a terminal client for these same servers, so Javis talks to the servers directly: the hub's permission levels and audit stay in front of every call, every brain gets the tools, and sign-in goes through Javis's own OAuth page, which works on a VPS (gwscli auth login needs a browser on the machine that runs it). One server per product, nine in all, behind one token: server/google_workspace_mcp.py fans out and prefixes each tool with its service.",
+      "transport": "internal",
+      "internal": "google_workspace",
+      "auth": {
+        "type": "oauth",
+        "provider": "google",
+        "authorize_url": "https://accounts.google.com/o/oauth2/v2/auth",
+        "token_url": "https://oauth2.googleapis.com/token",
+        "_scopes_doc": "The scopes Google lists per server in 'Configure the Google Workspace MCP servers' (developers.google.com/workspace/guides/configure-mcp-servers), all nine servers together. gmail.settings.basic is only for create_filter; profile is for people get_user_profile. A scope Google refuses for this account is dropped by oauth_mcp and the sign-in goes on.",
+        "scopes": ["openid", "email", "profile", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/gmail.modify", "https://www.googleapis.com/auth/gmail.settings.basic", "https://www.googleapis.com/auth/drive.readonly", "https://www.googleapis.com/auth/drive.file", "https://www.googleapis.com/auth/documents.readonly", "https://www.googleapis.com/auth/documents", "https://www.googleapis.com/auth/spreadsheets.readonly", "https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/presentations.readonly", "https://www.googleapis.com/auth/presentations", "https://www.googleapis.com/auth/calendar.calendarlist.readonly", "https://www.googleapis.com/auth/calendar.events.freebusy", "https://www.googleapis.com/auth/calendar.events.readonly", "https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/chat.spaces.readonly", "https://www.googleapis.com/auth/chat.memberships.readonly", "https://www.googleapis.com/auth/chat.messages.readonly", "https://www.googleapis.com/auth/chat.messages.create", "https://www.googleapis.com/auth/chat.users.readstate", "https://www.googleapis.com/auth/chat.users.spacesettings", "https://www.googleapis.com/auth/tasks.readonly", "https://www.googleapis.com/auth/tasks", "https://www.googleapis.com/auth/directory.readonly", "https://www.googleapis.com/auth/contacts.readonly"],
+        "authorize_params": { "access_type": "offline", "prompt": "consent", "include_granted_scopes": "true" },
+        "fields": [
+          { "key": "client_id", "label": "OAuth Client ID", "placeholder": "Ví dụ: xxxx.apps.googleusercontent.com" },
+          { "key": "client_secret", "label": "OAuth Client Secret", "placeholder": "Ví dụ: GOCSPX-..." }
+        ],
+        "guide": "Bản chính chủ của Google: chín dịch vụ (Gmail, Lịch, Drive, Docs, Sheets, Slides, Tasks, Chat, Danh bạ), một lần đăng nhập, đăng nhập ngay trong dashboard nên chạy được cả trên VPS.\nLàm 1 lần, khoảng 3 phút:\n1. Mở trang Personal mode của Google Cloud (nút bên dưới).\nTrang này tự bật mọi API cần thiết, tự tick ô 'Use this client for an AI-powered agent', và bỏ qua màn hình đồng ý lẫn bước xác minh app.\n2. Chọn project có sẵn hoặc tạo project mới, đặt tên cho client, giữ loại 'Web application'.\n3. Ở 'Authorized redirect URIs' bấm + Add URI, dán đúng địa chỉ này:\nhttp://localhost:7777/connect/oauth/callback\nChạy trên VPS thì thêm cả https://<tên-miền>/connect/oauth/callback\n4. Tick đồng ý chính sách dữ liệu của Google, bấm Continue, copy Client ID + Client Secret dán vào đây rồi bấm Kết nối.\n5. Đăng nhập Google và TICK HẾT các ô quyền. Bỏ ô nào thì đúng nhóm việc đó báo thiếu quyền.\n\nGửi thư, chia sẻ, bỏ vào thùng rác hay mời người ngoài: Google tự dừng lại hỏi trước. Javis đưa câu hỏi đó cho bạn trong khung chat, bạn đồng ý thì việc mới chạy.\n\nĐã có OAuth client của thẻ Gmail hay Lịch cũ? Dùng lại được.\nTrong Google Auth Platform > Clients, tick 'Use this client for an AI-powered agent' cho client đó và bật các API MCP (nút bên dưới).\nGửi tin Google Chat cần tài khoản Google Workspace (không phải Gmail cá nhân) và một Chat app trong project.",
+        "guide_url": "https://developers.google.com/workspace/guides/configure-mcp-servers",
+        "steps": [
+          {"text": "Mở trang Personal mode của Google Cloud. Trang tự bật mọi API cần thiết, tự tick ô 'Use this client for an AI-powered agent', không phải làm màn hình đồng ý hay xác minh app.", "link": "https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=web&isAgent=true", "link_label": "Mở Personal mode"},
+          {"text": "Chọn project có sẵn hoặc tạo project mới, đặt tên cho client. Giữ loại 'Web application'."},
+          {"text": "Ở 'Authorized redirect URIs' bấm + Add URI, dán địa chỉ dưới đây. Chạy trên VPS thì thêm cả https://<tên-miền>/connect/oauth/callback.", "copy": "redirect"},
+          {"text": "Tick đồng ý chính sách dữ liệu, bấm Continue. Copy Client ID và Client Secret dán vào hai ô bên dưới rồi bấm Kết nối."},
+          {"text": "Trang Google mở ra: đăng nhập, bấm đồng ý và TICK HẾT các ô quyền. Bỏ ô nào thì đúng nhóm việc đó báo thiếu quyền."},
+          {"text": "Đã có OAuth client của thẻ Gmail hay Lịch cũ? Dùng lại được: tick 'Use this client for an AI-powered agent' cho client đó trong Google Auth Platform, rồi bật các API MCP.", "link": "https://console.cloud.google.com/flows/enableapi?apiid=gmailmcp.googleapis.com,drivemcp.googleapis.com,docsmcp.googleapis.com,sheetsmcp.googleapis.com,slidesmcp.googleapis.com,calendarmcp.googleapis.com,chatmcp.googleapis.com,tasksmcp.googleapis.com,people.googleapis.com", "link_label": "Bật các API MCP"}
+        ],
+        "setup": {
+          "links": [
+            { "label": "Mở Personal mode", "url": "https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=web&isAgent=true" },
+            { "label": "Bật các API MCP", "url": "https://console.cloud.google.com/flows/enableapi?apiid=gmailmcp.googleapis.com,drivemcp.googleapis.com,docsmcp.googleapis.com,sheetsmcp.googleapis.com,slidesmcp.googleapis.com,calendarmcp.googleapis.com,chatmcp.googleapis.com,tasksmcp.googleapis.com,people.googleapis.com" }
+          ]
+        }
+      },
+      "validate": { "tool": "gmail_list_labels", "args": {} },
+      "_tool_meta_doc": "Tool names are the service plus Google's own name (google_workspace_mcp.py). read lists every tool Google marks readOnlyHint (tests/python/fixtures/google_workspace_official_tools.json, read from the live servers) plus confirm_google_action: that one only relays the owner's answer to an approval Google asked for on a call the hub already let through, and reads can need approval too (another owner's file), so it must work at Read only. Danger: mail or chat leaving the account, trash and spam, deleting events and tasks, a Gmail filter (it acts on every future mail and can forward), and request_access (it messages a file's owner). Patterns, not names, because Google adds tools while rolling out (three Sheets tools appeared on 2026-11-27 between two reads). write '*' last: a tool Google adds later is never read by accident.",
+      "tool_meta": {
+        "read": ["calendar_get_event", "calendar_list_calendars", "calendar_list_events", "calendar_search_events", "calendar_suggest_time", "chat_list_messages", "chat_search_conversations", "chat_search_messages", "docs_read_doc", "drive_download_file_content", "drive_get_file_metadata", "drive_get_file_permissions", "drive_get_shared_drive_metadata", "drive_list_file_revisions", "drive_list_recent_files", "drive_list_shared_drives", "drive_read_file_content", "drive_search_files", "gmail_get_draft", "gmail_get_message", "gmail_get_thread", "gmail_list_drafts", "gmail_list_filters", "gmail_list_labels", "gmail_search_threads", "people_get_user_profile", "people_search_contacts", "people_search_directory_people", "sheets_get_spreadsheet", "sheets_get_values", "slides_read_presentation", "slides_read_slide_page", "slides_read_slide_page_thumbnail", "tasks_get_task", "tasks_list_task_lists", "tasks_list_tasks", "confirm_google_action"],
+        "danger": ["*send*", "*_reply", "*forward*", "*_trash_*", "*_mark_*_spam", "*apply_sensitive*", "*_delete_*", "*share*", "*publish*", "gmail_create_filter", "drive_request_access"],
+        "write": ["*"]
+      },
+      "default_perm": "safe",
+      "risk": "Mức Chỉ đọc: đọc và tìm thư, lịch, file Drive, tài liệu, bảng tính, trang chiếu, việc cần làm, tin Chat, danh bạ. Không đổi gì.\n\nMức Ghi nháp (mặc định): thêm soạn nháp thư, gắn nhãn, tạo và sửa sự kiện, file, tài liệu, bảng tính, trang chiếu, việc cần làm.\n\nMức Toàn quyền: thêm GỬI thư thật (gửi, trả lời, chuyển tiếp) và gửi tin Google Chat.\nMức này cũng bỏ thư hay file vào thùng rác, đánh dấu spam, xoá sự kiện và việc cần làm, tạo bộ lọc Gmail, xin quyền vào file của người khác.\n\nLớp bảo vệ thứ hai là của chính Google: việc nhạy cảm (gửi ra ngoài, chia sẻ, bỏ vào thùng rác) thì Google dừng lại hỏi bạn trước.\nJavis không bao giờ trả lời thay bạn."
+    },
+    {
       "id": "google-sheets",
       "name": "Google Sheets",
-      "group": "google",
+      "key_family": "google",
       "group_line": "Đọc và ghi bảng tính Google Sheets.",
       "icon": "/static/logos/google-sheets.png",
       "category": "Văn phòng",
@@ -292,6 +354,7 @@
       "name": "Google Search Console",
       "icon": "search",
       "category": "Marketing",
+      "key_family": "google",
       "description": "Số liệu SEO website: khách tìm từ khoá gì ra trang của bạn, lượt hiển thị, lượt bấm, trang top.",
       "status": "beta",
       "transport": "stdio",
@@ -320,9 +383,11 @@
     },
     {
       "id": "google-workspace",
-      "name": "Google Workspace (Gmail, Lịch, Drive, Docs)",
+      "_replaced_by_doc": "2026-11-27: Google's own Workspace MCP servers are generally available, and the google-workspace-official card reaches all nine of them with one sign-in that works on a VPS. This card is no longer offered for NEW connections; connections already made keep running unchanged.",
+      "replaced_by": "google-workspace-official",
+      "name": "Google Workspace (bản cũ, cộng đồng)",
       "icon": "mail",
-      "group": "google",
+      "key_family": "google",
       "group_line": "Gộp Gmail, Lịch, Drive, Docs, Sheets vào MỘT kết nối. Cần máy có màn hình; VPS thì dùng thẻ Lịch và Gmail riêng.",
       "category": "Văn phòng",
       "description": "Gmail, Calendar, Drive, Docs, Sheets, Slides, Forms, Tasks... trong MỘT kết nối. Tạo OAuth client 1 lần, khoảng 10 phút, có hướng dẫn từng bước. Lần đầu gọi tool Google, trình duyệt TRÊN MÁY CHẠY JAVIS mở ra để bấm đồng ý, nên máy phải có màn hình.",
@@ -400,9 +465,11 @@
     },
     {
       "id": "google-tasks",
+      "_replaced_by_doc": "2026-11-27: Google's own Workspace MCP servers are generally available, and the google-workspace-official card reaches all nine of them with one sign-in that works on a VPS. This card is no longer offered for NEW connections; connections already made keep running unchanged.",
+      "replaced_by": "google-workspace-official",
       "name": "Google Tasks",
       "icon": "list-todo",
-      "group": "google",
+      "key_family": "google",
       "group_line": "Việc cần làm: xem danh sách, thêm việc, đặt hạn, đánh dấu xong. Chỉ xin quyền Tasks.",
       "category": "Văn phòng",
       "description": "Việc cần làm trong Google Tasks: xem danh sách, thêm việc, đặt hạn, đánh dấu xong. Chỉ xin quyền Tasks, không đụng Gmail hay Drive. Đăng nhập Google bằng OAuth client tự tạo (~10 phút, có hướng dẫn).",
@@ -447,7 +514,7 @@
         "guide_url": "https://github.com/taylorwilsdon/google_workspace_mcp",
         "steps": [
           { "text": "TRƯỚC KHI LÀM, đọc dòng này: kết nối này chạy trên chính máy cài Javis, và lần đầu gọi tool nó mở trình duyệt CỦA MÁY ĐÓ để bạn bấm đồng ý. Javis chạy trên VPS không màn hình thì đường này không đi được." },
-          { "text": "Đã đấu Google Workspace hoặc dịch vụ Google khác rồi thì DÙNG LẠI key của nó (nút bên dưới ô nhập), chỉ cần làm thêm bước bật API." },
+          { "text": "Đã đấu Google Workspace hoặc dịch vụ Google khác rồi thì DÙNG LẠI key của nó (ô Dùng lại key ở đầu khung này), chỉ cần làm thêm bước bật API." },
           { "text": "Vào Google Cloud tạo project (hoặc dùng project sẵn có), bật Google Tasks API.", "link": "https://console.cloud.google.com/apis/library/tasks.googleapis.com", "link_label": "Bật Tasks API" },
           { "text": "Màn hình đồng ý OAuth: chọn External rồi thêm email Google của bạn vào Test users. Bỏ bước này là Google chặn ngay lúc đăng nhập.", "link": "https://console.cloud.google.com/auth/audience", "link_label": "Mở màn hình đồng ý" },
           { "text": "Tạo OAuth client, chọn loại 'Ứng dụng dành cho máy tính' (Desktop app). Loại này KHÔNG phải khai URI chuyển hướng nào cả, thấy phần đó trống là đúng.", "link": "https://console.cloud.google.com/apis/credentials/oauthclient", "link_label": "Tạo OAuth client" },
@@ -594,11 +661,54 @@
       },
       "default_perm": "readonly"
     },
+    {
+      "id": "google-maps",
+      "_transport_doc": "Maps Grounding Lite, Google's own remote MCP server (developers.google.com/maps/ai/grounding-lite), Streamable HTTP at mapstools.googleapis.com/mcp. The key goes in the X-Goog-Api-Key header, never in the url (see the url invariant in test_catalog_co_che). OAuth with scope maps-platform.mapstools also works, but an API key is one paste and needs no consent screen.",
+      "_validate_doc": "tools/list answers WITHOUT a key (checked live 2026-12-05), so the Test button would turn green on any key. A call does need it: a wrong key gives 'API key not valid', no key 'Permission denied on the service'. resolve_names with one address is the smallest real call. validate runs only on Connect and Test, never in the health sweep.",
+      "_tool_meta_doc": "Every tool Google serves here carries readOnlyHint (tools/list read 2026-12-05): place search, routes, search along a route, weather and air quality, and resolving place names and Maps links. A tool Google adds later falls to the name heuristics until it is listed.",
+      "name": "Google Maps",
+      "icon": "map-pin",
+      "category": "Marketing",
+      "description": "Google Maps ngay trong chat qua MCP chính chủ của Google (Maps Grounding Lite): tìm quán, cửa hàng, đối thủ quanh một khu vực kèm link Maps, tính đường và thời gian đi lại, xem thời tiết và chất lượng không khí. Dán API key Google Cloud là xong.",
+      "status": "beta",
+      "transport": "http",
+      "url": "https://mapstools.googleapis.com/mcp",
+      "auth": {
+        "type": "apikey",
+        "fields": [
+          {
+            "key": "api_key",
+            "label": "API key (Google Maps Platform)",
+            "placeholder": "Ví dụ: AIzaSy...",
+            "header": "X-Goog-Api-Key: {api_key}"
+          }
+        ],
+        "guide": "Làm 1 lần, khoảng 5 phút:\n1. Vào console.cloud.google.com, chọn hoặc tạo một project. Project phải bật thanh toán (Billing) thì Google mới cho gọi.\n2. Vào APIs & Services > Library, tìm Maps Grounding Lite API rồi bấm Enable.\n3. Vào APIs & Services > Credentials > Create credentials > API key.\n4. Nên khoá key lại: bấm vào key > API restrictions > Restrict key, chọn Maps Grounding Lite API rồi Save.\nKey đã khoá mà thiếu API này trong danh sách thì Google từ chối.\n5. Copy key (bắt đầu bằng AIza) dán vào ô dưới rồi bấm Kết nối. Javis tra thử một địa chỉ để chắc key chạy được.\n\nMọi công cụ Maps đều chỉ đọc nên chạy được ngay ở mức Chỉ đọc.\nGoogle tính hạn mức và phí theo project: xem bảng giá Google Maps Platform trước khi dùng nhiều.\nDịch vụ này Google còn để ở mức thử nghiệm (Experimental), tên công cụ và hạn mức có thể đổi.\n\nĐã bật API mà Google vẫn báo MCP chưa bật cho project thì chạy một lần lệnh:\ngcloud beta services mcp enable mapstools.googleapis.com --project=<ID project>",
+        "guide_url": "https://developers.google.com/maps/ai/grounding-lite",
+        "steps": [
+          { "text": "Mở Google Cloud, chọn hoặc tạo một project đã bật thanh toán (Billing). Chưa bật Billing thì Google không cho gọi.", "link": "https://console.cloud.google.com/billing", "link_label": "Mở trang Billing" },
+          { "text": "Bật Maps Grounding Lite API cho đúng project đó. Nếu sau này Google báo MCP chưa bật cho project, chạy một lần: gcloud beta services mcp enable mapstools.googleapis.com --project=<ID project>", "link": "https://console.cloud.google.com/apis/library/mapstools.googleapis.com", "link_label": "Bật Maps Grounding Lite API" },
+          { "text": "Tạo API key ở trang Credentials. Nên bấm vào key > API restrictions, chỉ chọn Maps Grounding Lite API rồi Save. Key đã khoá mà thiếu API này thì Google từ chối.", "link": "https://console.cloud.google.com/apis/credentials", "link_label": "Mở trang Credentials" },
+          { "text": "Copy key (bắt đầu bằng AIza), dán vào ô bên dưới rồi bấm Kết nối.", "link": "https://developers.google.com/maps/ai/grounding-lite", "link_label": "Hướng dẫn của Google" }
+        ]
+      },
+      "validate": {
+        "tool": "resolve_names",
+        "args": { "queries": [ { "text": "Hoan Kiem Lake, Hanoi, Vietnam" } ] }
+      },
+      "tool_meta": {
+        "read": ["search_places", "search_along_route", "compute_routes", "lookup_weather", "resolve_names", "resolve_maps_urls"]
+      },
+      "default_perm": "readonly",
+      "risk": "Mọi công cụ Maps chỉ tra cứu, không sửa được gì trong tài khoản Google, nên mức Chỉ đọc là đủ.\nMỗi lần tra đều tính vào hạn mức và có thể tính phí của project: xem bảng giá Google Maps Platform trước khi dùng nhiều.\nGoogle còn để dịch vụ này ở mức thử nghiệm (Experimental), tên công cụ và hạn mức có thể đổi."
+    },
         {
       "id": "google-calendar",
+      "_replaced_by_doc": "2026-11-27: Google's own Workspace MCP servers are generally available, and the google-workspace-official card reaches all nine of them with one sign-in that works on a VPS. This card is no longer offered for NEW connections; connections already made keep running unchanged.",
+      "replaced_by": "google-workspace-official",
       "name": "Google Calendar",
       "icon": "/static/logos/google-calendar.png",
-      "group": "google",
+      "key_family": "google",
       "group_line": "Xem lịch, tìm giờ trống, tạo sửa sự kiện. Đăng nhập ngay trong dashboard, chạy được cả trên VPS.",
       "category": "Văn phòng",
       "description": "Lịch Google qua MCP chính chủ của Google: xem lịch, tìm chỗ trống, tạo/sửa sự kiện, nhắc hẹn. Đăng nhập Google trong dashboard, chạy được cả trên VPS. Cần tạo OAuth client + ghi danh Developer Preview của Google 1 lần (~10 phút).",
@@ -661,12 +771,14 @@
     },
     {
       "id": "gmail",
+      "_replaced_by_doc": "2026-11-27: Google's own Workspace MCP servers are generally available, and the google-workspace-official card reaches all nine of them with one sign-in that works on a VPS. This card is no longer offered for NEW connections; connections already made keep running unchanged.",
+      "replaced_by": "google-workspace-official",
       "name": "Gmail",
       "icon": "/static/logos/gmail.webp",
-      "group": "google",
-      "group_line": "Đọc và tìm thư, soạn nháp, gắn nhãn. Không có tool gửi thẳng - luôn dừng ở bản nháp.",
+      "key_family": "google",
+      "group_line": "Đọc và tìm thư, soạn nháp, gắn nhãn. Gửi thư thật cần mức Toàn quyền.",
       "category": "Văn phòng",
-      "description": "Gmail qua MCP chính chủ của Google: đọc và tìm thư, soạn NHÁP, gắn nhãn sắp xếp hộp thư. Server chính chủ KHÔNG có tool gửi thẳng - luôn dừng ở bản nháp để bạn tự bấm gửi. Cần tạo OAuth client + ghi danh Developer Preview của Google 1 lần.",
+      "description": "Gmail qua MCP chính chủ của Google: đọc và tìm thư, soạn NHÁP, gắn nhãn sắp xếp hộp thư. Gửi, trả lời, chuyển tiếp và bỏ thư vào thùng rác chỉ chạy ở mức Toàn quyền. Thẻ mới Google Workspace (chính chủ Google) gộp Gmail với tám dịch vụ khác.",
       "status": "beta",
       "transport": "http",
       "url": "https://gmailmcp.googleapis.com/mcp/v1",
@@ -692,7 +804,7 @@
         "guide": "Server MCP Gmail của Google đang ở giai đoạn Developer Preview: phải ghi danh chương trình (miễn phí) và bật thêm API MCP riêng, thiếu là bị chặn 403 dù đăng nhập thành công.\nLàm 1 lần, khoảng 10 phút:\n1. Ghi danh Google Workspace Developer Preview Program bằng đúng tài khoản Google sẽ đăng nhập (nút bên dưới).\n2. Vào console.cloud.google.com, tạo project, bật CẢ HAI API: Gmail API và Gmail MCP API (tìm 'Gmail MCP' trong thư viện API, có nút bên dưới).\n3. Màn hình đồng ý OAuth: chọn External, thêm email của bạn vào Test users.\n4. Thông tin xác thực > Tạo OAuth client ID loại 'Ứng dụng web'.\n5. Ở phần 'URI chuyển hướng được ủy quyền', thêm đúng địa chỉ này:\nhttp://localhost:7777/connect/oauth/callback\nNếu chạy trên VPS thì thêm cả https://<tên-miền>/connect/oauth/callback\n6. Copy Client ID + Client Secret dán vào đây rồi bấm Kết nối.\n\nTrình duyệt sẽ mở để bạn đăng nhập Google và bấm đồng ý. Gặp cảnh báo 'ứng dụng chưa được xác minh' thì bấm Nâng cao > Tiếp tục, vì đây là app của chính bạn.\n\nCó thể dùng CHUNG một OAuth client với Google Calendar, chỉ cần bật thêm Gmail API + Gmail MCP API và khai thêm phạm vi Gmail ở trang Quyền dữ liệu.\nMàn hình đồng ý có ô tick cho từng nhóm quyền: TICK HẾT, bỏ ô nào là tool tương ứng chết ngay.\nĐăng nhập xong mà Test vẫn báo thiếu quyền thì soát lại bước ghi danh, bước bật API và bước khai phạm vi - ba bước hay bị bỏ sót nhất.",
         "guide_url": "https://console.cloud.google.com/apis/credentials",
         "steps": [
-          { "text": "Đã đấu Google Calendar rồi thì DÙNG LẠI key của nó (nút bên dưới ô nhập), chỉ cần làm thêm bước 2 cho Gmail.", "link": "", "link_label": "" },
+          { "text": "Đã đấu Google Calendar rồi thì DÙNG LẠI key của nó (ô Dùng lại key ở đầu khung này), chỉ cần làm thêm bước 2 cho Gmail.", "link": "", "link_label": "" },
           { "text": "Ghi danh Google Workspace Developer Preview (miễn phí) bằng ĐÚNG tài khoản Google sẽ đăng nhập. Bỏ bước này là bị chặn 403 dù đăng nhập thành công.", "link": "https://developers.google.com/workspace/preview", "link_label": "Mở trang ghi danh" },
           { "text": "Vào Google Cloud tạo project (hoặc dùng project sẵn có), bật CẢ HAI API: Gmail API và Gmail MCP API.", "link": "https://console.cloud.google.com/apis/library/gmailmcp.googleapis.com", "link_label": "Bật Gmail MCP API" },
           { "text": "Màn hình đồng ý OAuth: chọn External, thêm email của bạn vào Test users.", "link": "https://console.cloud.google.com/auth/audience", "link_label": "Mở màn hình đồng ý" },
@@ -712,13 +824,95 @@
         "tool": "list_labels",
         "args": {}
       },
+      "_tool_meta_doc": "2026-11-27: Google's Gmail server now also sends, replies, forwards, trashes and marks spam. Before this entry named them, send_message fell to write by its name (allowed at Draft) and mark_thread_spam to read (allowed at Read only).",
       "tool_meta": {
-        "read": ["list_drafts", "get_thread", "search_threads", "list_labels"],
-        "write": ["create_draft", "create_label", "*label*"],
-        "danger": []
+        "read": ["list_drafts", "get_draft", "get_thread", "get_message", "search_threads", "list_labels", "list_filters"],
+        "write": ["create_draft", "update_draft", "create_label", "update_label", "*label*", "untrash_*", "unmark_*"],
+        "danger": ["send_message", "reply", "forward", "trash_*", "mark_*_spam", "apply_sensitive_*", "create_filter"]
       },
       "default_perm": "readonly",
-      "risk": "Mức Ghi nháp cho phép Javis SOẠN NHÁP thư và gắn, gỡ nhãn trong hộp thư của bạn.\n\nServer Gmail chính chủ không có tool gửi thẳng nên Javis không tự gửi được, luôn dừng ở bản nháp để bạn tự bấm gửi.\n\nChỉ cần đọc và tìm thư thì giữ mức Chỉ đọc."
+      "risk": "Mức Ghi nháp cho phép Javis SOẠN NHÁP thư và gắn, gỡ nhãn trong hộp thư của bạn.\n\nMức Toàn quyền thêm quyền GỬI thư thật (gửi, trả lời, chuyển tiếp), bỏ thư vào thùng rác, đánh dấu spam và tạo bộ lọc Gmail.\n\nChỉ cần đọc và tìm thư thì giữ mức Chỉ đọc."
+    },
+    {
+      "id": "http-api",
+      "name": "API tuỳ chỉnh (API key)",
+      "icon": "key-round",
+      "category": "Khác",
+      "description": "Nối bất kỳ dịch vụ nào có REST API và API key mà chưa có MCP (POS, CRM, vận chuyển, hoá đơn điện tử...). Dán địa chỉ gốc và key, mọi bộ não gọi được API đó. Key mã hoá, chỉ server gắn vào lời gọi, model không bao giờ thấy.",
+      "status": "beta",
+      "transport": "internal",
+      "internal": "http_api",
+      "auth": {
+        "type": "apikey",
+        "fields": [
+          {
+            "key": "base_url",
+            "label": "Địa chỉ gốc của API",
+            "placeholder": "Ví dụ: https://api.ten-dich-vu.com/v1"
+          },
+          {
+            "key": "api_key",
+            "label": "API key",
+            "placeholder": "Dán API key..."
+          },
+          {
+            "key": "auth_style",
+            "label": "Cách gửi key (tuỳ chọn, bỏ trống = Authorization: Bearer)",
+            "placeholder": "Ví dụ: X-API-Key: {key}  hoặc  ?api_key={key}",
+            "optional": true
+          },
+          {
+            "key": "extra_headers",
+            "label": "Header thêm (tuỳ chọn, mỗi dòng Tên: giá trị)",
+            "placeholder": "Ví dụ: X-Shop-Id: 12345",
+            "multiline": true,
+            "optional": true
+          },
+          {
+            "key": "docs_url",
+            "label": "Link tài liệu hoặc file OpenAPI/Postman (tuỳ chọn, để Javis tự đọc)",
+            "placeholder": "Ví dụ: https://docs.ten-dich-vu.com/api",
+            "optional": true
+          },
+          {
+            "key": "notes",
+            "label": "Ghi chú cho Javis (tuỳ chọn)",
+            "placeholder": "Ví dụ: đơn hàng ở /orders, tồn kho ở /inventory",
+            "multiline": true,
+            "optional": true
+          }
+        ],
+        "guide": "1. Mở trang tài liệu API của dịch vụ, tìm địa chỉ gốc (base URL) và tạo một API key.\n2. Xem tài liệu nói key gửi kiểu nào. Phổ biến nhất là header Authorization: Bearer, khi đó để trống ô Cách gửi key.\nDịch vụ dùng header khác thì ghi dạng X-API-Key: {key}; dùng tham số trên đường dẫn thì ghi ?api_key={key}.\nKey dạng tên:mật khẩu với Authorization: Basic {key} được Javis tự mã hoá.\n3. Dán link tài liệu và vài dòng ghi chú (endpoint hay dùng) để Javis gọi đúng ngay từ đầu.\nCó file OpenAPI, Swagger hoặc Postman thì Javis tự biết mọi lệnh và cách gửi key.\n\nMỗi dịch vụ là một kết nối riêng. Key chỉ được gửi tới đúng máy chủ của địa chỉ gốc. Địa chỉ http:// chỉ dùng được cho máy trong mạng nội bộ."
+      },
+      "validate": {
+        "tool": "api_request",
+        "args": {
+          "method": "GET",
+          "path": ""
+        },
+        "label_paths": [
+          "host"
+        ]
+      },
+      "call_rules": {
+        "api_request": {
+          "key": "method",
+          "default": "GET",
+          "read_values": [
+            "GET",
+            "HEAD",
+            "OPTIONS"
+          ],
+          "else": "danger"
+        }
+      },
+      "tool_meta": {
+        "read": [
+          "api_search"
+        ]
+      },
+      "default_perm": "readonly",
+      "risk": "Mức Chỉ đọc (mặc định) chỉ cho Javis gọi GET, tức chỉ xem dữ liệu.\n\nMức Toàn quyền cho Javis gọi POST, PUT, PATCH, DELETE: tạo đơn, sửa, xoá, gửi tin thật trên dịch vụ đó, có thể không hoàn tác được.\nGhi nháp không mở được các lệnh này vì Javis không biết một API lạ ghi ra sao.\n\nAPI key có toàn quyền như chính tài khoản đã tạo nó: nên tạo key riêng cho Javis, giới hạn quyền ngay ở dịch vụ nếu dịch vụ cho phép."
     },
                         {
       "id": "substack",
@@ -767,7 +961,7 @@
       "id": "google-keep",
       "name": "Google Keep",
       "icon": "notebook",
-      "group": "google",
+      "key_family": "google",
       "group_line": "Ghi chú Keep: tìm, tạo, ghim. Dùng token TOÀN QUYỀN tài khoản - cân nhắc kỹ.",
       "category": "Văn phòng",
       "description": "Đọc và sửa ghi chú Google Keep: tìm note, tạo note và danh sách việc, gắn nhãn, ghim, lưu trữ. LƯU Ý: Keep không có API chính chủ nên phải dùng master token có TOÀN QUYỀN tài khoản Google, không phải OAuth giới hạn phạm vi như Gmail hay Lịch. Javis chỉ thao tác được ghi chú, nhưng token thì mở cả tài khoản nếu bị lộ.",
@@ -901,6 +1095,90 @@
       "purge_warning": "Xoá kết nối này là mất phiên Google đã dán. Muốn dùng lại phải lấy lại cookie từ trình duyệt một lần nữa.",
       "risk": "Kết nối này dùng COOKIE PHIÊN Google, credential tương đương đang đăng nhập tài khoản Google của bạn, không phải OAuth giới hạn phạm vi như Gmail hay Lịch.\n\nMức Chỉ đọc: liệt kê notebook, đọc nguồn, xem trạng thái. Không đụng gì.\n\nMức Ghi nháp: thêm quyền tạo notebook, thêm nguồn, lưu ghi chú, hỏi đáp trong notebook và tạo tóm tắt/audio ở Studio - những thứ này tiêu quota NotebookLM của bạn.\n\nMức Toàn quyền: thêm quyền XOÁ notebook, xoá nguồn, và CHIA SẺ notebook cho người khác. Chia sẻ nhầm thì gỡ lại được nhưng người ta đã đọc rồi, nên nó nằm ở mức cao nhất.\n\nnotebooklm-py là thư viện KHÔNG chính thức, chạy trên giao thức nội bộ của NotebookLM. Google đổi giao thức lúc nào cũng có thể làm kết nối này gãy.",
       "rate_limit": { "calls_per_min": 20 }
+    },
+    {
+      "id": "asana",
+      "name": "Asana",
+      "icon": "/static/logos/asana.svg",
+      "category": "Văn phòng",
+      "description": "Việc và dự án trong Asana qua MCP chính chủ (V2): tìm việc, xem dự án, tiến độ, người phụ trách, hạn chót, tạo và cập nhật việc, bình luận. Đăng nhập Asana trong dashboard, chạy được cả trên VPS. Cần tạo một MCP app trong Asana 1 lần (~5 phút).",
+      "status": "beta",
+      "transport": "http",
+      "url": "https://mcp.asana.com/v2/mcp",
+      "auth": {
+        "type": "oauth",
+        "authorize_url": "https://app.asana.com/-/oauth_authorize",
+        "token_url": "https://app.asana.com/-/oauth_token",
+        "_resource_doc": "Asana V2 (developers.asana.com, Connecting MCP clients to Asana's V2 server): server MCP nằm ở /v2/mcp nhưng token gắn với resource https://mcp.asana.com/v2 (KHÔNG có /mcp). Asana không cho tự đăng ký app (DCR), nên phải đi nhánh EXPLICIT với Client ID/Secret của MCP app người dùng tự tạo, và nhánh đó không tự dò được resource: khai cứng ở đây. Asana khuyên KHÔNG gửi scope (quyền đi theo quyền của người đăng nhập), nên không khai scopes. Bản V1 (https://mcp.asana.com/sse) đã tắt, đừng dùng.",
+        "resource": "https://mcp.asana.com/v2",
+        "fields": [
+          {
+            "key": "client_id",
+            "label": "Client ID (MCP app của Asana)",
+            "placeholder": "Ví dụ: 1209876543210987"
+          },
+          {
+            "key": "client_secret",
+            "label": "Client secret",
+            "placeholder": "Dán client secret của MCP app"
+          }
+        ],
+        "guide": "Asana chỉ cho các app được tạo sẵn đăng nhập vào MCP V2, nên bạn tạo một MCP app của riêng mình 1 lần, khoảng 5 phút:\n1. Mở trang Developer console của Asana (nút bên dưới), bấm Create new app, chọn loại MCP app.\n2. Vào mục OAuth của app, thêm đúng địa chỉ chuyển hướng (redirect URL) này:\nhttp://localhost:7777/connect/oauth/callback\nNếu chạy trên VPS thì thêm cả https://<tên-miền>/connect/oauth/callback\nĐịa chỉ phải khớp từng ký tự, kể cả cổng và dấu / cuối.\n3. Copy Client ID và Client secret của app, dán vào hai ô bên dưới rồi bấm Kết nối.\n4. Trang Asana mở ra, chọn workspace rồi bấm Allow.\n\nJavis thấy và làm được đúng những gì tài khoản Asana của bạn thấy và làm được, không hơn.\nMuốn Javis chỉ xem thì giữ mức Chỉ đọc.\n\nBáo lỗi 'redirect_uri does not match' thì soát lại bước 2: thiếu https, sai cổng hoặc thừa dấu / là Asana từ chối.",
+        "guide_url": "https://developers.asana.com/docs/integrating-with-asanas-mcp-server",
+        "steps": [
+          {
+            "text": "Mở Developer console của Asana, bấm Create new app và chọn loại MCP app.",
+            "link": "https://app.asana.com/0/my-apps",
+            "link_label": "Mở Developer console"
+          },
+          {
+            "text": "Vào mục OAuth của app, thêm địa chỉ dưới đây vào ô Redirect URL. Phải khớp từng ký tự, kể cả cổng và dấu / cuối.",
+            "copy": "redirect"
+          },
+          {
+            "text": "Copy Client ID và Client secret của app, dán vào hai ô bên dưới rồi bấm Kết nối."
+          },
+          {
+            "text": "Trang Asana mở ra, chọn workspace rồi bấm Allow. Báo lỗi 'redirect_uri does not match' thì soát lại bước 2. Cần thêm chi tiết thì xem hướng dẫn MCP của Asana.",
+            "link": "https://developers.asana.com/docs/integrating-with-asanas-mcp-server",
+            "link_label": "Hướng dẫn MCP của Asana"
+          }
+        ],
+        "setup": {
+          "links": [
+            {
+              "label": "Mở Developer console của Asana",
+              "url": "https://app.asana.com/0/my-apps"
+            },
+            {
+              "label": "Hướng dẫn MCP của Asana",
+              "url": "https://developers.asana.com/docs/integrating-with-asanas-mcp-server"
+            }
+          ]
+        }
+      },
+      "_tool_meta_doc": "Phân loại theo tiền tố động từ thay vì danh sách tên cứng: bộ tool của Asana V2 còn đổi, glob giữ đúng hàng rào cho tool mới. Xoá nằm ở nhóm nguy hiểm vì không hoàn tác được từ chat.",
+      "tool_meta": {
+        "read": [
+          "get_*",
+          "list_*",
+          "search_*",
+          "*_typeahead*"
+        ],
+        "write": [
+          "create_*",
+          "update_*",
+          "add_*",
+          "set_*",
+          "duplicate_*"
+        ],
+        "danger": [
+          "delete_*",
+          "remove_*"
+        ]
+      },
+      "default_perm": "readonly",
+      "risk": "Asana MCP làm việc bằng chính quyền của tài khoản Asana bạn đăng nhập.\n\nMức Chỉ đọc: tìm và đọc việc, dự án, người phụ trách, tiến độ, bình luận. Không đổi gì.\n\nMức Ghi nháp: thêm quyền tạo việc, sửa việc (tên, hạn, người phụ trách, trạng thái xong), thêm bình luận. Đồng đội thấy ngay và có thể nhận thông báo.\n\nMức Toàn quyền: thêm quyền XOÁ việc, dự án hoặc gỡ người khỏi việc. Xoá trong Asana vào thùng rác, nhưng Javis không khôi phục giúp được.\n\nWorkspace đông người thì nên bắt đầu ở Chỉ đọc rồi nâng dần."
     }
   ]
 }

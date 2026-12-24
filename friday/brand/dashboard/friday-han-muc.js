@@ -69,7 +69,11 @@
     if (dung) return;
     fetch("/ext/friday-han-muc/api/tinh-hinh", { credentials: "same-origin" })
       .then(function (r) {
-        if (r.status === 404) { dung = true; return null; }
+        if (r.status === 404) {   // plugin chua cai hoac dang tat: an luon muc Han muc tren thanh ben (friday/theme.css)
+          dung = true;
+          document.documentElement.classList.add("fhm-tat");
+          return null;
+        }
         return r.ok ? r.json() : null;
       })
       .then(function (d) {

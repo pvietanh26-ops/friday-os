@@ -217,12 +217,17 @@ for (const [ten, o] of [["vi.json", vi], ["en.json", en]]) {
 // Gập dấu kiểu `.replace(/[đĐ]/g, "d")` không cần vào bảng: viết ký tự bằng mã `đĐ`
 // là giữ nguyên hành vi mà file vẫn sạch (chat-render.js, studio.js... đã làm vậy).
 const NGOAI_LE_DU_LIEU = {
-  "app.js": { tran: 12, vi_sao: "khối ngữ cảnh gửi cho AI (file đính kèm, FILE ĐANG MỞ) và tiền tố để bóc chúng khỏi bong bóng" },
-  "chat-slash.js": { tran: 5, vi_sao: "lời dặn dùng skill gửi cho AI, và gập dấu tên skill" },
   // FRIDAY OS: màn chào chép từ friday/brand/dashboard/, tự mang cả bản Việt (VI) lẫn bản Anh (EN) và chọn theo
   // ngôn ngữ trang, nên chữ Việt ở đây là một nửa của từ điển riêng chứ không phải chữ quên dịch.
   "friday-welcome.js": { tran: 6, vi_sao: "màn chào FRIDAY tự mang từ điển Việt và Anh riêng, chọn theo ngôn ngữ trang" },
-  "console.js": { tran: 8, vi_sao: "từ khoá xếp loại nhật ký thay đổi, đơn vị thời gian người dùng gõ, tên danh mục làm khoá lọc, gập dấu" },
+  "app.js": { tran: 12, vi_sao: "khối ngữ cảnh gửi cho AI (file đính kèm, FILE ĐANG MỞ) và tiền tố để bóc chúng khỏi bong bóng" },
+  "chat-slash.js": { tran: 5, vi_sao: "lời dặn dùng skill gửi cho AI, và gập dấu tên skill" },
+  // 2026-12-13: five of console.js's seven lines (the changelog classifier) moved with the Updates page to
+  // console-settings.js.
+  "console-settings.js": { tran: 5, vi_sao: "từ khoá xếp loại nhật ký thay đổi (đọc tiêu đề mục trong CHANGELOG tiếng Việt)" },
+  // 2026-12-21: one more (the folding of the share search) moved with the Sharing page to share-page.js, which
+  // writes the letters as \u escapes.
+  "console.js": { tran: 1, vi_sao: "đơn vị thời gian người dùng gõ, tên danh mục làm khoá lọc, gập dấu" },
   "packs.js": { tran: 11, vi_sao: "tên nhóm của kho gói là khoá lọc data-kho-nhom, nhãn hiện ra đã dịch qua tw()" },
   "ui-context.js": { tran: 4, vi_sao: "khối [NGỮ CẢNH GIAO DIỆN: ...] gửi cho AI, server đọc đúng các nhãn này" },
   "voice-adaptive-ui.js": { tran: 1, vi_sao: "regex bóc lời gọi \"javis ơi\" người dùng nói" },

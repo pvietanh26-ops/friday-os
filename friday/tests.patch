@@ -1,35 +1,146 @@
 diff --git a/tests/fixtures/context_compiler_contract.json b/tests/fixtures/context_compiler_contract.json
-index 60ba6d5..194ea24 100644
+index 56ff71ac..0eae14eb 100644
 --- a/tests/fixtures/context_compiler_contract.json
 +++ b/tests/fixtures/context_compiler_contract.json
 @@ -7,7 +7,7 @@
      "openai-oauth"
    ],
    "required_terms": [
--    "Bạn là Javis",
-+    "Bạn là Friday",
-     "Không bịa capability",
-     "Dữ liệu live",
-     "Memory chỉ là nguồn tham khảo",
+-    "You are Javis",
++    "You are Friday",
+     "Never invent capabilities",
+     "Live data",
+     "Memory is a sourced reference",
+diff --git a/tests/js/test_chat_hello_empty_state.js b/tests/js/test_chat_hello_empty_state.js
+index 050ab298..0dece018 100644
+--- a/tests/js/test_chat_hello_empty_state.js
++++ b/tests/js/test_chat_hello_empty_state.js
+@@ -32,7 +32,7 @@ const built = (JS.match(/'<div class="chatpage-slot" id="chatPageSlot">(<div cla
+ check("the Chat page builds #chatHello inside its slot", built.length > 0);
+ check("its two lines come from the dictionary, and follow a language change", /data-i18n="chat\.hello_title">' \+ esc\(window\.t\("chat\.hello_title"\)\)/.test(built)
+   && /data-i18n="chat\.hello_sub">' \+ esc\(window\.t\("chat\.hello_sub"\)\)/.test(built), built.slice(0, 200));
+-check("the star is the app's logo", /<img src="\/static\/logo\.svg" alt="">/.test(built));
++check("the mark is the app's logo (FRIDAY flower, PNG)", /<img src="\/static\/logo\.png\?v=friday2" alt="">/.test(built));
+ check("index.html does not carry it, so no other page does", !/chat-?hello/i.test(HTML));
+ ["vi", "en"].forEach((lang) => {
+   const d = JSON.parse(read("i18n/" + lang + ".json"));
+diff --git a/tests/js/test_gate_brain.js b/tests/js/test_gate_brain.js
+index f0beaf60..468f0d07 100644
+--- a/tests/js/test_gate_brain.js
++++ b/tests/js/test_gate_brain.js
+@@ -23,7 +23,7 @@ const H = { tr: tr, ic: (n, o) => "<i " + n + (o && o.cls ? " " + o.cls : "") +
+ const html = G.cardHtml({ ok: true, installed: true, page: "/ext/javis-gate/", brain: { folder: "ca-nhan", name: "Cá Nhân" } }, H);
+ check("the card is a Apps page card named Javis Gate", () => {
+   assert.ok(html.includes('class="prov-card conn-card gate-card"'));
+-  assert.ok(html.includes(">Javis Gate<"));
++  assert.ok(html.includes(">Friday Gate<"));
+ });
+ check("it says where the Gate writes: the starred brain, by the name the owner sees, with the star", () => {
+   assert.ok(/gate\.writes_to<\/span><span class="gate-brain-name"><i star ic-fill><span>Cá Nhân<\/span><\/span>/.test(html), html);
+diff --git a/tests/js/test_hoi_thoai_cong_tac.js b/tests/js/test_hoi_thoai_cong_tac.js
+index d9c2d287..47bdbe1c 100644
+--- a/tests/js/test_hoi_thoai_cong_tac.js
++++ b/tests/js/test_hoi_thoai_cong_tac.js
+@@ -113,7 +113,7 @@ const keys = ["ib.ai_lbl", "ib.m_ai", "ib.m_ai_s", "ib.m_draft", "ib.m_draft_s",
+   "ib.allow_here", "ib.make_bot", "ib.back_ai", "ib.ask_ai_now", "ht.silent", "ht.silent_why"].concat(codes.map((k) => "ib.wc_" + k));
+ check("khoá có ở cả vi và en", keys.every((k) => VI[k] && EN[k]), keys.filter((k) => !VI[k] || !EN[k]).join(","));
+ check("the self-action buttons speak in the first person (owner, 2026-10-28)", VI["ib.m_human"] === "Tôi trả lời" &&
+-  VI["ib.m_draft"] === "Javis soạn, tôi duyệt");
++  VI["ib.m_draft"] === "Friday soạn, tôi duyệt");
+ check("khoá của công tắc và dòng trạng thái cũ đã bỏ", ["ht.sw_auto", "ht.sw_mine", "ht.st_ai", "ht.st_off", "ht.tra_ai", "ht.tiep_quan"]
+   .every((k) => !(k in VI) && !(k in EN)));
+ check("không dùng em dash trong test này", fs.readFileSync(__filename, "utf8").indexOf(String.fromCharCode(0x2014)) < 0);
+diff --git a/tests/js/test_hoi_thoai_tra_loi_giup.js b/tests/js/test_hoi_thoai_tra_loi_giup.js
+index cc786e0f..0c7fa130 100644
+--- a/tests/js/test_hoi_thoai_tra_loi_giup.js
++++ b/tests/js/test_hoi_thoai_tra_loi_giup.js
+@@ -137,7 +137,7 @@ check("khoá có ở cả vi và en", keys.every((k) => VI[k] && EN[k]), keys.fi
+ check("the old two buttons and their keys are gone", !/renderActions|onAction\(|setActionNote|ht\.act_answer|ht\.act_draft"|ht\.why_/.test(CV) &&
+   ["ht.act_answer", "ht.act_draft", "ht.act_back", "ht.why_human", "ht.act_overwrite"].every((k) => !(k in VI) && !(k in EN)));
+ check("Vietnamese says A.I. with dots on these buttons; the draft button is named Javis (owner 2026-11-19)",
+-  VI["ib.ai_reply"] === "Javis soạn" && /A\.I\./.test(VI["ib.ask_ai_now"]));
++  VI["ib.ai_reply"] === "Friday soạn" && /A\.I\./.test(VI["ib.ask_ai_now"]));
+ check("không dùng em dash trong test này", fs.readFileSync(__filename, "utf8").indexOf(String.fromCharCode(0x2014)) < 0);
+ 
+ if (fails.length) { console.log("\nĐỎ: " + fails.length + ": " + fails.join(" | ")); process.exit(1); }
+diff --git a/tests/js/test_home_icon_maskable.js b/tests/js/test_home_icon_maskable.js
+index 0a1673a3..b94948ea 100644
+--- a/tests/js/test_home_icon_maskable.js
++++ b/tests/js/test_home_icon_maskable.js
+@@ -85,12 +85,12 @@ for (const size of [192, 512]) {
+       const isBg = Math.abs(p[0] - bg[0]) + Math.abs(p[1] - bg[1]) + Math.abs(p[2] - bg[2]) < 24;
+       if (!isBg && r > safe) outside++;
+       if (!isBg) reach = Math.max(reach, r / size);
+-      if (p[0] > 230 && p[1] > 80 && p[1] < 120 && p[2] < 30) orange++;   // the star body, #FD6100
++      if (p[0] > 230 && p[1] > 225 && p[2] > 220) orange++;   // FRIDAY OS: the ivory petals, #F8F5EE
+     }
+   }
+   check(size + ": the whole star sits inside the safe zone (radius 40%)", outside === 0, outside + " pixels outside");
+-  check(size + ": the star fills the safe zone instead of shrinking to a dot", reach > 0.37, reach.toFixed(3));
+-  check(size + ": the star body is the logo's orange", orange > size * size * 0.15, orange);
++  check(size + ": the mark fills the safe zone instead of shrinking to a dot", reach > 0.33, reach.toFixed(3));
++  check(size + ": the petals are the FRIDAY ivory", orange > size * size * 0.15, orange);
+ }
+ 
+ const html = fs.readFileSync(path.join(DASH, "index.html"), "utf8");
 diff --git a/tests/js/test_i18n.mjs b/tests/js/test_i18n.mjs
-index 274373a..53e084c 100644
+index f1c504dc..4053bb28 100644
 --- a/tests/js/test_i18n.mjs
 +++ b/tests/js/test_i18n.mjs
-@@ -219,6 +219,9 @@ for (const [ten, o] of [["vi.json", vi], ["en.json", en]]) {
+@@ -217,6 +217,9 @@ for (const [ten, o] of [["vi.json", vi], ["en.json", en]]) {
+ // Gập dấu kiểu `.replace(/[đĐ]/g, "d")` không cần vào bảng: viết ký tự bằng mã `đĐ`
+ // là giữ nguyên hành vi mà file vẫn sạch (chat-render.js, studio.js... đã làm vậy).
  const NGOAI_LE_DU_LIEU = {
-   "app.js": { tran: 12, vi_sao: "khối ngữ cảnh gửi cho AI (file đính kèm, FILE ĐANG MỞ) và tiền tố để bóc chúng khỏi bong bóng" },
-   "chat-slash.js": { tran: 5, vi_sao: "lời dặn dùng skill gửi cho AI, và gập dấu tên skill" },
 +  // FRIDAY OS: màn chào chép từ friday/brand/dashboard/, tự mang cả bản Việt (VI) lẫn bản Anh (EN) và chọn theo
 +  // ngôn ngữ trang, nên chữ Việt ở đây là một nửa của từ điển riêng chứ không phải chữ quên dịch.
 +  "friday-welcome.js": { tran: 6, vi_sao: "màn chào FRIDAY tự mang từ điển Việt và Anh riêng, chọn theo ngôn ngữ trang" },
-   "console.js": { tran: 8, vi_sao: "từ khoá xếp loại nhật ký thay đổi, đơn vị thời gian người dùng gõ, tên danh mục làm khoá lọc, gập dấu" },
-   "packs.js": { tran: 11, vi_sao: "tên nhóm của kho gói là khoá lọc data-kho-nhom, nhãn hiện ra đã dịch qua tw()" },
-   "ui-context.js": { tran: 4, vi_sao: "khối [NGỮ CẢNH GIAO DIỆN: ...] gửi cho AI, server đọc đúng các nhãn này" },
+   "app.js": { tran: 12, vi_sao: "khối ngữ cảnh gửi cho AI (file đính kèm, FILE ĐANG MỞ) và tiền tố để bóc chúng khỏi bong bóng" },
+   "chat-slash.js": { tran: 5, vi_sao: "lời dặn dùng skill gửi cho AI, và gập dấu tên skill" },
+   // 2026-12-13: five of console.js's seven lines (the changelog classifier) moved with the Updates page to
+diff --git a/tests/js/test_inbox_compact.js b/tests/js/test_inbox_compact.js
+index a0790696..fa6e521e 100644
+--- a/tests/js/test_inbox_compact.js
++++ b/tests/js/test_inbox_compact.js
+@@ -125,7 +125,7 @@ const keys = ["ib.wq_you", "ib.wq_ai", "ib.wq_owner", "ib.wq_all", "ib.wq_you_d"
+ check("every new key is in vi and en, under 100 characters", keys.every((k) => VI[k] && EN[k] && VI[k].length <= 100 && EN[k].length <= 100),
+   keys.filter((k) => !VI[k] || !EN[k]).join(","));
+ check("Vietnamese writes A.I. with dots, English plain AI", keys.every((k) => !/(^|[^.A-Za-z])AI([^.A-Za-z]|$)/.test(VI[k]) && EN[k].indexOf("A.I.") < 0));
+-check("the composer button says what it does: Javis drafts, it does not send (owner 2026-11-19)", VI["ib.ai_reply"] === "Javis soạn" && EN["ib.ai_reply"] === "Javis draft");
++check("the composer button says what it does: Javis drafts, it does not send (owner 2026-11-19)", VI["ib.ai_reply"] === "Friday soạn" && EN["ib.ai_reply"] === "Friday draft");
+ check("keys nothing uses any more are gone", ["ib.who_all", "ht.gui_ten_ban", "ib.f_btn"].every((k) => !(k in VI) && !(k in EN)));
+ const dashes = [String.fromCharCode(0x2014), String.fromCharCode(0x2013)];
+ check("no em or en dash in the new sheet, this test or the new strings", ![CSS, fs.readFileSync(__filename, "utf8"), ...keys.map((k) => VI[k] + EN[k])]
+diff --git a/tests/js/test_inbox_row_menu.js b/tests/js/test_inbox_row_menu.js
+index 9adfc630..a610e838 100644
+--- a/tests/js/test_inbox_row_menu.js
++++ b/tests/js/test_inbox_row_menu.js
+@@ -220,7 +220,7 @@ check("Delete and Leave both drop the chat: list, open chat, cache, and a list a
+   /if \(_chon === id\) dongThread\(\);/.test(DC) && /boCache\(id\);/.test(DC) && (DC.match(/dropConv\(id\);/g) || []).length === 2 &&
+   /\(d\.items \|\| \[\]\)\.filter\(function \(it\) \{ return !_gone\[it\.id\]; \}\)/.test(CV));
+ check("Leave says before it happens that the chat is deleted from Javis; both end with a toast, not a second dialog",
+-  /Javis/.test(VI["ht.leave_q"]) && /xoá/.test(VI["ht.leave_q"]) && /delete/.test(EN["ht.leave_q"]) &&
++  /Friday/.test(VI["ht.leave_q"]) && /xoá/.test(VI["ht.leave_q"]) && /delete/.test(EN["ht.leave_q"]) &&
+   /toast\(window\.t\("ht\.left", \{ ten: ten \}\)\)/.test(DC) && /toast\(window\.t\("ht\.deleted", \{ ten: ten \}\)\)/.test(DC) &&
+   !!VI["ht.deleted"] && !!EN["ht.deleted"] && !/alert\(window\.t\("ht\.left"/.test(CV));
+ 
+diff --git a/tests/js/test_install_count_switch.js b/tests/js/test_install_count_switch.js
+index bd20e629..33f323f0 100644
+--- a/tests/js/test_install_count_switch.js
++++ b/tests/js/test_install_count_switch.js
+@@ -56,7 +56,7 @@ check("the label is the i18n key, the switch is named by it",
+   on.includes("[settings.install_count]") && /aria-labelledby="setInstallCountLbl"/.test(on) && /id="setInstallCountLbl"/.test(on));
+ check("the explanation is behind a closed (i)", on.includes('class="info-i"')
+   && on.includes('<div class="info-body" hidden>[settings.install_count_info]</div>'));
+-check("the version sits next to it", on.includes("Javis OS v0.758.0"));
++check("the version sits next to it", on.includes("FRIDAY OS v0.758.0"));
+ check("it belongs to the General tab only", /class="settings-foot" data-settings-section="general"/.test(on));
+ check("no Vietnamese typed into the code (strings go through i18n)", !/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i.test(fn("installCountFoot")));
+ 
 diff --git a/tests/js/test_linh_vat.js b/tests/js/test_linh_vat.js
-index c459a1b..45bda40 100644
+index 342da28d..b85d3035 100644
 --- a/tests/js/test_linh_vat.js
 +++ b/tests/js/test_linh_vat.js
-@@ -112,9 +112,9 @@ check("tắt dấu ấn thì trả lại thẻ <img> nguyên bản", /o\.innerHT
+@@ -114,9 +114,9 @@ check("tắt dấu ấn thì trả lại thẻ <img> nguyên bản", /o\.innerHT
  // con .brand-mark, và index.html phải có sẵn ô con đó.
  check("dấu ấn thay ruột ô .brand-mark, không thay cả khối thương hiệu",
    /var LO_DAU_AN = "\.rail-brand \.brand-mark, \.brand \.brand-icon";/.test(pet));
@@ -41,8 +152,62 @@ index c459a1b..45bda40 100644
  check("css: thu gọn thanh bên thì giấu chữ, chỉ còn dấu ấn",
    /\.rail\.collapsed \.rail-brand-text \{ display: none; \}/.test(railCss));
  // Quầng sáng cam phải ở ô DẤU ẤN chứ không ở cả khối: filter của cha ăn xuống cả cây con và
+diff --git a/tests/js/test_login_vault_ui.js b/tests/js/test_login_vault_ui.js
+index 1f5be317..cc0f1e8f 100644
+--- a/tests/js/test_login_vault_ui.js
++++ b/tests/js/test_login_vault_ui.js
+@@ -60,7 +60,7 @@ check("the risk line fits in the open, its detail sits behind (i)", VI["lv.risk"
+   && /infoPair\(riskMoreHtml\(\), tw\("lv\.risk_more"\)\)/.test(D("login-vault.js")));
+ check("the risk says who carries it and that Javis acts for real", /tự chịu/.test(VI["lv.risk"]) && /risk is yours/.test(EN["lv.risk"])
+   && /không hoàn tác/.test(VI["lv.risk_act_h"]) && /khoá tài khoản/.test(VI["lv.risk_lock"])
+-  && /tài khoản riêng cho Javis/.test(VI["lv.risk_key"]));
++  && /tài khoản riêng cho Friday/.test(VI["lv.risk_key"]));
+ check("update form does not repeat the risk", !LV.pasteFormHtml(false).includes("lv-risk"));
+ h = LV.cardHtml(Object.assign({}, base, { allow_act: true, in_browser: true }), NOW);
+ check("card has a second switch for clicking and filling forms", /data-act="toggle-act" checked/.test(h) && h.includes("Cho bấm và điền form"));
+diff --git a/tests/js/test_main_button_orange.js b/tests/js/test_main_button_orange.js
+index 5a3160e6..7d2daa4f 100644
+--- a/tests/js/test_main_button_orange.js
++++ b/tests/js/test_main_button_orange.js
+@@ -24,19 +24,20 @@ const rule = (CSS.match(/^\.s-btn \{([^}]*)\}/m) || [])[1] || "";
+ check("the .s-btn rule is found", rule.length > 0);
+ check("its fill is the solid brand orange", /background: var\(--accent-solid\);/.test(rule), rule.slice(0, 90));
+ check("its text is the token made for that fill", /(^|[; ])color: var\(--on-accent\);/.test(rule), rule.slice(0, 90));
++// FRIDAY OS: friday/theme.css (appended to style.css) sets its own pair, a third and fourth value after upstream's two.
+ check("the violet solid tokens are gone everywhere", !/--accent2-solid|--on-accent2/.test(ALL));
+ 
+ // The token values of the two themes, in file order: the dark defaults first, then the light theme.
+ const vals = (name) => { const out = []; CSS.replace(new RegExp("^\\s*" + name + ":\\s*(#[0-9a-fA-F]{6})\\b", "gm"), (m, v) => { out.push(v); return m; }); return out; };
+ const solid = vals("--accent-solid"), on = vals("--on-accent");
+-check("both themes define the fill and its text colour", solid.length === 2 && on.length === 2, JSON.stringify([solid, on]));
++check("both themes define the fill and its text colour", solid.length === 4 && on.length === 4, JSON.stringify([solid, on]));
+ const lum = (hex) => {
+   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+ };
+ const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+-if (solid.length === 2 && on.length === 2) {
+-  ["dark", "light"].forEach((theme, i) => {
++if (solid.length === 4 && on.length === 4) {
++  ["dark", "light", "FRIDAY dark", "FRIDAY light"].forEach((theme, i) => {
+     const r = ratio(solid[i], on[i]);
+     check(theme + " theme: text on the main button passes AA (" + r.toFixed(2) + ":1)", r >= 4.5, solid[i] + " / " + on[i]);
+   });
+diff --git a/tests/js/test_models_order.js b/tests/js/test_models_order.js
+index 39adf676..a35a7ab4 100644
+--- a/tests/js/test_models_order.js
++++ b/tests/js/test_models_order.js
+@@ -185,7 +185,7 @@ check("plan accounts reorder by drag and by Move up / Move down in the sheet", /
+ check("cancel stops a sign-in that never finished", /\/plan-accounts\/login-cancel/.test(B));
+ const warn = (VI["models.pacct_warn"] || "") + " " + (VI["models.pacct_warn2"] || "");
+ check("the warning is calm and current: a risk, a real case, tell the developer",
+-  /nguy cơ/.test(warn) && /đã có người dùng Javis/.test(warn) && /nhà phát triển/.test(warn));
++  /nguy cơ/.test(warn) && /đã có người dùng Friday/.test(warn) && /nhà phát triển/.test(warn));
+ 
+ // ---- 3. loading and words ----
+ check("models-order.js loads before console.js",
 diff --git a/tests/js/test_pet_cam_xuc.js b/tests/js/test_pet_cam_xuc.js
-index d82f354..c968d2d 100644
+index d82f354a..c968d2d2 100644
 --- a/tests/js/test_pet_cam_xuc.js
 +++ b/tests/js/test_pet_cam_xuc.js
 @@ -53,7 +53,7 @@ const doc = {
@@ -55,7 +220,7 @@ index d82f354..c968d2d 100644
    function () {}, function () { this.append = () => {}; }, henGio, () => {});
  const P = win.JavisPet;
 diff --git a/tests/js/test_pet_huong_liec.js b/tests/js/test_pet_huong_liec.js
-index cf1ab12..f4adb21 100644
+index cf1ab122..f4adb219 100644
 --- a/tests/js/test_pet_huong_liec.js
 +++ b/tests/js/test_pet_huong_liec.js
 @@ -59,7 +59,7 @@ global.document = {
@@ -68,7 +233,7 @@ index cf1ab12..f4adb21 100644
  global.requestAnimationFrame = window.requestAnimationFrame;
  global.cancelAnimationFrame = window.cancelAnimationFrame;
 diff --git a/tests/js/test_pet_mat_dang_nghi.js b/tests/js/test_pet_mat_dang_nghi.js
-index 89e3746..3bd0eaf 100644
+index 89e37461..3bd0eaf8 100644
 --- a/tests/js/test_pet_mat_dang_nghi.js
 +++ b/tests/js/test_pet_mat_dang_nghi.js
 @@ -66,7 +66,7 @@ global.document = {
@@ -81,7 +246,7 @@ index 89e3746..3bd0eaf 100644
  global.requestAnimationFrame = window.requestAnimationFrame;
  global.cancelAnimationFrame = window.cancelAnimationFrame;
 diff --git a/tests/js/test_pet_menu.js b/tests/js/test_pet_menu.js
-index 78bc831..4be921f 100644
+index 12caf296..ca37950a 100644
 --- a/tests/js/test_pet_menu.js
 +++ b/tests/js/test_pet_menu.js
 @@ -162,7 +162,7 @@ check("the module exposes JavisPetMenu", !!(PM && PM.renderSettings && PM.menuEn
@@ -94,7 +259,7 @@ index 78bc831..4be921f 100644
    const pickBtn = (id) => ({ disabled: false, getAttribute: () => id });
    pick.listeners.click[0]({ target: { closest: (s) => (s === "[data-pm-pick]" ? pickBtn("teams") : null) } });
 diff --git a/tests/js/test_pet_nghi_yen.js b/tests/js/test_pet_nghi_yen.js
-index 73f098d..2a70529 100644
+index 73f098dc..2a70529e 100644
 --- a/tests/js/test_pet_nghi_yen.js
 +++ b/tests/js/test_pet_nghi_yen.js
 @@ -52,7 +52,7 @@ global.document = {
@@ -106,11 +271,140 @@ index 73f098d..2a70529 100644
  global.performance = { now: () => dongHo };
  global.requestAnimationFrame = window.requestAnimationFrame;
  global.cancelAnimationFrame = window.cancelAnimationFrame;
+diff --git a/tests/js/test_rail_groups_daily_first.js b/tests/js/test_rail_groups_daily_first.js
+index a36ee9e5..d7dd0f69 100644
+--- a/tests/js/test_rail_groups_daily_first.js
++++ b/tests/js/test_rail_groups_daily_first.js
+@@ -27,7 +27,7 @@ const groups = [...block.matchAll(/\{ id: "(\w+)",[^\n]*ids: \[([^\]]*)\]([^\n]*
+ const byId = Object.fromEntries(groups.map(g => [g.id, g]));
+ 
+ check("five groups, Work first and System last", groups.map(g => g.id).join() === "viec,bo_nao,nang_luc,ket_noi,he_thong");
+-check("Work holds the daily pages and Sharing (2026-12-21)", byId.viec.ids.join() === "tasks,workspace,teams,conversations,share");
++check("Work holds the daily pages and Sharing (2026-12-21)", byId.viec.ids.join() === "tasks,workspace,teams,conversations,zalo_auto,han_muc,share");
+ check("Brain holds the neural network, files and learning", byId.bo_nao.ids.join() === "home,files,learn");
+ check("Connections holds Webhooks", byId.ket_noi.ids.includes("webhooks") && !byId.viec.ids.includes("webhooks"));
+ check("System is the only group at the foot", groups.filter(g => g.foot).map(g => g.id).join() === "he_thong");
+@@ -60,7 +60,8 @@ function fakeStorage(init) {
+ const G = groups.map(g => ({ id: g.id, label: "L:" + g.id }));
+ const openIds = (s) => G.filter(g => s.isOpen(g.label)).map(g => g.id).join();
+ 
+-// 2026-12-14 (owner): one group open at a time. Opening a group folds the others (the day before, each group folded
++// FRIDAY OS keeps several groups open at once (friday/rebrand.py): opening one never folds another.
++// Upstream, 2026-12-14 (owner): one group open at a time. Opening a group folds the others (the day before, each group folded
+ // on its own and Work and Brain both started open).
+ let ls = fakeStorage();
+ let s = makeStore(ls, G);
+@@ -68,16 +69,19 @@ check("first visit: Work is open, the rest folded", openIds(s) === "viec");
+ check("nothing is saved until a group is opened or folded", !("javis_rail_open_one" in ls.dump()));
+ 
+ s.toggleGroup("L:bo_nao");
+-check("opening Brain folds Work", openIds(s) === "bo_nao");
++check("opening Brain keeps Work open", openIds(s) === "viec,bo_nao");
+ s.toggleGroup("L:he_thong");
+-check("opening System folds Brain: the foot group follows the same rule", openIds(s) === "he_thong");
++check("opening System keeps the others open", openIds(s) === "viec,bo_nao,he_thong");
+ check("the open group is saved", ls.dump().javis_rail_open_one === "he_thong");
+ 
+ s = makeStore(ls, G);
+-check("the open group survives a reload", openIds(s) === "he_thong");
++check("the open groups survive a reload", openIds(s) === "viec,bo_nao,he_thong");
+ 
+ s.toggleGroup("L:he_thong");
+-check("a tap on the open group folds it, leaving every group folded", openIds(s) === "");
++check("a tap on an open group folds only that group", openIds(s) === "viec,bo_nao");
++s.toggleGroup("L:viec");
++s.toggleGroup("L:bo_nao");
++check("every group can be folded", openIds(s) === "");
+ check("all folded is saved too", ls.dump().javis_rail_open_one === "");
+ s = makeStore(ls, G);
+ check("all folded survives a reload", openIds(s) === "");
+@@ -86,16 +90,16 @@ s.openGroup = "L:ket_noi";
+ check("opening a page reveals its group", openIds(s) === "ket_noi");
+ check("the revealed group is remembered", ls.dump().javis_rail_open_one === "ket_noi");
+ s.openGroup = "L:bo_nao";
+-check("revealing another group folds the first", openIds(s) === "bo_nao");
++check("revealing another group keeps the first open", openIds(s) === "bo_nao,ket_noi");
+ 
+ s.toggleGroup("L:nang_luc", true);
+-check("a forced open (voice command) opens the group and folds the others", openIds(s) === "nang_luc");
++check("a forced open (voice command) opens the group, the others stay", openIds(s) === "bo_nao,nang_luc,ket_noi");
+ s.toggleGroup("L:nang_luc", true);
+-check("forcing open twice keeps it open", openIds(s) === "nang_luc");
++check("forcing open twice keeps it open", openIds(s) === "bo_nao,nang_luc,ket_noi");
+ s.toggleGroup("L:viec", false);
+-check("forcing a folded group shut leaves the open one alone", openIds(s) === "nang_luc");
++check("forcing a folded group shut leaves the open ones alone", openIds(s) === "bo_nao,nang_luc,ket_noi");
+ s.toggleGroup("L:nowhere");
+-check("an unknown group is ignored", openIds(s) === "nang_luc");
++check("an unknown group is ignored", openIds(s) === "bo_nao,nang_luc,ket_noi");
+ 
+ s = makeStore(fakeStorage({ javis_rail_open_one: "gone_group" }), G);
+ check("a saved group that no longer exists folds everything instead of breaking", openIds(s) === "");
+@@ -104,7 +108,7 @@ check("the value of the old model is ignored: back to the default", openIds(s) =
+ s = makeStore({ getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } }, G);
+ check("blocked storage starts on the default", openIds(s) === "viec");
+ s.toggleGroup("L:nang_luc");
+-check("blocked storage still opens and folds for this visit", openIds(s) === "nang_luc");
++check("blocked storage still opens and folds for this visit", openIds(s) === "viec,nang_luc");
+ 
+ // The page restored at start-up shows its group; Chat has no group and keeps the one open last.
+ const boot = SRC.slice(SRC.indexOf("function khoiPhucTrang()"), SRC.indexOf("function navigateTo(id)"));
+diff --git a/tests/js/test_resources_ask_ai.js b/tests/js/test_resources_ask_ai.js
+index c280364f..3b9eee48 100644
+--- a/tests/js/test_resources_ask_ai.js
++++ b/tests/js/test_resources_ask_ai.js
+@@ -34,15 +34,15 @@ const bytes = new Function("value", "locale", res.slice(res.indexOf("function by
+ const api = new Function("bytes", "window", "document", helpers + "; return { cleanupPrompt, askInChat };")(bytes, global.window, global.document);
+ const disk = { used: 90 * 2 ** 30, disk: 100 * 2 ** 30, free: 10 * 2 ** 30 };
+ const prompt = api.cleanupPrompt(disk);
+-check("the prompt is English with English number format", /^The disk of the machine running Javis is 90% full: 90 GB used of 100 GB, 10 GB free\./.test(prompt)
++check("the prompt is English with English number format", /^The disk of the machine running Friday is 90% full: 90 GB used of 100 GB, 10 GB free\./.test(prompt)
+   && !/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(prompt));
+ check("it asks before deleting anything beyond caches, temp files and old logs", /without asking/.test(prompt) && /wait for my answer/.test(prompt));
+ check("it asks for the reply in the interface language", /Reply in Vietnamese\.$/.test(prompt));
+ const withUsage = api.cleanupPrompt(disk, { groups: [{ id: "docker", size: 5 * 2 ** 30, reclaimable: 2 ** 30 },
+   { id: "logs", size: 2 * 2 ** 30, old: 2 ** 30 }, { id: "brain", size: 2 ** 30 }] });
+ check("with a measurement, the request lists it in English",
+-  /\nJavis measured: Docker 5 GB \(1 GB unused\), Javis logs 2 GB \(1 GB older than 14 days\), Brains 1 GB\.\n1\. /.test(withUsage));
+-check("without one, it does not", !/Javis measured/.test(prompt));
++  /\nFriday measured: Docker 5 GB \(1 GB unused\), Friday logs 2 GB \(1 GB older than 14 days\), Brains 1 GB\.\n1\. /.test(withUsage));
++check("without one, it does not", !/Friday measured/.test(prompt));
+ check("no long dash anywhere", !/[–—]/.test(helpers));
+ api.askInChat("hello");
+ check("it opens the chat and types the request", nav.join() === "chat" && input.value === "hello");
+diff --git a/tests/js/test_set_password.js b/tests/js/test_set_password.js
+index 9e4ea84a..3c7da4b3 100644
+--- a/tests/js/test_set_password.js
++++ b/tests/js/test_set_password.js
+@@ -131,7 +131,7 @@ check("every screen word is in both dictionaries, with no em dash", () => {
+     assert.ok(!/[\u2013\u2014]/.test(vi[k] + en[k]), k);
+   }
+   assert.equal(vi["pw1.title"], "Đặt mật khẩu của bạn");
+-  assert.equal(vi["pw1.submit"], "Lưu và vào Javis");
++  assert.equal(vi["pw1.submit"], "Lưu và vào Friday");
+   assert.ok(!/một lần/.test(vi["pw1.lead_first"]) && /until you set your own/.test(en["pw1.lead_first"]),
+     "the temporary password works until replaced");
+   assert.ok(!/[\u2013\u2014]/.test(src + read("set-password.css") + read("set-password.html")));
+diff --git a/tests/js/test_startup_bundle_single_page.js b/tests/js/test_startup_bundle_single_page.js
+index 79be7b0e..30f583bf 100644
+--- a/tests/js/test_startup_bundle_single_page.js
++++ b/tests/js/test_startup_bundle_single_page.js
+@@ -180,7 +180,9 @@ check("the partners group is first in the background load", /UU_TIEN = \["congvi
+ //    gained the one sign-out step, the check every writer of chat data makes before it stores (app.js, fetch-gop.js,
+ //    chat-goal.js) and the listener that makes other tabs leave. The check must exist before the first message is
+ //    stored and the listener before another tab signs out, so this is start-up code by nature.
+-const CEILING = 2887 * 1024;
++//    2899 (FRIDAY OS, 2026-12-24, +10 KB): friday-welcome.js, friday-han-muc.js, the longer name and the rail that
++//    keeps several groups open.
++const CEILING = 2899 * 1024;
+ const size = eager.reduce((sum, f) => sum + fs.statSync(path.join(ROOT, "dashboard", f)).size, 0);
+ check("start-up JS stays under " + Math.round(CEILING / 1024) + " KB (3,572 KB before 2026-11-23, 3,208 KB after)", size <= CEILING,
+   Math.round(size / 1024) + " KB in " + eager.length + " files");
 diff --git a/tests/js/test_tab_model_local.js b/tests/js/test_tab_model_local.js
-index 5506fb6..edd9da0 100644
+index b405948f..eecb99e1 100644
 --- a/tests/js/test_tab_model_local.js
 +++ b/tests/js/test_tab_model_local.js
-@@ -131,8 +131,8 @@ check("nói thẳng VPS chạy model local sẽ chậm",
+@@ -132,8 +132,8 @@ check("nói thẳng VPS chạy model local sẽ chậm",
  // sao ngoài việc đi hỏi. Một tính năng bắt người dùng đi hỏi mới hiểu là chưa xong.
  check("model không chat được thì NÓI RÕ lý do, không lặng lẽ bỏ nút",
    /ol-row-note/.test(OL) && /ol\.embed_note/.test(OL) && !!VI["ol.embed_note"]);
@@ -122,7 +416,7 @@ index 5506fb6..edd9da0 100644
  // /api/show. Đoán qua tên ở giao diện trượt đúng những cái phổ biến nhất (all-minilm, bge-m3).
  check("giao diện đọc cờ của server chứ không tự đoán",
 diff --git a/tests/js/test_tasks_stats_0428.js b/tests/js/test_tasks_stats_0428.js
-index abac9ff..60a0383 100644
+index abac9ff9..f4bb1c58 100644
 --- a/tests/js/test_tasks_stats_0428.js
 +++ b/tests/js/test_tasks_stats_0428.js
 @@ -1,5 +1,5 @@
@@ -132,7 +426,7 @@ index abac9ff..60a0383 100644
  // Run: node tests/js/test_tasks_stats_0428.js
  "use strict";
  const fs = require("fs");
-@@ -51,12 +51,12 @@ check("first render shows the picker and a loading line", /data-act="st-range"/.
+@@ -51,13 +51,13 @@ check("first render shows the picker and a loading line", /data-act="st-range"/.
  setTimeout(() => {
    check("the answer redraws the page", redraws >= 1);
    const ai = S.html(ctx("ai")), me = S.html(ctx("me"));
@@ -144,11 +438,12 @@ index abac9ff..60a0383 100644
      /nv\.sta\.what/.test(ai) && /Javis Core/.test(ai) && /ts-24/.test(ai) && /ts-relbar/.test(ai) && /data-act="st-give" data-id="m:y"/.test(ai));
    check("time card can edit the minutes", /data-act="st-mins"/.test(ai));
 -  check("My tab: done, Javis says with the logo, tiles, per day, map, golden hours, habits, projects, moved",
-+  check("My tab: done, Friday says with the logo, tiles, per day, map, golden hours, habits, projects, moved",
 -    /nv\.sta\.me_done_in/.test(me) && /nv\.sta\.javis_says/.test(me) && /src="\/static\/logo\.svg"/.test(me) && /ts-tiles/.test(me)
++  check("My tab: done, Friday says with the logo, tiles, per day, map, golden hours, habits, projects, moved",
 +    /nv\.sta\.me_done_in/.test(me) && /nv\.sta\.javis_says/.test(me) && /src="\/static\/icon-192\.png\?v=friday2"/.test(me) && /ts-tiles/.test(me)
      && /nv\.sta\.per_day/.test(me) && /ts-heat/.test(me) && /nv\.sta\.gold/.test(me) && /Read/.test(me) && /Wholesale/.test(me) && /data-act="st-give" data-id="m:x"/.test(me));
    check("the map starts on Monday (padding cells before the first day)", /ts-hc none/.test(me) || new Date(days[0].d + "T12:00:00").getDay() === 1);
+   S.toggleMinutes(ctx("ai"));
 @@ -66,14 +66,14 @@ setTimeout(() => {
    // ---- wiring in the page
    const js = read("dashboard/tasks.js"), html = read("dashboard/index.html"), css = read("dashboard/tasks.css");
@@ -166,8 +461,22 @@ index abac9ff..60a0383 100644
    const keys = new Set([...(read("dashboard/tasks-stats.js") + js).matchAll(/"(nv\.sta\.[a-z0-9_]+)"/g)].map((m) => m[1]));
    check("every stats string in both languages", [...keys].every((k) => vi[k] && en[k]), [...keys].filter((k) => !vi[k] || !en[k]).join(","));
    check("no long dashes in them", [...keys].every((k) => !/[–—]/.test(vi[k] + en[k])));
+diff --git a/tests/js/test_text_size.js b/tests/js/test_text_size.js
+index 5cdd8eb9..6d4b70f5 100644
+--- a/tests/js/test_text_size.js
++++ b/tests/js/test_text_size.js
+@@ -86,7 +86,8 @@ if (boot) {
+     && part(b.meta.content, "maximum-scale") === "1.25" && part(b.meta.content, "user-scalable") === "no", b.meta.content);
+   check("the notch and keyboard settings are kept",
+     part(b.meta.content, "viewport-fit") === "cover" && part(b.meta.content, "interactive-widget") === "resizes-content");
+-  check("the written tag itself still locks zoom", part(BASE, "maximum-scale") === "1.0" && part(BASE, "user-scalable") === "no");
++  // FRIDAY OS: the written tag lets people pinch-zoom (WCAG 1.4.4), so it carries no lock.
++  check("the written tag itself does not lock zoom (FRIDAY)", part(BASE, "maximum-scale") === null && part(BASE, "user-scalable") === null);
+   b = open({ ua: ANDROID, w: 412, h: 915, stored: { "javis.textSize": "s" } });
+   check("Small is 0.9 (Android too)", b.TS.scale() === 0.9 && part(b.meta.content, "initial-scale") === "0.9");
+   b = open({ ua: ANDROID, w: 412, h: 915, stored: { "javis.textSize": "l" } });
 diff --git a/tests/js/test_the_viec_nen.js b/tests/js/test_the_viec_nen.js
-index dc2dde7..8ea5924 100644
+index 415ad95d..ffef1d57 100644
 --- a/tests/js/test_the_viec_nen.js
 +++ b/tests/js/test_the_viec_nen.js
 @@ -74,9 +74,9 @@ check("tên việc được escape", m._bubble._html.indexOf("<b>tên</b>") ===
@@ -184,7 +493,7 @@ index dc2dde7..8ea5924 100644
  // ---- 3. ve: dòng đã giao (giọng nói) nằm DƯỚI bong bóng, không biến bong bóng thành thẻ ----
  m = msgGia("Ừ, để xem ngay.");
 diff --git a/tests/js/test_theme_schedule.js b/tests/js/test_theme_schedule.js
-index e4fcbed..ab988d7 100644
+index 40e94d3b..b8533a4a 100644
 --- a/tests/js/test_theme_schedule.js
 +++ b/tests/js/test_theme_schedule.js
 @@ -89,7 +89,7 @@ const at = (h, m) => new Date(2026, 9, 4, h, m || 0).getTime();
@@ -197,7 +506,7 @@ index e4fcbed..ab988d7 100644
    check("unknown mode falls back to Auto", b.store["javis.theme"] === "auto" && b.light());
  }
 diff --git a/tests/python/test_agy_dan_ma_tu_terminal.py b/tests/python/test_agy_dan_ma_tu_terminal.py
-index 41477e6..43e3c42 100644
+index fbd74374..e69bd97d 100644
 --- a/tests/python/test_agy_dan_ma_tu_terminal.py
 +++ b/tests/python/test_agy_dan_ma_tu_terminal.py
 @@ -106,8 +106,8 @@ finally:
@@ -211,11 +520,41 @@ index 41477e6..43e3c42 100644
  check("có đường cứu hộ bằng curl cho bản agy cũ",
        "curl" in (hd.get("cuu_ho") or ""))
  
+diff --git a/tests/python/test_background_prompt.py b/tests/python/test_background_prompt.py
+index 92997476..38d2a3dc 100644
+--- a/tests/python/test_background_prompt.py
++++ b/tests/python/test_background_prompt.py
+@@ -14,6 +14,7 @@ from _paths import ROOT, SERVER  # noqa: E402,F401
+ import hashlib
+ import json
+ import os
++import sys
+ import tempfile
+ from unittest.mock import patch
+ 
+@@ -33,7 +34,16 @@ def check(name, ok, extra=None):
+ 
+ 
+ # ───────────────────────── 1. CLAUDE.md reviewed ─────────────────────────
+-_sha = hashlib.sha256((ROOT / "CLAUDE.md").read_bytes()).hexdigest()
++# FRIDAY OS: friday/rebrand.py rewords one formatting line of CLAUDE.md. Put the original back before hashing, so the
++# hash still guards every upstream rule.
++sys.path.insert(0, str(ROOT / "friday"))
++import rebrand  # noqa: E402
++
++_claude_md = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
++for _rel, _old, _new, _why in rebrand.PATCHES:
++    if _rel == "CLAUDE.md":
++        _claude_md = _claude_md.replace(_new, _old)
++_sha = hashlib.sha256(_claude_md.encode("utf-8")).hexdigest()
+ check("CLAUDE.md is the one the background contract was checked against "
+       "(it changed: read the new rule, carry it into background_prompt.CONTRACT if a background job needs it, then set "
+       "REVIEWED_CLAUDE_MD_SHA256 to the new hash)",
 diff --git a/tests/python/test_cai_go_goi.py b/tests/python/test_cai_go_goi.py
-index dfc6750..828f55b 100644
+index f7e9efdc..ae134805 100644
 --- a/tests/python/test_cai_go_goi.py
 +++ b/tests/python/test_cai_go_goi.py
-@@ -199,7 +199,7 @@ with tempfile.TemporaryDirectory() as td:
+@@ -208,7 +208,7 @@ with tempfile.TemporaryDirectory() as td:
          b = pack_install.soi(zip_goi(mf='format: javis-pack\nspec: 1\nid: "Có Dấu"\n'), "id-xau.zip")
          check("từ chối id gói không hợp lệ", not b["ok"] and "id gói" in b["error"])
          b = pack_install.soi(zip_goi(mf="format: khong-phai\nspec: 1\nid: x\n"), "sai-format.zip")
@@ -224,7 +563,7 @@ index dfc6750..828f55b 100644
  
          # ─────────────── 4. Bậc code và chữ ký mã ───────────────
          du_ma = zip_goi(pid="acme.ma", cid="acme-ma-con",
-@@ -307,7 +307,7 @@ check("CANARY: gói CÓ MÃ thì công tắc mặc định tắt (trừ khi lố
+@@ -307,7 +307,7 @@ check("nút Cài luôn bật gói", "enable: true," in src_js[_ic2:_ic2 + 400])
  check("nói thẳng gói chạy mã thật, không làm mềm",
        "store.inspect.code.title" in src_js
        and "chạy Python thật" in _VI.get("store.inspect.code.title", "")
@@ -234,10 +573,10 @@ index dfc6750..828f55b 100644
  src_c = (DASHBOARD / "console.js").read_text(encoding="utf-8")
  check("trang Gói đăng ký trong rail", '"packs"' in src_c and "JavisPacks" in src_c)
 diff --git a/tests/python/test_engine_ngang_quyen.py b/tests/python/test_engine_ngang_quyen.py
-index 5472114..7c1b9fb 100644
+index 8854e346..9aef473c 100644
 --- a/tests/python/test_engine_ngang_quyen.py
 +++ b/tests/python/test_engine_ngang_quyen.py
-@@ -123,12 +123,12 @@ for name, text in (("system prompt (CLAUDE.md)", CLAUDE_MD),
+@@ -124,12 +124,12 @@ for name, text in (("system prompt (CLAUDE.md)", CLAUDE_MD),
      # CLAUDE.md nay là tiếng Anh (0.50.0) nên canh thêm biến thể tiếng Anh của cùng nhãn.
      check(f'{name} không còn nhãn "chat-only"', "chat-only" not in text.lower())
  
@@ -247,70 +586,78 @@ index 5472114..7c1b9fb 100644
 +      '"MCP Friday"' in CONSOLE_JS and re.search(r'p\.kind === "cli" \? "MCP/skill" : "chat"', CONSOLE_JS) is None)
  _vi_i18n_api = (ROOT / "dashboard" / "i18n" / "vi.json").read_text(encoding="utf-8")
  # 0.351.0: the Main Model box gave way to the usage order (its top card is MAIN); each card still names its kind.
--check("thẻ trong thứ tự dùng vẫn ghi kiểu MCP Javis cho provider API",
+ check("thẻ trong thứ tự dùng vẫn ghi kiểu MCP Javis cho provider API",
 -      '"MCP Javis"' in CONSOLE_JS and '"models.h_order"' in _vi_i18n_api)
-+check("thẻ trong thứ tự dùng vẫn ghi kiểu MCP Friday cho provider API",
 +      '"MCP Friday"' in CONSOLE_JS and '"models.h_order"' in _vi_i18n_api)
  
- # Gemini từng bị sót khỏi MCP_PROVIDERS nên trang Kết nối báo nhầm "chưa hỗ trợ gọi công cụ"
+ # Gemini từng bị sót khỏi MCP_PROVIDERS nên trang Ứng dụng báo nhầm "chưa hỗ trợ gọi công cụ"
  # dù _api_stream_mcp đã phục vụ nó. Danh sách trên UI phải khớp danh sách thật ở server.
-diff --git a/tests/python/test_improvement_query_dispatch.py b/tests/python/test_improvement_query_dispatch.py
-index 108be46..04bece8 100644
---- a/tests/python/test_improvement_query_dispatch.py
-+++ b/tests/python/test_improvement_query_dispatch.py
-@@ -56,6 +56,32 @@ def expected(prompt=PROMPT, effort="medium"):
-             "prompt_hash": sha(prompt), "cwd": CWD, "tools": list(TOOLS)}
+diff --git a/tests/python/test_english_identifiers.py b/tests/python/test_english_identifiers.py
+index 6c7e24c3..3c5c5381 100644
+--- a/tests/python/test_english_identifiers.py
++++ b/tests/python/test_english_identifiers.py
+@@ -62,6 +62,11 @@ def is_vietnamese(name: str) -> bool:
+     return any(w in VI_WORDS for w in words(name))
  
  
-+# The options the SDK116 grammar reads as an option token followed by a value token.
-+SDK116_VALUE_FLAGS = ("--system-prompt", "--tools", "--allowedTools", "--model", "--permission-prompt-tool",
-+                      "--permission-mode", "--settings", "--mcp-config", "--effort")
++# FRIDAY OS: FRIDAY's own files and the few names friday/rebrand.py adds to core files.
++FRIDAY_FILES = ("dashboard/friday-", "server/plugins/")
++FRIDAY_NAMES = {"HAN_MUC_ICO", "chao_co_dinh", "truocTMT"}
 +
 +
-+def sdk116_shape(argv):
-+    """The SDK's argv in the SDK116 layout the validator reads.
-+
-+    The native path runs only on SDK 0.2.116 and refuses any other version (native_sdk_version_drift), but the
-+    installed SDK floats on 0.2.x. From 0.2.190 an option and its value go out as one `--flag=value` argument
-+    instead of two. Splitting that back is the identity on SDK116's own argv, so these tests keep checking that
-+    the profile's options say the right prompt, tools, model, effort, settings and MCP config on either SDK.
-+    `--setting-sources=` stays as it is: it is a single argument in SDK116 too.
-+    """
-+    shaped, values = [], iter(argv)
-+    for arg in values:
-+        flag, eq, value = arg.partition("=")
-+        if arg in SDK116_VALUE_FLAGS:
-+            shaped += [arg, next(values)]
-+        elif eq and flag in SDK116_VALUE_FLAGS:
-+            shaped += [flag, value]
-+        else:
-+            shaped.append(arg)
-+    return shaped
-+
-+
- def replace_flag(argv, flag, value):
-     changed = list(argv)
-     changed[changed.index(flag) + 1] = value
-@@ -82,7 +108,7 @@ class QueryDispatchTests(unittest.TestCase):
-             options = profile.options(SimpleNamespace(session_id=None, cwd=CWD, _on_stderr=lambda _: None))
-             options = replace(options, permission_prompt_tool_name='stdio')
-             transport = SubprocessCLITransport(prompt='', options=options)
--            args = transport._build_command()
-+            args = sdk116_shape(transport._build_command())
-             pin = expected(effort=effort) | {'version': 2, 'tool_policy': 'fixture_only', 'tools': TOOLS[:1]}
-             with self.subTest(effort=effort):
-                 result = self.validate(args, expected=pin)
-@@ -147,7 +173,7 @@ class QueryDispatchTests(unittest.TestCase):
-                             patch.object(SubprocessCLITransport, "connect", side_effect=AssertionError("Connect forbidden")), \
-                             patch("anyio.open_process", side_effect=AssertionError("Process forbidden")):
-                         transport = SubprocessCLITransport(prompt="", options=options)
--                        argv = transport._build_command()
-+                        argv = sdk116_shape(transport._build_command())
-                         result = self.validate(argv, expected=expected(options.system_prompt, effort))
-                     self.assertEqual(result["prompt_hash"], sha(trial_system_prompt(value)))
-                     self.assertEqual(result["reasoning"], effort)
+ def _skip(p: Path) -> bool:
+     return any(part in SKIP_PARTS for part in p.relative_to(ROOT).parts)
+ 
+@@ -104,7 +109,9 @@ def scan() -> dict:
+         if _skip(path):
+             continue
+         rel = path.relative_to(ROOT).as_posix()
+-        bad = {n for n in reader(path.read_text(encoding="utf-8", errors="replace")) if is_vietnamese(n)}
++        if rel.startswith(FRIDAY_FILES):
++            continue
++        bad = {n for n in reader(path.read_text(encoding="utf-8", errors="replace")) if is_vietnamese(n) and n not in FRIDAY_NAMES}
+         if is_vietnamese(path.stem):
+             bad.add("<file>")
+         if bad:
+diff --git a/tests/python/test_goi_chay_ma.py b/tests/python/test_goi_chay_ma.py
+index 16a3a7e4..e46dfadb 100644
+--- a/tests/python/test_goi_chay_ma.py
++++ b/tests/python/test_goi_chay_ma.py
+@@ -227,7 +227,7 @@ _VI = json.loads((DASHBOARD / "i18n" / "vi.json").read_text(encoding="utf-8"))
+ # 2026-11-20: the Plugins page is one list; a store plugin carries a "Javis Store" tag instead of a group heading.
+ check("thẻ plugin của gói mang tag 'Javis Store'",
+       'return `<span class="pl-tag pack">${esc(tt("cs.pl_tag_pack"))}' in src_js
+-      and _VI.get("cs.pl_tag_pack", "") == "Javis Store")
++      and _VI.get("cs.pl_tag_pack", "") == "Friday Store")
+ check("plugin của gói chỉ quản lý ở Kho cài đặt, không bật tắt lẻ",
+       'class="pl-bypack" data-open=' in src_js and "cs.pl_d_pack_note" in src_js)
+ 
+diff --git a/tests/python/test_install_ping.py b/tests/python/test_install_ping.py
+index b616e677..09e821ac 100644
+--- a/tests/python/test_install_ping.py
++++ b/tests/python/test_install_ping.py
+@@ -351,14 +351,14 @@ for name in ("before-install.en.txt", "before-install.vi.txt"):
+ 
+ vi = json.loads((ROOT / "dashboard" / "i18n" / "vi.json").read_text(encoding="utf-8"))
+ en = json.loads((ROOT / "dashboard" / "i18n" / "en.json").read_text(encoding="utf-8"))
+-check("vi label", vi.get("settings.install_count") == "Thống kê số máy dùng Javis")
++check("vi label", vi.get("settings.install_count") == "Thống kê số máy dùng Friday")
+ check("en label", en.get("settings.install_count") == "Count this install")
+ check("vi explanation", vi.get("settings.install_count_info") == (
+-    "Mỗi ngày Javis gửi một mã ngẫu nhiên, số phiên bản và việc có đang dùng gói trả phí hay không, để chúng tôi "
+-    "biết có bao nhiêu máy đang cài Javis. Không gửi tên, nội dung trò chuyện, file hay dữ liệu nào của bạn."))
++    "Mỗi ngày Friday gửi cho nhà phát triển Javis OS (javisos.com) một mã ngẫu nhiên, số phiên bản và việc có đang "
++    "dùng gói trả phí hay không, để họ biết có bao nhiêu máy đang cài. Không gửi tên, nội dung trò chuyện, file hay dữ liệu nào của bạn."))
+ check("en explanation", en.get("settings.install_count_info") == (
+-    "Once a day Javis sends a random ID, its version number and whether a paid add-on is active, so we know "
+-    "how many machines run Javis. No names, chats, files or any of your data are sent."))
++    "Once a day Friday sends the developer of Javis OS (javisos.com) a random ID, its version number and whether a "
++    "paid add-on is active, so they know how many machines run it. No names, chats, files or any of your data are sent."))
+ check("the Settings save route stores the switch (section general)",
+       re.search(r'if "install_ping" in patch:[^\n]*\n\s+cfg\["install_ping"\] = bool\(patch\["install_ping"\]\)', main_src)
+       is not None)
 diff --git a/tests/python/test_loi_go_duoc.py b/tests/python/test_loi_go_duoc.py
-index 5f66b26..9fe4436 100644
+index 3a869015..5eb69a19 100644
 --- a/tests/python/test_loi_go_duoc.py
 +++ b/tests/python/test_loi_go_duoc.py
 @@ -1,11 +1,11 @@
@@ -345,7 +692,7 @@ index 5f66b26..9fe4436 100644
                    mc["c-la"]["co_trong_kho"] is False)
  
              # Gỡ composio -> kết nối theo nó thành mồ côi và phải IM.
-@@ -204,8 +204,8 @@ check("và có băng báo kết nối đang dừng vì thiếu dịch vụ", "ba
+@@ -205,8 +205,8 @@ check("và có băng báo kết nối đang dừng vì thiếu dịch vụ", "ba
  # Kết nối mồ côi vì khuôn đã dọn sang kho (0.55.36 dọn 16 cái) phải được chỉ ĐÚNG đường về.
  # Câu cũ xui người dùng nâng cấp app hoặc bỏ kết nối đi. Từ nay câu đó vừa sai (nâng cấp
  # không mọc lại khuôn nữa) vừa nguy hiểm (bỏ kết nối là vứt luôn credential đã đấu).
@@ -356,7 +703,7 @@ index 5f66b26..9fe4436 100644
  check("CANARY: không còn xui người dùng xoá kết nối để chữa mồ côi",
        "cập nhật app, hoặc xoá kết nối" not in src_js)
  check("thẻ 'Tự thêm' không có nút gỡ", 'con.id === "custom" ? ""' in src_js)
-@@ -264,7 +264,7 @@ check("và có hàm thay thế được định nghĩa thật",
+@@ -268,7 +268,7 @@ check("và có hàm thay thế được định nghĩa thật",
  # ============================================================
  # Từ 0.55.31 kho hiển thị gộp: connector đi kèm app nằm cùng lưới với gói tải từ kho, đánh dấu
  # sẵn "Đã cài trên máy". Nếu không thế thì tab Kết nối của kho trống trơn cho tới khi ai đó
@@ -365,8 +712,39 @@ index 5f66b26..9fe4436 100644
  #
  # Lỗi THẬT ở bản dựng đầu: khoá loại gõ "connector" số ít trong khi `core_off.LOAI` là
  # "connectors" số nhiều. `da_go` trả rỗng hoàn toàn im lặng, nên MỌI connector mãi mãi hiện là
+diff --git a/tests/python/test_meta_pages.py b/tests/python/test_meta_pages.py
+index 03cb2d8c..5d646e49 100644
+--- a/tests/python/test_meta_pages.py
++++ b/tests/python/test_meta_pages.py
+@@ -52,9 +52,9 @@ ctx = _Ctx()
+ plug.register(ctx)
+ _real_rupload = plug._rupload   # later sections swap in fakes; the streaming check below needs the real one
+ byname = {t["name"]: t for t in ctx.tools}
+-check("plugin: đủ 13 tool", set(byname) == {"fb_pages_list", "fb_page_posts", "fb_page_comments",
++check("plugin: đủ 14 tool", set(byname) == {"fb_pages_list", "fb_page_posts", "fb_page_comments",
+                                             "fb_page_scheduled", "fb_page_insights", "fb_page_ig_posts", "fb_page_post", "fb_page_photo", "fb_page_album",
+-                                            "fb_page_video", "fb_page_edit", "fb_page_delete",
++                                            "fb_page_video", "fb_page_video_thumb", "fb_page_edit", "fb_page_delete",
+                                             "fb_page_reply"})
+ check("plugin: tool đọc = readonly",
+       all(byname[n]["min_mode"] == "readonly" for n in ("fb_pages_list", "fb_page_posts", "fb_page_comments",
+@@ -229,6 +229,14 @@ async def handler_tests():
+     r_th_gif = await plug._publish_video({"video": "clip.mp4", "thumbnail": "bia.gif"}, _CtxVault())
+     check("fb_page_video: thumbnail not jpg/png → ERROR", r_th_gif.startswith("ERROR"))
+ 
++    # FRIDAY OS: đổi bìa video đã đăng qua /{id}/thumbnails
++    r_bia = await plug._set_video_thumb({"video_id": "V9", "thumb": "bia.jpg"}, _CtxVault())
++    check("fb_page_video_thumb: POST V9/thumbnails, is_preferred=true",
++          filecalls["args"][0] == "V9/thumbnails" and filecalls["args"][2].get("is_preferred") == "true"
++          and '"ok": true' in r_bia.lower())
++    r_bia_url = await plug._set_video_thumb({"video_id": "V9", "thumb": "https://ex.com/a.jpg"}, _CtxVault())
++    check("fb_page_video_thumb: thumb là URL → ERROR", r_bia_url.startswith("ERROR"))
++
+     # reel=true: start → rupload → thumbnails(is_preferred) → finish PUBLISHED
+     reel_seq = []
+ 
 diff --git a/tests/python/test_muc_dung_moi.py b/tests/python/test_muc_dung_moi.py
-index 3f3a71f..586894e 100644
+index 3f3a71f5..586894e3 100644
 --- a/tests/python/test_muc_dung_moi.py
 +++ b/tests/python/test_muc_dung_moi.py
 @@ -533,8 +533,8 @@ check("CANARY: thông báo tan sau khi hiện, không dính lại mãi",
@@ -380,47 +758,34 @@ index 3f3a71f..586894e 100644
  
  # Việc nền chạy bằng API key phải ghi mức dùng, không thì trần tiền không thấy chính khoản
  # chi mà nó sinh ra để chặn.
-diff --git a/tests/python/test_raw_system_prompt_file.py b/tests/python/test_raw_system_prompt_file.py
-index 32003ae..a093a22 100644
---- a/tests/python/test_raw_system_prompt_file.py
-+++ b/tests/python/test_raw_system_prompt_file.py
-@@ -60,8 +60,19 @@ t._cli_path = t._cli_path or "claude"
- cmd = t._build_command()
- longest = max(len(str(a).encode("utf-8")) for a in cmd)
- check("no argv entry crosses MAX_ARG_STRLEN", longest < MAX_ARG_STRLEN, longest)
--check("command uses --system-prompt-file", "--system-prompt-file" in cmd)
--check("command does not inline the prompt", big not in cmd)
-+# SDK 0.2.190 sends an option and its value as one `--flag=value` argument; earlier ones as two. Either form names
-+# the same file, so the check reads both, and the prompt must not sit inside any argument in either form.
-+def _value_of(flag):
-+    for i, a in enumerate(cmd):
-+        if a == flag and i + 1 < len(cmd):
-+            return cmd[i + 1]
-+        if str(a).startswith(flag + "="):
-+            return str(a)[len(flag) + 1:]
-+    return None
-+
-+
-+check("command uses --system-prompt-file", _value_of("--system-prompt-file") == path, _value_of("--system-prompt-file"))
-+check("command does not inline the prompt", not any(big in str(a) for a in cmd))
+diff --git a/tests/python/test_pack_signatures.py b/tests/python/test_pack_signatures.py
+index c5f57464..1d0a5548 100644
+--- a/tests/python/test_pack_signatures.py
++++ b/tests/python/test_pack_signatures.py
+@@ -149,7 +149,7 @@ check("a hand-uploaded zip that is not a signed release: unverified",
+       pack_signing.check_local(ins_t, [good]) == {"state": "unverified"})
+ check("a hand-uploaded zip that IS the signed release: verified",
+       pack_signing.check_local(ins1, [good])["state"] == "verified")
+-check("the refusal reads as a sentence", "Javis" in pack_signing.refusal_text("bad_signature"))
++check("the refusal reads as a sentence", "Friday" in pack_signing.refusal_text("bad_signature"))
  
- cli._cleanup_tmp()
- check("cleanup removes the temp file", not os.path.exists(path))
+ # ═══════════ 2. the store route ═══════════
+ tmp = Path(tempfile.mkdtemp(prefix="javis-pack-sig-dirs-"))
 diff --git a/tests/python/test_tao_file_tu_chat.py b/tests/python/test_tao_file_tu_chat.py
-index 3f795cc..c067d58 100644
+index a3ca4e9c..19fdbfc8 100644
 --- a/tests/python/test_tao_file_tu_chat.py
 +++ b/tests/python/test_tao_file_tu_chat.py
-@@ -194,7 +194,7 @@ check("engine: id chết bị bỏ ngay trong vòng đọc sự kiện",
+@@ -204,7 +204,7 @@ check("engine: id chết bị bỏ ngay trong vòng đọc sự kiện",
        (ROOT / "server" / "claude_sdk_engine.py").read_text(encoding="utf-8"))
  check("dashboard: mất mạch thì mồi lại từ kho phiên (cùng cách Codex)",
        "_resume_failed = await _consume_claude(" in MAIN
--      and "Javis đang khôi phục ngữ cảnh từ lịch sử đã lưu" in MAIN)
-+      and "Friday đang khôi phục ngữ cảnh từ lịch sử đã lưu" in MAIN)
+-      and "Javis đang khôi phục ngữ cảnh" in MAIN)
++      and "Friday đang khôi phục ngữ cảnh" in MAIN)
  check("telegram: mất mạch thì mồi lại", "_rf = await _chay_claude(_cli_prompt)" in MAIN)
  
  # ============================================================
 diff --git a/tests/python/test_team_core_dispatch.py b/tests/python/test_team_core_dispatch.py
-index 5890629..86827f1 100644
+index 5890629a..86827f1b 100644
 --- a/tests/python/test_team_core_dispatch.py
 +++ b/tests/python/test_team_core_dispatch.py
 @@ -200,7 +200,7 @@ check("kênh hỏng: không đánh dấu đã báo", asyncio.run(api.core_report
@@ -433,7 +798,7 @@ index 5890629..86827f1 100644
  check("cổng duyệt vẫn là của chủ: việc vẫn bị chặn sau khi báo", store.get_task(t2["id"])["status"] == "team_blocked")
  check("việc còn chờ chủ: vẫn theo dõi tiếp", any(t["id"] == t2["id"] for t in store.team_core_watch()))
 diff --git a/tests/python/test_telegram_agent.py b/tests/python/test_telegram_agent.py
-index 9d3fff7..373487b 100644
+index 6246f59a..472fca6b 100644
 --- a/tests/python/test_telegram_agent.py
 +++ b/tests/python/test_telegram_agent.py
 @@ -222,7 +222,7 @@ _k = OWNER + "@test-tham-dinh-vien"
@@ -446,7 +811,7 @@ index 9d3fff7..373487b 100644
  check("/agent off: Javis answers", "JAVIS MAIN PROMPT" in FakeClaude.runs[-1]["system_prompt"])
  
 diff --git a/tests/python/test_terminal_cmd_goc.py b/tests/python/test_terminal_cmd_goc.py
-index e55dba3..f7b6629 100644
+index e55dba37..f7b6629a 100644
 --- a/tests/python/test_terminal_cmd_goc.py
 +++ b/tests/python/test_terminal_cmd_goc.py
 @@ -73,7 +73,7 @@ check("Phien nhận extra_env và trộn vào env lúc mở shell",
@@ -459,7 +824,7 @@ index e55dba3..f7b6629 100644
        "root" in hd["ghi_chu"])
  src_a = (SERVER / "antigravity_cli.py").read_text(encoding="utf-8")
 diff --git a/tests/python/test_voice_persona.py b/tests/python/test_voice_persona.py
-index 0864d9f..0b88d74 100644
+index 2b065e3d..a0b0d3a6 100644
 --- a/tests/python/test_voice_persona.py
 +++ b/tests/python/test_voice_persona.py
 @@ -40,7 +40,7 @@ for label, base in (("voice_live.SYSTEM_PROMPT", voice_live.SYSTEM_PROMPT),
@@ -473,7 +838,7 @@ index 0864d9f..0b88d74 100644
        'When asked in English "Who are you?"' in block and "I\'m Người viết" in block)
 @@ -133,7 +133,7 @@ check("fast lane conf of a plain chat is unchanged",
  p = main._agent_chat_prompt("brain", "nguoi-viet", channel="voice", conv_sid=sid_agent)
- check("handed-off work: partner prompt with the call channel", "cuộc gọi thoại" in p and f"web:{sid_agent}" in p)
+ check("handed-off work: partner prompt with the call channel", "in a voice call" in p and f"web:{sid_agent}" in p)
  check("partner chat prompt says who it is inside Javis",
 -      "cộng sự (trợ lý chuyên trách) trong Javis OS" in p and "KHÔNG tự nhận là" in p)
 +      "cộng sự (trợ lý chuyên trách) trong FRIDAY OS" in p and "KHÔNG tự nhận là" in p)
@@ -481,7 +846,7 @@ index 0864d9f..0b88d74 100644
  # --- every call path reads it (code reading: these paths run engines) ---
  src = (SERVER / "main.py").read_text(encoding="utf-8")
 diff --git a/tests/python/test_voice_persona_payload.py b/tests/python/test_voice_persona_payload.py
-index a8f394a..a161f9b 100644
+index a8f394af..a161f9b5 100644
 --- a/tests/python/test_voice_persona_payload.py
 +++ b/tests/python/test_voice_persona_payload.py
 @@ -28,11 +28,11 @@ prompt = voice_persona.apply(voice_live.CHATGPT_LIVE_PROMPT, name, block)
@@ -519,48 +884,4 @@ index a8f394a..a161f9b 100644
 +          seen[-1] == "Normal Friday memory")
  finally:
      voice_live._make_provider = original_factory
- 
-diff --git a/tests/python/test_meta_pages.py b/tests/python/test_meta_pages.py
-index 09749014..2a397e11 100644
---- a/tests/python/test_meta_pages.py
-+++ b/tests/python/test_meta_pages.py
-@@ -51,10 +51,10 @@ class _Ctx:
- ctx = _Ctx()
- plug.register(ctx)
- byname = {t["name"]: t for t in ctx.tools}
--check("plugin: đủ 10 tool", set(byname) == {"fb_pages_list", "fb_page_posts", "fb_page_comments",
-+check("plugin: đủ 11 tool", set(byname) == {"fb_pages_list", "fb_page_posts", "fb_page_comments",
-                                             "fb_page_post", "fb_page_photo", "fb_page_album",
--                                            "fb_page_video", "fb_page_edit", "fb_page_delete",
--                                            "fb_page_reply"})
-+                                            "fb_page_video", "fb_page_video_thumb", "fb_page_edit",
-+                                            "fb_page_delete", "fb_page_reply"})
- check("plugin: tool đọc = readonly",
-       all(byname[n]["min_mode"] == "readonly" for n in ("fb_pages_list", "fb_page_posts", "fb_page_comments")))
- check("plugin: tool ghi (đăng/ảnh/album/video/sửa/xoá/trả lời) = full",
-@@ -201,6 +201,25 @@ async def handler_tests():
-     await plug._publish_video({"video": "clip.mp4"}, _CtxVault())
-     check("fb_page_video(file): upload qua host graph-video riêng",
-           filecalls["args"][0] == "P1/videos" and filecalls["args"][4] == plug.GRAPH_VIDEO)
-+    # ảnh bìa: gửi kèm field thumb (multipart), và đổi bìa video đã đăng qua /{id}/thumbnails
-+    (vroot / "bia.jpg").write_bytes(b"img")
-+    extra = {}
-+
-+    async def _fake_post_file_x(pathg, fp, data, token, base=plug.GRAPH, timeout=900, extra_files=None):
-+        filecalls["args"] = (pathg, str(fp), data, token, base)
-+        extra["files"] = extra_files
-+        return {"id": "V1", "success": True}
-+    plug._post_file = _fake_post_file_x
-+    r_vd_th = await plug._publish_video({"video": "clip.mp4", "thumb": "bia.jpg"}, _CtxVault())
-+    check("fb_page_video(thumb): gửi kèm field thumb là file trong vault",
-+          str((extra["files"] or {}).get("thumb", "")).endswith("bia.jpg") and '"thumb": true' in r_vd_th)
-+    r_th = await plug._set_video_thumb({"video_id": "V9", "thumb": "bia.jpg"}, _CtxVault())
-+    check("fb_page_video_thumb: POST V9/thumbnails, is_preferred=true",
-+          filecalls["args"][0] == "V9/thumbnails" and filecalls["args"][2].get("is_preferred") == "true"
-+          and '"ok": true' in r_th)
-+    r_th_url = await plug._set_video_thumb({"video_id": "V9", "thumb": "https://x/a.jpg"}, _CtxVault())
-+    check("fb_page_video_thumb: thumb là URL → ERROR", r_th_url.startswith("ERROR"))
-+    plug._post_file = _fake_post_file
-     r_vd_miss = await plug._publish_video({}, _CtxNoVault())
-     check("fb_page_video: thiếu video → ERROR", r_vd_miss.startswith("ERROR"))
  

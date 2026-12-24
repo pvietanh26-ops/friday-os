@@ -18,13 +18,13 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # "Javis" viet hoa KHONG chi la chu hien thi: no con la TEN THU MUC du lieu trong moi brain
 # (Javis/reminders.json, Javis/loops/...), ten header giao thuc (X-Javis-...), ten doi tac
-# "Javis Core" luu trong du lieu, va tu sua loi nghe giong noi ("Jarvis -> Javis").
+# "Javis Core" luu trong du lieu, ten san pham tra phi cua tac gia "Javis Business", va tu sua loi nghe giong noi ("Jarvis -> Javis").
 # Doi tran lan lam hong 88 bai kiem thu (14/11/2026). Nen chi doi khi chac la chu hien thi:
 # khong dinh voi / \ - _ . va khong phai "Javis Core".
 # Them: "Javis:" la dau khoi giao thuc ("[FILE ĐANG MỞ trong trình sửa của Javis: ...]") do
 # giao dien tao ra va may chu doc lai, doi mot ben la hong.
 # Dau cham cuoi cau ("... voi Javis.") van doi; chi chan "Javis.ten" (dau cham dinh lien chu).
-SAFE_JAVIS = re.compile(r"(?<![/\\\-_.\w])Javis(?![/\\\-_:\w]|\.\w| Core)")
+SAFE_JAVIS = re.compile(r"(?<![/\\\-_.\w])Javis(?![/\\\-_:\w]|\.\w| Core| Business)")
 
 # File giu nguyen hoan toan:
 # - image_gen.py: nhan tac gia goc gan vao anh (ton trong ghi cong tac gia).
@@ -275,13 +275,66 @@ PATCHES = [
      "nap man chao FRIDAY"),
     # Thanh ben: bam ten nhom la toi trang chinh cua nhom, nhieu nhom mo cung luc (anh chon cach 3, 15/11/2026).
     ("dashboard/console.js",
-     '      isOpen(label) { return this.openGroup === label; },\n      toggleGroup(label) { this.openGroup = (this.openGroup === label) ? null : label; },   // 1 nhóm mở 1 lúc; bấm lại để đóng\n',
-     '      // FRIDAY OS (15/11/2026): mo nhieu nhom cung luc va nho qua localStorage; bam ten nhom dang dong\n      // thi mo nhom VA di toi trang dau cua nhom (1 lan bam la toi). Bam nhom dang mo thi dong lai.\n      openList: (() => { try { const v = JSON.parse(localStorage.getItem("friday.rail.open") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } })(),\n      _saveOpen() { try { localStorage.setItem("friday.rail.open", JSON.stringify(this.openList)); } catch (e) {} },\n      isOpen(label) { return this.openGroup === label || this.openList.includes(label); },\n      toggleGroup(label) {\n        if (this.isOpen(label)) {\n          this.openList = this.openList.filter(l => l !== label);\n          if (this.openGroup === label) this.openGroup = null;\n        } else {\n          const labels = this.groups.map(x => x.label);\n          this.openList = this.openList.filter(l => labels.includes(l));   // bo nhan cu (ma i18n chua dich, doi ngon ngu)\n          const keep = labels.includes(this.openGroup) && !this.openList.includes(this.openGroup) ? [this.openGroup] : [];\n          this.openList = this.openList.concat(keep, [label]);\n          const g = this.groups.find(x => x.label === label);\n          const first = g && g.items.find(it => !it.launch);\n          if (first && !g.items.some(it => it.id === this.active)) this.go(first.id);\n        }\n        this._saveOpen();\n      },\n',
-     'thanh ben: mo nhieu nhom, bam ten nhom la toi trang'),
+     '      isOpen(label) {\n'
+     '        const g = railGroupByLabel(label);\n'
+     '        return !!g && this.opened === g.id;\n'
+     '      },\n'
+     '      toggleGroup(label, force) {\n'
+     '        const g = railGroupByLabel(label);\n'
+     '        if (!g) return;\n'
+     '        const open = force === undefined ? !this.isOpen(label) : !!force;\n'
+     '        if (open) { if (this.opened !== g.id) this.setOpen(g.id); }\n'
+     '        else if (this.opened === g.id) this.setOpen("");\n'
+     '      },\n'
+     '      setOpen(id) {\n'
+     '        this.opened = id;\n'
+     '        try { localStorage.setItem(RAIL_OPEN_KEY, id); } catch (e) {}\n'
+     '      },\n',
+     '      isOpen(label) {\n'
+     '        const g = railGroupByLabel(label);\n'
+     '        return !!g && this.openList.includes(g.id);\n'
+     '      },\n'
+     '      toggleGroup(label, force) {\n'
+     '        const g = railGroupByLabel(label);\n'
+     '        if (!g) return;\n'
+     '        const open = force === undefined ? !this.isOpen(label) : !!force;\n'
+     '        if (!open) {\n'
+     '          this.openList = this.openList.filter(id => id !== g.id);\n'
+     '          this.setOpen(this.opened === g.id ? "" : this.opened);\n'
+     '          return;\n'
+     '        }\n'
+     '        this.setOpen(g.id);\n'
+     '        if (force !== undefined) return;   // lenh giong noi: chi mo nhom, khong doi trang\n'
+     '        const row = (this.groups || []).find(x => x.label === label);\n'
+     '        const first = row && row.items.find(it => !it.launch && !it.locked);\n'
+     '        if (first && !row.items.some(it => it.id === this.active)) this.go(first.id);\n'
+     '      },\n'
+     '      setOpen(id) {\n'
+     '        this.opened = id;\n'
+     '        if (id && !this.openList.includes(id)) this.openList = this.openList.concat([id]);\n'
+     '        try {\n'
+     '          localStorage.setItem(RAIL_OPEN_KEY, id);\n'
+     '          localStorage.setItem("friday.rail.open_ids", JSON.stringify(this.openList));\n'
+     '        } catch (e) {}\n'
+     '      },\n',
+     "thanh ben: mo nhieu nhom, bam ten nhom la toi trang"),
     ("dashboard/console.js",
-     '        const gl = groupLabelOf(id); if (gl) this.openGroup = gl;   // giữ nhóm chứa mục vừa mở luôn bung ra\n',
-     '        const gl = groupLabelOf(id); if (gl) this.openGroup = gl;   // giữ nhóm chứa mục vừa mở luôn bung ra\n        if (gl && !this.openList.includes(gl)) { this.openList = this.openList.concat([gl]); this._saveOpen(); }   // FRIDAY: khong tu dong nhom khac\n',
-     'thanh ben: di toi trang khong dong nhom khac'),
+     '      opened: railOpenSaved(),   // id of the one open group, "" when every group is folded\n',
+     '      opened: railOpenSaved(),   // id of the one open group, "" when every group is folded\n'
+     '      // FRIDAY OS (15/11/2026, viet lai 24/12/2026 cho ban goc 0.792): mo nhieu nhom cung luc va nho qua localStorage;\n'
+     '      // bam ten nhom dang dong thi mo nhom VA di toi trang dau cua nhom (1 lan bam la toi). Bam nhom dang mo thi dong.\n'
+     '      openList: (() => {\n'
+     '        try {\n'
+     '          const v = JSON.parse(localStorage.getItem("friday.rail.open_ids") || "null");\n'
+     '          if (Array.isArray(v)) return v.filter(id => RAIL_GROUPS.some(g => g.id === id));\n'
+     '        } catch (e) {}\n'
+     '        return [railOpenSaved()].filter(Boolean);\n'
+     '      })(),\n',
+     "thanh ben: danh sach nhom dang mo"),
+    ("dashboard/console.js",
+     'if (g && this.opened !== g.id) this.setOpen(g.id); },\n',
+     'if (g && !this.isOpen(label)) this.setOpen(g.id); },   // FRIDAY: khong tu dong nhom khac\n',
+     "thanh ben: mo trang khong dong nhom khac"),
     # Ghi cong dung: ban goc ghi "by Javis Foundation", qua buoc doi ten thanh "by Friday Foundation" la sai tac gia.
     ("dashboard/index.html",
      'rel="noopener">by Friday Foundation</a>',
@@ -289,12 +342,14 @@ PATCHES = [
      "ghi cong tac gia goc o chan thanh ben"),
     # Chu "dua tren JavisOS" di qua tu dien (test_i18n doi moi chu tieng Viet trong index.html co data-i18n).
     ("dashboard/i18n/vi.json",
-     '  "page.share.label": "Link chia sẻ",\n',
-     '  "page.share.label": "Link chia sẻ",\n  "rail.based_on": "dựa trên JavisOS",\n',
+     '  "page.share.label": "Chia sẻ",\n',
+     '  "page.share.label": "Chia sẻ",\n'
+     '  "rail.based_on": "dựa trên JavisOS",\n',
      "tu dien: dong ghi cong tac gia goc"),
     ("dashboard/i18n/en.json",
-     '  "page.share.label": "Share links",\n',
-     '  "page.share.label": "Share links",\n  "rail.based_on": "based on JavisOS",\n',
+     '  "page.share.label": "Sharing",\n',
+     '  "page.share.label": "Sharing",\n'
+     '  "rail.based_on": "based on JavisOS",\n',
      "tu dien: dong ghi cong tac gia goc (en)"),
     # O nhap: Friday xung "em", cau goi y khong dung "toi" nua.
     ("dashboard/i18n/vi.json",
@@ -371,9 +426,28 @@ PATCHES = [
     ("dashboard/manifest.json",
      '"src": "/static/icon-512.png?v=3"', '"src": "/static/icon-512.png?v=friday2"',
      "bo nho dem anh bieu tuong 512"),
+    # Khung chat trong: anh hoa FRIDAY thay ngoi sao (logo.svg giu nguyen, linh vat va bai kiem thu cua ban goc dung).
+    ("dashboard/console.js",
+     'id="chatHello"><img src="/static/logo.svg" alt="">',
+     'id="chatHello"><img src="/static/logo.png?v=friday2" alt="">',
+     "loi chao khung chat: hoa FRIDAY"),
+    # Hop thu bot nhan ra tin thoai qua loi dan may chu ghi (server/stt.py: "Javis da nghe thanh chu..."). Loi dan do giu
+    # chu Javis, con luat doi ten lam bieu thuc o day thanh "Friday": khong khop nua va loi dan noi bo lo ra (24/12/2026).
+    ("dashboard/ht-media.js",
+     "qua .+?\\. Friday |", "qua .+?\\. (?:Javis|Friday) |",
+     "hop thu bot: nhan loi dan tin thoai voi ca hai ten (1/2)"),
+    ("dashboard/ht-media.js",
+     "(?:\\. Friday| nh\\u01b0ng Friday|", "(?:\\. (?:Javis|Friday)| nh\\u01b0ng (?:Javis|Friday)|",
+     "hop thu bot: nhan loi dan tin thoai voi ca hai ten (2/2)"),
+    ("dashboard/manifest.json",
+     '/static/icon-maskable-192.png?v=1"', '/static/icon-maskable-192.png?v=friday1"',
+     "bo nho dem anh bieu tuong Android 192"),
+    ("dashboard/manifest.json",
+     '/static/icon-maskable-512.png?v=1"', '/static/icon-maskable-512.png?v=friday1"',
+     "bo nho dem anh bieu tuong Android 512"),
     ("dashboard/index.html",
-     '<link rel="manifest" href="/static/manifest.json?v=5">',
-     '<link rel="manifest" href="/static/manifest.json?v=106">',   # so (test doi so >= 3), cao hon ban goc de bo dem cu
+     '<link rel="manifest" href="/static/manifest.json?v=6">',
+     '<link rel="manifest" href="/static/manifest.json?v=107">',
      "bo nho dem manifest"),
     # Trang thong ke viec ve logo ngoi sao cam cua Javis (dashboard/logo.svg). FRIDAY dung bieu tuong
     # app (App-Icon: nen xanh, canh nga) vi logo nam ca tren thanh toi lan the sang: hoa xanh nen
@@ -393,30 +467,57 @@ PATCHES = [
      '    });\n    // 5) bang markdown\n',
      '    });\n    // 4c) FRIDAY OS (19/12/2026, anh Viet Anh: link phai bam duoc nhu Claude / ChatGPT): TEN MIEN TRAN\n    //     khong co http (bando.vietanhmentor.com, www.x.com/abc) -> link https mo tab moi. Chi trong khung\n    //     chat (xem _tenMienTran). Chi nhan duoi quen (.com .net .org .vn .io .info .biz .co) de khong bat\n    //     nham ten file (logo.png, kho.py, README.md, FRIDAY OS.app); dung ngay sau @ (email), / (duong\n    //     dan), chu hay dau cham thi bo qua.\n    if (_tenMienTran) {\n      raw = raw.replace(new RegExp("(^|[\\\\s(])((?:www\\\\.)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\\\.)+(?:com|net|org|vn|io|info|biz|co)" +\n        "(?::\\\\d{2,5})?(?:\\\\/[^\\\\s<>()\\\\[\\\\]" + OPEN + CLOSE + "]*)?)(?=$|[\\\\s<>()\\\\[\\\\],;:!?\'\\"]|\\\\.(?:$|\\\\s))", "gi"),\n      function (_m, pre, dom) {\n        var trail = "", tm = /[.,;:!?)\\]}\'"]+$/.exec(dom);\n        if (tm) { trail = tm[0]; dom = dom.slice(0, dom.length - trail.length); }\n        var href = "https://" + dom;\n        return pre + put(\'<a href="\' + esc(href) + \'" title="\' + esc(href) + \'" target="_blank" rel="noopener">\' + esc(dom) + "</a>") + trail;\n      });\n    }\n    // 5) bang markdown\n',
      'chat: ten mien tran (bando.vietanhmentor.com) thanh link bam duoc'),
-    ('server/channel_context.py',
-     '            "thì gạch đầu dòng; chỉ in đậm 1-2 kết luận hoặc con số quyết định, không tô đậm mọi "\n            "số liệu. Câu trả lời dài có từ 3 phần rõ rệt thì đặt tiêu đề `###` cho từng phần.",\n',
-     '            "thì gạch đầu dòng. Câu trả lời dài có từ 3 phần rõ rệt thì đặt tiêu đề `###` cho từng phần.",\n            "- In đậm như Claude và ChatGPT: bọc `**...**` quanh chỗ người đọc cần thấy ngay (kết "\n            "luận, con số quyết định, việc chủ cần làm hoặc cần duyệt, hạn chót, cảnh báo, tên việc "\n            "hay tên file đang nói tới), để chỉ lướt chữ đậm cũng nắm được ý chính. Thường mỗi đoạn "\n            "hoặc mỗi gạch đầu dòng có một chỗ đậm; chỉ đậm cụm từ ngắn, không đậm cả câu hay cả "\n            "đoạn, không tô đậm mọi số liệu.",\n            "- Link luôn phải bấm được: trang web ghi đủ `https://`, ưu tiên dạng "\n            "`[tên dễ hiểu](https://...)`; không bọc link trong dấu `code`, không viết tên miền "\n            "trần thiếu `https://`. File trong brain thì dùng link markdown tới đường dẫn như "\n            "thường lệ.",\n',
-     'loi dan khung chat web: in dam cho quan trong va link bam duoc nhu Claude/ChatGPT'),
-    ('server/channel_context.py',
-     '            "dòng `- `, in đậm con số và kết luận, đoạn dài thì tách dòng. Tiêu đề `###` gateway "\n',
-     '            "dòng `- `, in đậm cụm từ then chốt (kết luận, con số, việc cần làm) nhưng không đậm "\n            "cả câu, link ghi đủ `https://` để bấm được, đoạn dài thì tách dòng. Tiêu đề `###` gateway "\n',
-     'loi dan Telegram: in dam cho then chot, link du https'),
-    ('server/channel_context.py',
-     '            "- Liệt kê từ 3 ý trở lên thì gạch đầu dòng `- ` cho dễ đọc, in đậm con số và kết "\n            "luận. Đừng dồn nhiều ý vào một đoạn văn xuôi dài.",\n',
-     '            "- Liệt kê từ 3 ý trở lên thì gạch đầu dòng `- ` cho dễ đọc, in đậm cụm từ then chốt "\n            "(kết luận, con số, việc cần làm) nhưng không đậm cả câu. Link ghi đủ `https://` để "\n            "Zalo biến thành link bấm được. Đừng dồn nhiều ý vào một đoạn văn xuôi dài.",\n',
-     'loi dan Zalo Bot: in dam cho then chot, link du https'),
-    ('server/context_compiler.py',
-     '                    "gạch đầu dòng khi liệt kê từ 3 ý, chỉ in đậm 1-2 điểm then chốt, đặt tiêu "\n',
-     '                    "gạch đầu dòng khi liệt kê từ 3 ý, in đậm cụm từ then chốt (không đậm cả câu), "\n                    "link `[tên](https://...)`, đặt tiêu "\n',
-     'hop dong capsule khung chat web: in dam cho then chot, link bam duoc'),
-    ('server/context_compiler.py',
-     '                    "thì gạch đầu dòng, in đậm số liệu; file phải đi qua gateway.")\n',
-     '                    "thì gạch đầu dòng, in đậm cụm từ then chốt, link ghi đủ https://; file phải đi qua gateway.")\n',
-     'hop dong capsule Telegram: in dam cho then chot, link du https'),
+    ("server/channel_context.py",
+     '            "paragraphs to 1-3 sentences, use bullets for 3 or more items; bold only 1-2 conclusions or "\n'
+     '            "deciding numbers, not every figure. A long answer with 3 or more distinct parts gets a `###` "\n'
+     '            "heading for each.",\n',
+     '            "paragraphs to 1-3 sentences, use bullets for 3 or more items. A long answer with 3 or more "\n'
+     '            "distinct parts gets a `###` heading for each.",\n'
+     '            "- Bold the way Claude and ChatGPT do: wrap `**...**` around what the reader must see at once "\n'
+     '            "(the conclusion, the deciding number, what the owner must do or approve, a deadline, a warning, "\n'
+     '            "the name of the job or file being discussed), so skimming the bold words alone gives the main "\n'
+     '            "points. Usually one bold spot per paragraph or bullet; bold short phrases only, never a whole "\n'
+     '            "sentence or paragraph, and not every figure.",\n'
+     '            "- Links must always be clickable: write web pages with the full `https://`, preferably as "\n'
+     '            "`[readable name](https://...)`; never put a link inside `code` marks and never write a bare "\n'
+     '            "domain without `https://`. For files in the brain use a markdown link to the path as usual.",\n',
+     "loi dan khung chat web: in dam cho quan trong va link bam duoc nhu Claude/ChatGPT"),
+    ("server/channel_context.py",
+     '            "- Still lay it out for easy reading within that: 3 or more items get `- ` bullets, bold the "\n'
+     '            "numbers and the conclusion, break long passages into lines. The gateway turns a `###` heading "\n',
+     '            "- Still lay it out for easy reading within that: 3 or more items get `- ` bullets, bold the "\n'
+     '            "key phrases (conclusion, numbers, what to do) but never a whole sentence, write links with the "\n'
+     '            "full `https://`, break long passages into lines. The gateway turns a `###` heading "\n',
+     "loi dan Telegram: in dam cho then chot, link du https"),
+    ("server/channel_context.py",
+     '            "- 3 or more items get `- ` bullets for easy reading; bold the numbers and the conclusion. Do "\n'
+     '            "not pack many points into one long prose paragraph.",\n',
+     '            "- 3 or more items get `- ` bullets for easy reading; bold the key phrases (conclusion, numbers, "\n'
+     '            "what to do) but never a whole sentence. Write links with the full `https://` so Zalo makes them "\n'
+     '            "clickable. Do not pack many points into one long prose paragraph.",\n',
+     "loi dan Zalo Bot: in dam cho then chot, link du https"),
+    ("server/context_compiler.py",
+     '                    "bullets for 3+ items, bold only 1-2 key points, `###` headings for a long "\n',
+     '                    "bullets for 3+ items, bold key points, "\n'
+     '                    "links `[name](https://...)`, `###` headings for a long "\n',
+     "hop dong capsule khung chat web: in dam cho then chot, link bam duoc"),
+    ("server/context_compiler.py",
+     '                    "bold the figures; files must go through the gateway.")\n',
+     '                    "bold key phrases, full https:// links; files must go through the gateway.")\n',
+     "hop dong capsule Telegram: in dam cho then chot, link du https"),
     ('CLAUDE.md',
      '   - **Bold what people scan for**: the key conclusion or one deciding number. At most one or two spots per section; do not bold every number, proper noun, or sentence.\n',
-     '   - **Bold what people scan for**: short key phrases (the conclusion, a deciding number, an action, a deadline), about one per paragraph or bullet; never a whole sentence or every number. Links: `[name](https://...)`, clickable.\n',
+     '   - **Bold what people scan for**: short key phrases (the conclusion, a deciding number, an action, a deadline), about one per paragraph or bullet; never a whole sentence or every number. Links: `[name](https://...)`.\n',
      'CLAUDE.md (luat moi luot chat): in dam cho quan trong va link bam duoc nhu Claude/ChatGPT'),
+    # So lieu "dem so may cai" gui ve tac gia Javis OS, khong phai ve FRIDAY: noi ro gui cho ai (24/12/2026).
+    ("dashboard/i18n/vi.json",
+     'Mỗi ngày Friday gửi một mã ngẫu nhiên, số phiên bản và việc có đang dùng gói trả phí hay không, để chúng tôi biết có bao nhiêu máy đang cài Friday. Không gửi',
+     'Mỗi ngày Friday gửi cho nhà phát triển Javis OS (javisos.com) một mã ngẫu nhiên, số phiên bản và việc có đang dùng gói trả phí hay không, để họ biết có bao nhiêu máy đang cài. Không gửi',
+     "noi ro so lieu dem may gui cho nha phat trien Javis OS (vi)"),
+    ("dashboard/i18n/en.json",
+     'Once a day Friday sends a random ID, its version number and whether a paid add-on is active, so we know how many machines run Friday. No names',
+     'Once a day Friday sends the developer of Javis OS (javisos.com) a random ID, its version number and whether a paid add-on is active, so they know how many machines run it. No names',
+     "noi ro so lieu dem may gui cho nha phat trien Javis OS (en)"),
     # Ubuntu 24.04 trang (Hostinger) khong co python3-venv: install.sh chet o buoc tao .venv
     # ("ensurepip is not available"). Gap khi dua FRIDAY len VPS 26/11/2026.
     ("install.sh",
@@ -429,11 +530,8 @@ PATCHES = [
      '    "packs", "logs", "account", "usage", "logins", "pet", "share",\n  ].map(id => ({ id, icon: ICON[id], get label() { return t(`page.${id}.label`); } }));\n  // FRIDAY OS (18/12/2026): loi vao Zalo Auto (plugin friday-cham-khach-zalo), mo tab moi. Bieu tuong = logo chu Z anh chon, mau FRIDAY (19/12/2026).\n  const ZALO_AUTO_ICO = "<svg class=\'ic-zalo-auto\' viewBox=\'0 0 340 340\' aria-hidden=\'true\'><rect width=\'340\' height=\'340\' rx=\'72\' fill=\'#032D23\' stroke=\'none\'/><g transform=\'translate(70 45)\' stroke=\'none\'><path fill=\'#B2987F\' d=\'M0 0H81.1A118.2 118.2 0 0 0 0 68.1Z\'/><path fill=\'#F8F5EE\' d=\'M143 0H200L57 250H0Z\'/><path fill=\'#F8F5EE\' d=\'M200 250H118.9A118.2 118.2 0 0 0 200 181.9Z\'/></g></svg>";\n  RAIL_ITEMS.push({ id: "zalo_auto", icon: ZALO_AUTO_ICO, label: "Zalo Auto",\n    launch() { window.open("/ext/friday-cham-khach-zalo/", "_blank", "noopener"); } });\n',
      "thanh ben: muc Zalo Auto"),
     ("dashboard/console.js",
-     'ids: ["workspace", "teams", "conversations", "skills", "plugins", "terminal"] },',
-     'ids: ["workspace", "teams", "conversations", "zalo_auto", "han_muc", "skills", "plugins", "terminal"] },',
-     # 23/12/2026: Han muc (plugin friday-han-muc) dung ngay sau Zalo Auto. Gop vao ban va nay, khong va rieng:
-     # va rieng sua giua dong nay thi lan chay sau ban va Zalo khong con thay chu cua no va bao KHONG TIM THAY.
-     # Nhom He thong de nguyen vi bai kiem thu cua tac gia ghi cung danh sach nhom do.
+     'ids: ["tasks", "workspace", "teams", "conversations", "share"] },',
+     'ids: ["tasks", "workspace", "teams", "conversations", "zalo_auto", "han_muc", "share"] },',
      "thanh ben: dat Zalo Auto va Han muc canh Chatbot"),
     # 23/12/2026: loi vao Han muc (plugin friday-han-muc): FRIDAY chu quan ly han muc token nhan vien,
     # FRIDAY nhan vien xem han muc cua minh. Mo tab moi nhu Zalo Auto. Thiet ke: docs/superpowers/specs/2026-12-23-*.
@@ -494,15 +592,11 @@ PATCHES = [
     # FRIDAY OS (22/12/2026): hai thay doi da chay tren may chu tu truoc nhung chua co trong repo, dua vao
     # day de update.sh khong xoa mat: cau chao nhom co dinh cua chatbot (28/11/2026) va anh bia video
     # Fanpage, tool fb_page_video_thumb (10/12/2026). Bai kiem thu di kem nam trong tests.patch.
-    ('server/chatbot_runtime.py',
-     '        # Bản ghi truyền xuống lõi phải có brain và slug - lõi dựa vào đó để đổi brain, đổi\n'
-     '        # khoá phiên và đổi nhãn kênh.\n'
+    ("server/chatbot_runtime.py",
+     '            return {"text": "", "files": [], "im_lang": True}\n'
      '        try:\n'
-     '            out = await _deps["answer"](text_engine, meta, progress, channel=kenh_luot, bot=cfg)\n'
-     '        except Exception as e:\n'
-     '            print(f"[chatbot {bot_id}] {type(e).__name__}: {e}", file=sys.stderr)\n',
-     '        # Bản ghi truyền xuống lõi phải có brain và slug - lõi dựa vào đó để đổi brain, đổi\n'
-     '        # khoá phiên và đổi nhãn kênh.\n'
+     '            out = await _deps["answer"](text_engine, meta, progress, channel=kenh_luot, bot=cfg)\n',
+     '            return {"text": "", "files": [], "im_lang": True}\n'
      '        # FRIDAY OS 28/11/2026: a bot with a fixed newcomer greeting (`cau_chao_nhom` in its record) sends it word for\n'
      '        # word. A group shares one long thread, and the model kept copying the greetings it had written there before\n'
      '        # instead of the new text the owner set, so this sentence never goes through the model.\n'
@@ -511,89 +605,22 @@ PATCHES = [
      '            if chao_co_dinh:\n'
      '                out = {"text": chao_co_dinh, "files": []}\n'
      '            else:\n'
-     '                out = await _deps["answer"](text_engine, meta, progress, channel=kenh_luot, bot=cfg)\n'
-     '        except Exception as e:\n'
-     '            print(f"[chatbot {bot_id}] {type(e).__name__}: {e}", file=sys.stderr)\n',
-     'chatbot: cau chao nhom co dinh (cau_chao_nhom) gui nguyen van, khong qua model'),
-    ('system/plugins/meta-pages-graph/plugin.py',
+     '                out = await _deps["answer"](text_engine, meta, progress, channel=kenh_luot, bot=cfg)\n',
+     "chatbot: cau chao nhom co dinh (cau_chao_nhom) gui nguyen van, khong qua model"),
+    ("system/plugins/meta-pages-graph/plugin.py",
+     '    if isinstance(d, dict) and d.get("error"):\n'
+     '        return _fmt(d)\n'
+     '    return None\n'
      '\n'
      '\n'
-     'async def _post_file(path_in_graph, file_path, data, token, base=GRAPH, timeout=900):\n'
-     '    """POST multipart (upload file thật). Video đi base GRAPH_VIDEO, timeout dài."""\n'
-     '    import mimetypes\n'
-     '    import httpx\n'
-     '    from pathlib import Path\n'
-     '    mime = mimetypes.guess_type(str(file_path))[0] or "application/octet-stream"\n'
-     '    try:\n'
-     '        with open(file_path, "rb") as f:\n'
-     '            files = {"source": (Path(file_path).name, f, mime)}\n'
-     '            async with httpx.AsyncClient(timeout=timeout) as c:\n'
-     '                r = await c.post(f"{base}/{str(path_in_graph).lstrip(\'/\')}",\n',
+     'async def _publish_reel(',
+     '    if isinstance(d, dict) and d.get("error"):\n'
+     '        return _fmt(d)\n'
+     '    return None\n'
      '\n'
      '\n'
-     'async def _post_file(path_in_graph, file_path, data, token, base=GRAPH, timeout=900, extra_files=None):\n'
-     '    """POST multipart (upload file thật). Video đi base GRAPH_VIDEO, timeout dài.\n'
-     '    file_path = file gửi ở field `source` (None nếu chỉ gửi extra_files, vd video qua file_url\n'
-     '    kèm ảnh bìa). extra_files = {field: path} gửi thêm, vd {"thumb": ảnh bìa video}."""\n'
-     '    import contextlib\n'
-     '    import mimetypes\n'
-     '    import httpx\n'
-     '    from pathlib import Path\n'
-     '\n'
-     '    def _part(fp, fh):\n'
-     '        return (Path(fp).name, fh, mimetypes.guess_type(str(fp))[0] or "application/octet-stream")\n'
-     '    try:\n'
-     '        with contextlib.ExitStack() as st:\n'
-     '            files = {}\n'
-     '            if file_path:\n'
-     '                files["source"] = _part(file_path, st.enter_context(open(file_path, "rb")))\n'
-     '            for field, fp in (extra_files or {}).items():\n'
-     '                files[field] = _part(fp, st.enter_context(open(fp, "rb")))\n'
-     '            async with httpx.AsyncClient(timeout=timeout) as c:\n'
-     '                r = await c.post(f"{base}/{str(path_in_graph).lstrip(\'/\')}",\n',
-     'Fanpage: anh bia video (thumb) khi dang va doi bia video da dang (1/4)'),
-    ('system/plugins/meta-pages-graph/plugin.py',
-     '    if title:\n'
-     '        data["title"] = title\n'
-     '    if url:\n'
-     '        d = await _post(f"{pid}/videos", {**data, "file_url": url}, ptok)\n'
-     '    else:\n'
-     '        d = await _post_file(f"{pid}/videos", path, data, ptok, base=GRAPH_VIDEO)\n',
-     '    if title:\n'
-     '        data["title"] = title\n'
-     '    thumb = None\n'
-     '    if str(args.get("thumb") or "").strip():\n'
-     '        turl, thumb, terr = _resolve_media(args.get("thumb"), cctx)\n'
-     '        if terr:\n'
-     '            return terr\n'
-     '        if turl:\n'
-     '            return "ERROR: ảnh bìa (thumb) phải là file ảnh trong vault, không nhận URL."\n'
-     '    if url and thumb:\n'
-     '        d = await _post_file(f"{pid}/videos", None, {**data, "file_url": url}, ptok,\n'
-     '                             extra_files={"thumb": thumb})\n'
-     '    elif url:\n'
-     '        d = await _post(f"{pid}/videos", {**data, "file_url": url}, ptok)\n'
-     '    elif thumb:\n'
-     '        d = await _post_file(f"{pid}/videos", path, data, ptok, base=GRAPH_VIDEO,\n'
-     '                             extra_files={"thumb": thumb})\n'
-     '    else:\n'
-     '        d = await _post_file(f"{pid}/videos", path, data, ptok, base=GRAPH_VIDEO)\n',
-     'Fanpage: anh bia video (thumb) khi dang va doi bia video da dang (2/4)'),
-    ('system/plugins/meta-pages-graph/plugin.py',
-     '    return json.dumps({"ok": True, "page": pname,\n'
-     '                       "video_id": d.get("id") if isinstance(d, dict) else None,\n'
-     '                       "note": "Video Facebook xử lý nền vài phút rồi mới hiện trên Trang."},\n'
-     '                      ensure_ascii=False, default=str)\n'
-     '\n',
-     '    return json.dumps({"ok": True, "page": pname,\n'
-     '                       "video_id": d.get("id") if isinstance(d, dict) else None,\n'
-     '                       "thumb": bool(thumb),\n'
-     '                       "note": "Video Facebook xử lý nền vài phút rồi mới hiện trên Trang."},\n'
-     '                      ensure_ascii=False, default=str)\n'
-     '\n'
-     '\n'
+     '# FRIDAY OS (10/12/2026, viet lai 24/12/2026): doi anh bia video DA DANG. Anh bia luc dang thi ban goc da co (`thumbnail`).\n'
      'async def _set_video_thumb(args, cctx):\n'
-     '    """Đổi ảnh bìa của video ĐÃ ĐĂNG: POST /{video_id}/thumbnails, is_preferred=true."""\n'
      '    token = await _token()\n'
      '    if not token:\n'
      '        return "ERROR: " + (_check() or "chưa kết nối")\n'
@@ -601,59 +628,39 @@ PATCHES = [
      '    vid = str(args.get("video_id") or "").strip()\n'
      '    if not vid:\n'
      '        return "ERROR: thiếu video_id (id video trả về lúc đăng)."\n'
-     '    turl, thumb, terr = _resolve_media(args.get("thumb") or "", cctx)\n'
+     '    thumb, terr = _resolve_thumb(args.get("thumb") or args.get("thumbnail") or "", cctx)\n'
      '    if terr:\n'
      '        return terr\n'
-     '    if turl:\n'
-     '        return "ERROR: ảnh bìa (thumb) phải là file ảnh trong vault, không nhận URL."\n'
+     '    if not thumb:\n'
+     '        return "ERROR: thiếu thumb (đường dẫn file ảnh bìa trong vault)."\n'
      '    pid, ptok, pname, perr = await _resolve_page(args, token)\n'
      '    if perr:\n'
      '        return perr\n'
-     '    d = await _post_file(f"{vid}/thumbnails", thumb, {"is_preferred": "true"}, ptok)\n'
-     '    if isinstance(d, dict) and d.get("error"):\n'
-     '        return _fmt(d)\n'
-     '    return json.dumps({"ok": True, "page": pname, "video_id": vid, "result": d},\n'
-     '                      ensure_ascii=False, default=str)\n'
-     '\n',
-     'Fanpage: anh bia video (thumb) khi dang va doi bia video da dang (3/4)'),
-    ('system/plugins/meta-pages-graph/plugin.py',
-     '        description=("ĐĂNG VIDEO lên Trang của bạn - hành động THẬT, công khai. video = đường dẫn file "\n'
-     '                     "video trong vault hoặc URL http(s) (tối đa cỡ 1GB). message = mô tả, title = tiêu đề, "\n'
-     '                     "đều tuỳ chọn. Facebook xử lý nền vài phút mới hiện bài. Bỏ trống page nếu chỉ có 1 Trang."),\n'
-     '        schema={"type": "object", "properties": {\n'
-     '            "video": {"type": "string", "description": "Đường dẫn video trong vault hoặc URL http(s)"},\n'
-     '            "message": {"type": "string", "description": "Mô tả video (tuỳ chọn)"},\n'
-     '            "title": {"type": "string", "description": "Tiêu đề video (tuỳ chọn)"},\n'
-     '            "page_id": {"type": "string", "description": "id Trang (bỏ trống nếu chỉ có 1 Trang)"},\n'
-     '            "page": {"type": "string", "description": "tên Trang (thay cho page_id)"}},\n'
-     '            "required": ["video"]},\n'
-     '    )\n'
-     '    ctx.register_tool(\n',
-     '        description=("ĐĂNG VIDEO lên Trang của bạn - hành động THẬT, công khai. video = đường dẫn file "\n'
-     '                     "video trong vault hoặc URL http(s) (tối đa cỡ 1GB). message = mô tả, title = tiêu đề, "\n'
-     '                     "thumb = file ảnh bìa trong vault, đều tuỳ chọn. Facebook xử lý nền vài phút mới hiện bài. Bỏ trống page nếu chỉ có 1 Trang."),\n'
-     '        schema={"type": "object", "properties": {\n'
-     '            "video": {"type": "string", "description": "Đường dẫn video trong vault hoặc URL http(s)"},\n'
-     '            "message": {"type": "string", "description": "Mô tả video (tuỳ chọn)"},\n'
-     '            "title": {"type": "string", "description": "Tiêu đề video (tuỳ chọn)"},\n'
-     '            "thumb": {"type": "string", "description": "Ảnh bìa: đường dẫn file ảnh jpg/png trong vault (tuỳ chọn)"},\n'
-     '            "page_id": {"type": "string", "description": "id Trang (bỏ trống nếu chỉ có 1 Trang)"},\n'
-     '            "page": {"type": "string", "description": "tên Trang (thay cho page_id)"}},\n'
-     '            "required": ["video"]},\n'
-     '    )\n'
+     '    err = await _set_thumb(vid, thumb, ptok)\n'
+     '    if err:\n'
+     '        return err\n'
+     '    return json.dumps({"ok": True, "page": pname, "video_id": vid}, ensure_ascii=False, default=str)\n'
+     '\n'
+     '\n'
+     'async def _publish_reel(',
+     "Fanpage: doi anh bia video da dang (ham)"),
+    ("system/plugins/meta-pages-graph/plugin.py",
+     '    ctx.register_tool(\n'
+     '        name="fb_page_delete", min_mode="full",',
      '    ctx.register_tool(\n'
      '        name="fb_page_video_thumb", min_mode="full", check_fn=_check, handler=_set_video_thumb,\n'
      '        description=("ĐỔI ẢNH BÌA của một video ĐÃ ĐĂNG trên Trang - hành động THẬT, công khai. "\n'
      '                     "video_id = id video trả về lúc đăng; thumb = file ảnh trong vault."),\n'
      '        schema={"type": "object", "properties": {\n'
      '            "video_id": {"type": "string", "description": "id video đã đăng"},\n'
-     '            "thumb": {"type": "string", "description": "Đường dẫn file ảnh bìa trong vault"},\n'
+     '            "thumb": {"type": "string", "description": "Đường dẫn file ảnh bìa .jpg/.png trong vault"},\n'
      '            "page_id": {"type": "string", "description": "id Trang (bỏ trống nếu chỉ có 1 Trang)"},\n'
      '            "page": {"type": "string", "description": "tên Trang (thay cho page_id)"}},\n'
      '            "required": ["video_id", "thumb"]},\n'
      '    )\n'
-     '    ctx.register_tool(\n',
-     'Fanpage: anh bia video (thumb) khi dang va doi bia video da dang (4/4)'),
+     '    ctx.register_tool(\n'
+     '        name="fb_page_delete", min_mode="full",',
+     "Fanpage: doi anh bia video da dang (tool)"),
     ('system/plugins/meta-pages-graph/plugin.yaml',
      '  - fb_page_album\n'
      '  - fb_page_video\n'

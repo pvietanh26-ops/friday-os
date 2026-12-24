@@ -19,6 +19,9 @@ import luot_dang_chay  # noqa: E402
 import plugins_host  # noqa: E402
 import resonance as R  # noqa: E402
 import resonance_store as RS  # noqa: E402
+# This file covers the flow from before 2026-12-14, kept behind store switches for goals formed then: the owner
+# allows the write scope on the card. The default flow (no click) is covered by test_resonance_auto_policy.py.
+RS.GoalStore.auto_scope = False
 import asyncio  # noqa: E402
 
 _fails = []
@@ -59,11 +62,11 @@ def in_turn(mid, text, fn):
 p_on = in_turn(MID, USER, lambda: main.build_system_prompt(BRAIN))
 check("bật: system prompt có dòng gợi ý javis_goal", "javis_goal op=create" in p_on)
 # Trần nâng từ 450 lên 650 khi dòng gợi ý thêm ranh giới bốn loại việc và đường tìm tool theo engine.
-# 0.251.0: the "Plugins đang chạy" line lists the first 12 plugins by name, so turning the goal plugin on
+# 0.251.0: the "Plugins running" line lists the first 12 plugins by name, so turning the goal plugin on
 # pushes a different name off the end and the length swings with whatever plugin happens to sort last
 # (adding javis-login took it to 655). That line is not the hint this check bounds, so it is left out.
 def _no_plugin_line(p):
-    return "\n".join(l for l in p.splitlines() if not l.startswith("Plugins đang chạy:"))
+    return "\n".join(l for l in p.splitlines() if not l.startswith("Plugins running:"))
 check("bật: dòng gợi ý ngắn (dưới 650 ký tự)",
       0 < len(_no_plugin_line(p_on)) - len(_no_plugin_line(p_off)) < 650)
 check("ngoài lượt của agent: prompt không có dòng gợi ý lập mục tiêu",
@@ -141,7 +144,7 @@ _out3 = in_turn(301, _USER3, lambda: asyncio.run(route["javis_goal"]["call"]({
                   "params": {"path": "Inbox/tom-tat.md", "must_contain": ["máy lạnh", "báo cáo quý", "quà"]}}],
     "relevant_quote": "Viết giúp anh ghi chú Inbox/tom-tat.md",
     "horizon": {"kind": "review", "at_iso": "2027-01-01T09:00:00+07:00"}, "mode": "achieve"})))
-check("M3 lời dặn của tool: nói rõ làm tiếp ở nền và kết quả tự về khung chat", "làm tiếp ở NỀN" in _out3)
+check("M3 lời dặn của tool: nói rõ làm tiếp ở nền và kết quả tự về khung chat", "in the BACKGROUND" in _out3)
 _g3 = main._resonance_store().find_by_key(RS.Principal("agent", "javis", main._brain_key(BRAIN)),
                                          R.message_ref(SID, 301))
 # Như run_turn: hết lượt thì bàn giao (lịch việc nền được giữ từ lúc tool lập mục tiêu tới đây).

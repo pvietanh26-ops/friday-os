@@ -1,7 +1,7 @@
-<!-- translated-from: QUICKSTART.en.md sha256:2f4928f341af -->
+<!-- translated-from: QUICKSTART.en.md sha256:785c8eed7bc0 -->
 # Javis OS - クイックスタート
 
-*[English](../../../QUICKSTART.en.md) · [Tiếng Việt](../../../QUICKSTART.md) · [简体中文](../zh/QUICKSTART.md) · [Español](../es/QUICKSTART.md) · **日本語** · [हिन्दी](../hi/QUICKSTART.md) · [Português](../pt-BR/QUICKSTART.md) · [한국어](../ko/QUICKSTART.md) · [Русский](../ru/QUICKSTART.md) · [Deutsch](../de/QUICKSTART.md) · [Français](../fr/QUICKSTART.md) · [Bahasa Indonesia](../id/QUICKSTART.md)*
+*[English](../../../QUICKSTART.en.md) · [Tiếng Việt](../../../QUICKSTART.md) · [简体中文](../zh/QUICKSTART.md) · [Español](../es/QUICKSTART.md) · **日本語** · [हिन्दी](../hi/QUICKSTART.md) · [Português](../pt-BR/QUICKSTART.md) · [한국어](../ko/QUICKSTART.md) · [Русский](../ru/QUICKSTART.md) · [Deutsch](../de/QUICKSTART.md) · [Français](../fr/QUICKSTART.md) · [Bahasa Indonesia](../id/QUICKSTART.md) · [Türkçe](../tr/QUICKSTART.md)*
 
 > このページは英語版クイックスタートの自動翻訳です。
 
@@ -11,13 +11,19 @@
 
 Javis を普通のアプリのようにインストールできます。ファイルを 1 つダウンロードして開けば、毎日クリックする JAVIS OS アイコンができます。インストーラーはパソコンに足りないもの（Git、Python、Node、AI ブレイン）を確認し、足りない分だけをインストールします。
 
-- **Windows 10/11:** [JavisOS-Setup.exe](https://github.com/blogminhquy/javis-os/releases/download/desktop/JavisOS-Setup.exe) をダウンロードし、ダブルクリックして最後まで Next を押します。黒いウィンドウに進行状況が表示されます（数分）。完了するとデスクトップとスタートメニューに JAVIS OS アイコンができます。
-- **macOS 11 以降:** [JavisOS-macOS.dmg](https://github.com/blogminhquy/javis-os/releases/download/desktop/JavisOS-macOS.dmg) をダウンロードして開き、**JAVIS OS** を **Applications** にドラッグしてから Launchpad で開きます。初回はターミナルが開いてインストールします（Javis の管理者アカウントの設定と、Mac のパスワードを一度求められることがあります）。
+- **Windows 10/11:** [JavisOS-Setup.exe](https://git.javisos.com/dl/desktop/JavisOS-Setup.exe) をダウンロードし、ダブルクリックして最後まで Next を押します。インストールの進行状況は Setup ウィンドウの中に手順ごとに表示され（数分）、別の黒いウィンドウは開きません。完了するとデスクトップとスタートメニューに JAVIS OS アイコンができます。
+- **macOS 11 以降:** [JavisOS-macOS.zip](https://git.javisos.com/dl/desktop/JavisOS-macOS.zip) をダウンロードして開き、**JAVIS OS** を **Applications** にドラッグしてから Launchpad で開きます。アプリはまだ Apple Developer ID で署名されていないため、初回は macOS にブロックされます。許可する方法は下の「ブロックされた場合」にあります。初回起動時、JAVIS OS は足りないものをインストールするウィンドウを表示します（数分かかります。Javis の管理者アカウントの設定と、Mac のパスワードを一度求められることがあります）。
 
 アイコンをクリックすると Javis は専用ウィンドウ（アドレスバーなし）で開き、パソコンの起動時に自動で動き、アプリ内の **Update** ボタンも通常どおり使えます。データはユーザーフォルダ内の `JavisOS` フォルダにあり、アプリをアンインストールしてもこのフォルダは残ります。
 
-どちらのインストーラーもまだコード署名されていないため、初回に確認が表示されます:
-- Windows で「Windows protected your PC」と出たら、**More info** を押してから **Run anyway** を押します。
+**初回に警告画面が出るのは正常です。** Windows 用インストーラーはコード署名済みです（発行元: SignPath Foundation）。ただし公開されたばかりのファイルはまだダウンロード実績が少ないため、初回はブラウザーや Windows に止められることがあります。下の手順に従えば、数クリックで通せます。
+
+インストーラーがパソコンで何を変更するか、誰が署名するか、Javis が何をどこへ送るかは、[Code signing policy](../../../docs/code-signing-policy.md) · [Privacy policy](../../../PRIVACY.md)（英語）をご覧ください。
+
+ダウンロードや初回起動がブロックされた場合:
+- Edge や Chrome で「JavisOS-Setup.exe isn't commonly downloaded」と表示されファイルが保存されないとき: ダウンロード欄でその行にマウスを合わせ、3 点メニューをクリックして **Keep** を選び、続けて **Show more**、**Keep anyway** を押します。
+- Windows で「Windows protected your PC」と出たら、**More info** を押し、発行元が **SignPath Foundation** になっていることを確認してから **Run anyway** を押します。
+- ウイルス対策ソフトがファイルを削除したとき: ウイルス対策ソフトの隔離領域からファイルを復元し（またはそこで許可し）、もう一度開きます。
 - macOS で開けないと表示されたら、**System Settings → Privacy & Security** を開き、下にスクロールして **Open Anyway** を押し、もう一度 JAVIS OS を開きます。
 
 ## 方法 1 - Hostinger VPS（Docker Manager、ワンクリック）
@@ -58,7 +64,7 @@ http://localhost:7777 を開きます。Caddy 経由で HTTPS を使う場合は
 ## 起動したら
 
 - **エンジン／モデルを選ぶ**：**Models** ページ（Claude Code、ChatGPT/Codex、Antigravity CLI、OpenRouter、OpenAI、Google Gemini、Anthropic API、Groq、Ollama）。
-- **接続をつなぐ**（POS、広告、カレンダー、Zalo など）と、実際の数値にもとづいたレポートが出せます：**Connections** ページ。[docs/09](../../../docs/en/09-connections-and-business-data.md) を参照。
+- **接続をつなぐ**（POS、広告、カレンダー、Zalo など）と、実際の数値にもとづいたレポートが出せます：**Apps** ページ。[docs/09](../../../docs/en/09-connections-and-business-data.md) を参照。
 - **Brain を GitHub にバックアップ** して、データを失わないようにします：**Self-learning** ページ。[docs/18](../../../docs/en/18-github-backup.md) を参照。
 - **トークンの消費を確認する**：**Usage** ページ。[docs/23](../../../docs/en/23-usage-and-cost.md) を参照。
 

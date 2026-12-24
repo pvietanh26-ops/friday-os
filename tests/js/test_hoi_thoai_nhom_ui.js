@@ -65,8 +65,11 @@ check("nhãn project trả HTML và tự escape phần chữ",
   /function projLabelHtml\(\)/.test(SESS) && /return projIcon\(p\) \+ " " \+ esc\(p\.name\);/.test(SESS));
 
 // Project đang mở là chỗ đứng trên MỘT máy -> localStorage, không đẩy lên server.
+// 2026-11-30: each history column (the Chat page, each assistant's) keeps its own pick; the Chat page keeps its old key.
 check("project đang mở nhớ ở localStorage theo brain",
-  SESS.indexOf("PROJ_KEY") !== -1 && /function projKey\(\) \{ return PROJ_KEY \+ "\." \+ brain\(\); \}/.test(SESS));
+  SESS.indexOf("PROJ_KEY") !== -1
+  && /function projKeyFor\(channel\) \{ return PROJ_KEY \+ "\." \+ brain\(\) \+ \(channel \? "\|" \+ channel : ""\); \}/.test(SESS)
+  && /function projKey\(\) \{ return projKeyFor\(kenhLoc\); \}/.test(SESS));
 
 // ============================================================
 // 2. Xoá project phải NÓI RÕ hội thoại không mất
@@ -83,12 +86,12 @@ check("CANARY: hộp xác nhận xoá project nói rõ hội thoại KHÔNG bị
 // ============================================================
 // 3. Ghim và xếp vào nhóm nằm trong menu "..." của hàng (2026-11-09)
 // ============================================================
-// "Chuyển vào project" VẮNG MẶT ở chế độ lọc theo kênh của trang Cộng sự - hội thoại của một
-// trợ lý không xếp vào project được.
+// "Chuyển vào project" có ở mọi cột có project: trang Trò chuyện và, từ 2026-11-30, lịch sử của một trợ lý (một trợ
+// lý làm nhiều project). Lịch sử của quy trình vẫn không có (projectsOn).
 check("menu của hàng có ghim / bỏ ghim",
   SESS.indexOf('smItem("pin", s.pinned ? "pin-off" : "pin", s.pinned ? "proj.pin_off" : "sess.pin_top")') !== -1);
-check("CANARY: Chuyển vào project chỉ vắng ở chế độ lọc kênh, chứ không bị gỡ hẳn",
-  SESS.indexOf('if (!kenhLoc) h2 += smItem("proj", "folder", "sess.move_to", { more: true });') !== -1);
+check("CANARY: Chuyển vào project chỉ vắng ở cột không có project, chứ không bị gỡ hẳn",
+  SESS.indexOf('if (projectsOn()) h2 += smItem("proj", "folder", "sess.move_to", { more: true });') !== -1);
 check("chọn project trong menu đi đúng đường moveTo",
   SESS.indexOf('if (act.indexOf("move:") === 0) { dongMenuDong(false); return moveTo(s, act.slice(5)); }') !== -1);
 
@@ -144,13 +147,16 @@ check("vẫn đổi được icon của project",
 // Ghim đổi THỨ TỰ danh sách, mà cache lại giữ thứ tự cũ -> phải bỏ cache rồi tải lại,
 // không thì bấm ghim xong nhìn như không có gì xảy ra.
 check("CANARY: ghim xong thì bỏ cache danh sách (nếu không thứ tự cũ còn nguyên trên màn hình)",
-  /async function togglePin[\s\S]{0,320}cached = null;/.test(SESS));
+  /async function togglePin[\s\S]{0,320}dropLists\(\);/.test(SESS)
+  && /function dropLists\(\) \{ cached = null; kept\.clear\(\); \}/.test(SESS));
+// 2026-12-14: one kept list per history (brain + channel + project + archived view), see test_history_cache.js.
 check("cache phân biệt theo cả bộ lọc project, không chỉ brain",
-  /cached\.project === \(kenhLoc \? "" : curProject\(\)\)/.test(SESS));
+  /c\.project === listProject\(\)/.test(SESS) && /p = listProject\(\)/.test(SESS)
+  && /function listKey\(b, kenh, p, arch\)/.test(SESS));
 // Cùng lý do, và là cái bẫy mới của 0.59.4: hai chỗ gắn (cột lịch sử trang Trò chuyện và cột
 // lịch sử của một cộng sự) dùng CHUNG một biến cache, nên thiếu kênh trong khoá là mở trang
 // Cộng sự thấy nháy một nhịp danh sách hội thoại của cả brain rồi mới đúng.
-check("cache phân biệt theo cả KÊNH đang lọc", /cached\.kenh === kenhLoc/.test(SESS));
+check("cache phân biệt theo cả KÊNH đang lọc", /c\.kenh === kenhLoc/.test(SESS));
 
 // ============================================================
 // 6. Chat mới rơi vào project đang mở
@@ -164,7 +170,13 @@ check("không claim khi đang xem 'Tất cả' hay 'Chưa xếp nhóm'",
 check("CANARY: app.js gọi claim ngay khi mint id hội thoại mới",
   /savedSessionId = newSid\(\);[\s\S]{0,400}JavisProjects\.claim\(savedSessionId\)/.test(APP));
 check("claim bọc try/catch (thiếu module không được làm hỏng đường gửi tin)",
-  /try \{ if \(window\.JavisProjects\) window\.JavisProjects\.claim/.test(APP));
+  /try \{ if \(window\.JavisProjects\) (_projClaim = )?window\.JavisProjects\.claim/.test(APP));
+// 2026-11-15: the first message waits for the claim, so the project's GitHub repos (and instructions) reach the very
+// first turn: the server reads the chat's project when the turn starts (main._seed_chat_repos).
+check("claim trả về lời gọi để tin đầu tiên chờ nó",
+  /claim: function \(sid\)[\s\S]{0,200}return post\(/.test(SESS));
+check("tin đầu tiên chờ claim cùng lúc với ghim thư mục và repo",
+  /_pinWait = Promise\.all\(\[_before\.catch\(\(\) => \{\}\), _projClaim\.catch\(\(\) => \{\}\)\]\)/.test(APP));
 
 // ============================================================
 // 7. Đổi brain thì project đi theo

@@ -145,7 +145,7 @@ check("prompt nêu ToolSearch kèm tên đầy đủ đúng server in-process",
       "ToolSearch" in p_on and _full in p_on and _full == "mcp__" + "javis-plugins" + "__javis_goal")
 check("prompt vẫn nêu javis_search_tools cho engine khác", "javis_search_tools" in p_on)
 check("prompt nêu đủ ranh giới: làm luôn, javis_task, javis_schedule, javis_goal",
-      all(x in p_on for x in ("làm luôn", "javis_task", "javis_schedule", "javis_goal op=create")))
+      all(x in p_on for x in ("just do it", "javis_task", "javis_schedule", "javis_goal op=create")))
 check("brain tắt: prompt không nhắc javis_goal hay ToolSearch",
       "javis_goal" not in p_off and _full not in p_off)
 
@@ -158,7 +158,7 @@ check("javis_task: mô tả không nhắc javis_goal hay ranh giới Resonance",
       "javis_goal" not in desc_off.get("javis_task", "") and "hết trách nhiệm" not in desc_off.get("javis_task", ""))
 check("brain tắt: engine không nhận javis_goal", "javis_goal" not in desc_off)
 check("javis_goal (brain bật): nhắc sửa theo phản hồi và chỉ việc một lần sang javis_task",
-      "sửa theo phản hồi" in desc_on.get("javis_goal", "") and "javis_task" in desc_on.get("javis_goal", ""))
+      "fix from feedback" in desc_on.get("javis_goal", "") and "javis_task" in desc_on.get("javis_goal", ""))
 
 # 6. Nguồn tin người dùng: tool đọc đúng lượt đang chạy của brain
 k = luot_dang_chay.bat_dau("web:sess-tp", ON, msg_id=11, user_text="lời thật của người dùng")

@@ -21,6 +21,7 @@ gì được nạp) rồi trả về đúng cái sắp xảy ra kèm `sha256`. `
 người gọi đưa lại đúng sha256 đó - ràng buộc này làm cái đã hiện ra trên màn hình phải chính là
 cái được cài.
 """
+import asyncio
 import inspect
 import sys
 from dataclasses import dataclass
@@ -30,10 +31,12 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 
 import pack_install
+import pack_signing
 import packs
 import packs_fetch
 import packs_store
 import localefmt
+import config as cfgmod
 
 # Chỉ ảnh, và KHÔNG SVG: một SVG phục vụ cùng origin thì trơ trong thẻ <img> nhưng chạy script
 # khi người dùng mở thẳng nó ra một tab, tức là XSS trên chính origin của dashboard.
@@ -99,6 +102,10 @@ def _connector_cua_app() -> list:
         import mcp_catalog
         # Khoá là "connectors" số NHIỀU (`core_off.LOAI`). Gõ số ít thì `da_go` trả rỗng một
         # cách hoàn toàn im lặng, và mọi connector mãi mãi hiện là "đã cài" - kể cả cái vừa gỡ.
+        import catalog_i18n
+        import lang_registry
+        fallback = lang_registry.DU_PHONG_GIAO_DIEN
+        translations = catalog_i18n.lop_phu(fallback)
         da_go = core_off.da_go("connectors")
         ra = []
         for cid, c in (mcp_catalog.tat_ca() or {}).items():
@@ -106,10 +113,15 @@ def _connector_cua_app() -> list:
             # Javis chạy `npx` với toàn bộ biến môi trường của máy chủ.
             code = str(c.get("transport") or "http").lower() == "stdio" or bool(c.get("command"))
             nhom = str(c.get("category") or "Khác")
+            labels = {"name": {"vi": c.get("name", cid)}, "description": {"vi": c.get("description", "")}}
+            translated = translations.get(cid)
+            if isinstance(translated, dict):
+                for field, values in labels.items():
+                    value = translated.get(field)
+                    if isinstance(value, str) and value.strip():
+                        values[fallback] = value
             ra.append({
-                "id": cid, "kind": "connector",
-                "name": {"vi": c.get("name", cid)},
-                "description": {"vi": c.get("description", "")},
+                "id": cid, "kind": "connector", **labels,
                 "version": "", "author": {"name": "Javis"},
                 "category": nhom, "category_label": {"vi": nhom}, "nhom": nhom,
                 "tier": "code" if code else "data",
@@ -151,7 +163,7 @@ def _items_brain(pid: str, brain: str) -> dict:
         import pack_vault
         return pack_vault.brain_of(pid, _DEPS.brain_root(str(brain or "brain")) if brain else "")
     except Exception:       # noqa: BLE001
-        return {"brain": "", "name": "", "present": 0, "other": False}
+        return {"brain": "", "name": "", "present": 0, "here": 0, "other": False, "names": []}
 
 
 async def _agents_changed(root: str) -> None:
@@ -166,19 +178,42 @@ async def _agents_changed(root: str) -> None:
         print(f"[packs] agents_changed: {type(e).__name__}: {e}", file=sys.stderr)
 
 
-def _pack_brain(pid: str) -> str:
-    """The brain root that holds the items pack `pid` placed, "" when it placed none."""
+def _pack_brains(pid: str) -> list:
+    """The brain roots that hold items pack `pid` placed (one pack can be in several brains), [] when none."""
     try:
         import pack_vault
-        return str(pack_vault.doc_so(pid).get("brain") or "")
+        return pack_vault.brains(pid)
     except Exception:  # noqa: BLE001
-        return ""
+        return []
 
 
 def _tu_choi():
-    return JSONResponse({"ok": False, "error": localefmt.chu("Cần đăng nhập vào Friday để quản lý gói.",
-                                                         "Sign in to Friday to manage packs.")},
+    # A local install with no password has every other page open, yet no session can exist, so the
+    # Store stayed shut with nothing saying why (owner report 2026-11-17). `need_password` lets the page
+    # say a sign-in password must be set first and send the user to Account instead of "Sign in".
+    no_password = not cfgmod.auth_enabled()
+    return JSONResponse({"ok": False, "need_password": no_password,
+                         "error": localefmt.chu("Friday Store cần mật khẩu đăng nhập. Đặt mật khẩu ở trang Tài khoản rồi đăng nhập.",
+                                                "Friday Store needs a sign-in password. Set one on the Account page, then sign in.")
+                         if no_password else
+                         localefmt.chu("Cần đăng nhập vào Friday để quản lý gói.",
+                                       "Sign in to Friday to manage packs.")},
                         status_code=401)
+
+
+async def _signature_verdict(inspected: dict, url: str, from_store: bool) -> dict:
+    """Signature verdict of a downloaded pack (`pack_signing.check_download`) against the store index.
+
+    The index comes from the cache when fresh. When the verdict is a refusal, the index is fetched once more before
+    it stands: an index cached before the store started signing (or before this Javis kept `sig`) must not refuse a
+    pack the store has signed since."""
+    alts = packs_fetch.store_alternates(url)
+    d = await packs_store.lay()
+    v = pack_signing.check_download(inspected, url, d.get("packs") or [], from_store, alts)
+    if v["state"] == pack_signing.REFUSED:
+        d = await packs_store.lay(lam_moi=True)
+        v = pack_signing.check_download(inspected, url, d.get("packs") or [], from_store, alts)
+    return v
 
 
 def _make_router() -> APIRouter:
@@ -190,6 +225,7 @@ def _make_router() -> APIRouter:
             return _tu_choi()
         return {"packs": packs.installed(), "dir": str(packs.PACKS_DIR),
                 "disabled": packs.tat_het(), "ledger": pack_install.doc_so(),
+                "previous": pack_install.previous_versions(),
                 "max_mb": MAX_UPLOAD // 1024 // 1024}
 
     @router.post("/packs/inspect")
@@ -211,7 +247,9 @@ def _make_router() -> APIRouter:
                                                             f"file too large, limit {MAX_UPLOAD // 1024 // 1024}MB")},
                                     status_code=413)
             khoi.append(b)
-        return pack_install.soi(b"".join(khoi), (file.filename or "").strip())
+        # E3a: a zip uploaded by hand is never refused for its signature. Once Javis trusts a key it is marked
+        # "unverified" (the consent screen says so) unless it is exactly a signed store release.
+        return pack_install.mark_local_signature(pack_install.soi(b"".join(khoi), (file.filename or "").strip()))
 
     @router.post("/packs/install")
     async def packs_install(request: Request):
@@ -248,6 +286,35 @@ def _make_router() -> APIRouter:
             _DEPS.lam_moi_hub()
         return r if r.get("ok") else JSONResponse(r, status_code=400)
 
+    @router.post("/packs/add-to-brain")
+    async def packs_add_to_brain(request: Request):
+        """Put an installed pack's assistants, workflows and skills into the brain open now (16/11/2026).
+
+        The pack is already on the machine (checked and consented to when it was installed), so this copies from its
+        folder and downloads nothing. The same rules as an install apply: the user's own files are never
+        overwritten, a name clash puts the pack's copy in under a free name."""
+        if not _DEPS.co_phien(request):
+            return _tu_choi()
+        d = await request.json()
+        pid = str(d.get("id") or "").strip()
+        thu_muc = packs.PACKS_DIR / pid
+        if (not packs._ID_RE.match(pid) or pid not in pack_install.doc_so() or not thu_muc.is_dir()
+                or packs.PACKS_DIR.resolve() not in thu_muc.resolve().parents):
+            return JSONResponse({"ok": False, "error": localefmt.chu("Gói này chưa được cài trên máy.",
+                                                                 "This pack is not installed on this machine.")},
+                                status_code=404)
+        root = _DEPS.brain_root(str(d.get("brain") or "brain"))
+        import pack_vault
+        bao = await asyncio.to_thread(pack_vault.cai, pid, thu_muc, root)
+        if not any(bao.get(k) for k in ("them", "cap_nhat", "doi_ten")):
+            loi = "; ".join(bao.get("loi") or []) or localefmt.chu(
+                "Gói không có trợ lý, quy trình hay skill nào để đặt vào brain này.",
+                "The pack has no assistants, workflows or skills to put in this brain.")
+            return JSONResponse({"ok": False, "error": loi, "vault": bao}, status_code=400)
+        _DEPS.lam_moi_hub()
+        await _agents_changed(root)
+        return {"ok": True, "vault": bao}
+
     @router.get("/packs/uninstall-plan")
     async def packs_uninstall_plan(request: Request, id: str = "", brain: str = ""):
         if not _DEPS.co_phien(request):
@@ -255,10 +322,11 @@ def _make_router() -> APIRouter:
         plan = pack_install.ke_hoach_go(id.strip())
         # #1308: the items sit in the brain that was open at install time. Name it, and say when that is not the
         # brain open now, so nobody removes assistants from a brain they are not looking at without being told.
+        # Since 16/11/2026 a pack can be in several brains: uninstalling it clears all of them, so name them all.
         if isinstance(plan, dict) and plan.get("ok") and isinstance(plan.get("vault"), dict):
             w = _items_brain(id.strip(), brain)
-            plan["vault"]["brain_name"] = w["name"]
-            plan["vault"]["other_brain"] = w["other"]
+            plan["vault"]["brain_name"] = ", ".join(w.get("names") or []) or w["name"]
+            plan["vault"]["other_brain"] = bool(brain) and len(w.get("names") or []) > (1 if w.get("here") else 0)
         return plan
 
     @router.post("/packs/uninstall")
@@ -268,14 +336,16 @@ def _make_router() -> APIRouter:
         d = await request.json()
         # BEFORE the files go: the registry records that these assistants are this pack's own (their origin), which
         # is what lets it take them back without asking when the pack is installed again. AFTER: it sees them gone.
-        root = _pack_brain(str(d.get("id") or "").strip())
-        await _agents_changed(root)
+        roots = _pack_brains(str(d.get("id") or "").strip())
+        for root in roots:
+            await _agents_changed(root)
         r = await pack_install.go(str(d.get("id") or ""),
                                   purge_data=bool(d.get("purge_data")),
                                   purge_audit=bool(d.get("purge_audit")))
         if r.get("ok"):
             _DEPS.lam_moi_hub()
-            await _agents_changed(root)
+            for root in roots:
+                await _agents_changed(root)
         return r if r.get("ok") else JSONResponse(r, status_code=409)
 
     @router.get("/packs/store")
@@ -315,6 +385,8 @@ def _make_router() -> APIRouter:
                     g["replaces_installed"] = cu
             g["installed"] = bool(hang)
             g["installed_version"] = (hang or {}).get("version", "")
+            # E3a: the version the last update replaced, kept on disk; the card offers to go back to it.
+            g["previous_version"] = pack_install.previous_version(g.get("replaces_installed") or g["id"]) if hang else ""
             # Owner report 2026-11-04: a pack that only brings agents/workflows/skills, whose items the
             # user deleted from the app, kept saying "Installed" with only an Uninstall button. Nothing of
             # it is left in the brain, so it is not installed: the card offers Install again.
@@ -323,10 +395,11 @@ def _make_router() -> APIRouter:
                 g["removed_from_brain"] = True
             elif hang:
                 # #1308: installed for the machine, but its assistants and skills are in another brain than the
-                # one open now. The card says which, instead of a bare "Installed".
+                # one open now. The card says which, and (16/11/2026) offers to install it in this brain too.
                 w = _items_brain(g.get("replaces_installed") or g["id"], brain)
                 if w["other"]:
                     g["items_brain"] = w["name"]
+                    g["add_to_brain"] = True
             # Thẻ cần biết gói đang bật hay tắt để vẽ đúng nút. Gói thả tay vào thư mục (không
             # có hàng trong sổ) mặc định là BẬT - người vận hành đã tự đặt nó vào rồi.
             g["enabled"] = bool(hang.get("enabled", True)) if hang else True
@@ -353,9 +426,22 @@ def _make_router() -> APIRouter:
         d = await request.json()
         try:
             url = packs_fetch.url_zip_github(str(d.get("url") or ""))
-            du_lieu = await packs_fetch.tai(url)
         except packs_fetch.LoiTai as e:
             return JSONResponse({"ok": False, "stage": "download", "error": str(e)},
+                                status_code=400)
+        # The official store lives at two homes (git.javisos.com and GitHub): a download that fails on one is asked from
+        # the other, and the fingerprint check below still decides whether the bytes are the ones the store published.
+        first_error = None
+        for candidate in [url] + packs_fetch.store_alternates(url):
+            try:
+                du_lieu = await packs_fetch.tai(candidate)
+                url = candidate
+                first_error = None
+                break
+            except packs_fetch.LoiTai as e:
+                first_error = first_error or e
+        if first_error is not None:
+            return JSONResponse({"ok": False, "stage": "download", "error": str(first_error)},
                                 status_code=400)
         r = pack_install.soi(du_lieu, url.rsplit("/", 1)[-1] or "goi.zip")
         # Kho khai sẵn dấu vân tay thì đối chiếu NGAY: một tệp khác cái kho nói là dấu hiệu
@@ -367,15 +453,47 @@ def _make_router() -> APIRouter:
                  "error": localefmt.chu("Tệp tải về không khớp dấu vân tay mà kho công bố. Đã dừng.",
                                          "The downloaded file does not match the fingerprint the store published. Stopped.")},
                 status_code=400)
+        if r.get("ok") and pack_signing.enforced():
+            verdict = await _signature_verdict(r, url, bool(mong))
+            if verdict["state"] == pack_signing.REFUSED:
+                pack_install.drop_staging(r.get("sha256"))
+                import security_log
+                ip, ua = security_log.request_meta(request)
+                security_log.record("pack_signature_refused", ip=ip, ua=ua, source="store",
+                                    detail=f"{r.get('id')} {r.get('version')}: {verdict.get('reason')}")
+                return JSONResponse({"ok": False, "stage": "verify", "signature": verdict,
+                                     "error": pack_signing.refusal_text(verdict.get("reason"))}, status_code=400)
+            r["signature"] = verdict
+            pack_install.note_signature(r.get("sha256"), verdict)
         r["source"] = {"kind": "url", "url": url}
         return r if r.get("ok") else JSONResponse(r, status_code=400)
+
+    @router.post("/packs/rollback")
+    async def packs_rollback(request: Request):
+        """Swap an installed pack back to the version its last update replaced (E3a). The newer one is kept in its
+        place, so the same button goes forward again. Refused when nothing is kept."""
+        if not _DEPS.co_phien(request):
+            return _tu_choi()
+        d = await request.json()
+        pid = str(d.get("id") or "").strip()
+        before = str((pack_install.doc_so().get(pid) or {}).get("version") or "")
+        r = await asyncio.to_thread(pack_install.rollback, pid)
+        if not r.get("ok"):
+            return JSONResponse(r, status_code=404 if r.get("nothing_kept") else 400)
+        import security_log
+        ip, ua = security_log.request_meta(request)
+        security_log.record("pack_rolled_back", ip=ip, ua=ua, source="store",
+                            detail=f"{pid} {before} -> {r.get('version')}")
+        _DEPS.lam_moi_hub()
+        for brain_dir in r.get("brains") or []:
+            await _agents_changed(brain_dir)
+        return r
 
     @router.get("/packs/token")
     async def packs_token_list(request: Request):
         """Danh sách host đã lưu token. KHÔNG bao giờ trả giá trị token."""
         if not _DEPS.co_phien(request):
             return _tu_choi()
-        import config as cfgmod
         kho = (cfgmod.read_settings().get("packs") or {}).get("tokens") or {}
         return {"hosts": sorted(kho)}
 
@@ -384,7 +502,6 @@ def _make_router() -> APIRouter:
         """Lưu hoặc xoá token cho một host. Token được mã hoá khi ghi xuống đĩa."""
         if not _DEPS.co_phien(request):
             return _tu_choi()
-        import config as cfgmod
         d = await request.json()
         host = str(d.get("host") or "").strip().lower()
         if not host or "/" in host or " " in host:
@@ -402,7 +519,7 @@ def _make_router() -> APIRouter:
 
     @router.get("/packs/{pid}/asset/{duong:path}")
     async def packs_asset(pid: str, duong: str):
-        """Ảnh của gói. KHÔNG đòi phiên: nó đi vào thẻ <img> của trang Kết nối như mọi logo
+        """Ảnh của gói. KHÔNG đòi phiên: nó đi vào thẻ <img> của trang Ứng dụng như mọi logo
         khác, và nội dung là thứ chính người dùng vừa cài. Bù lại thì chặt về KIỂU tệp."""
         f = packs.asset_path(pid, duong)
         if f is None or f.suffix.lower() not in ANH:

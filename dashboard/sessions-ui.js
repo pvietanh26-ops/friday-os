@@ -22,6 +22,9 @@
   function esc(s) { return (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
   function brain() { try { return (window.JavisSessions && window.JavisSessions.brain()) || "brain"; } catch (e) { return "brain"; } }
   function currentId() { try { return (window.JavisSessions && window.JavisSessions.current()) || null; } catch (e) { return null; } }
+  // Member history (2026-12-17): a member's column uses /me/sessions and leaves out every owner-route part. Checks ask
+  // window.JavisAccount in place, so a function lifted out alone (tests) still runs.
+  function sessUrl(id) { return ((window.JavisAccount && window.JavisAccount.member()) ? "/me/sessions/" : "/sessions/") + encodeURIComponent(id); }
 
   // 0.491.0: unread chats. The server marks a chat unread when Friday answered after the owner last looked at it; the
   // chat open on a visible screen counts as read, so its row never shows the dot and the server is told.
@@ -30,10 +33,35 @@
     var area = document.getElementById("chatArea");
     return !!(area && area.getClientRects().length);
   }
+  // 2026-11-20 (owner): "a chat still working, already read, keeps the folder dot on; it should show only once it has
+  // finished and is unread". A running chat shows its spinner, not a dot, and the chat on screen is being read, so
+  // both are left out of every unread count the server makes (the `skip` query of /projects and the rail).
+  function isRunning(sid) { return !!(sid && window.JavisRunning && window.JavisRunning.has(sid)); }
+  // 2026-11-20 (owner: "thêm nút đánh dấu chưa đọc thì sẽ hiện lại các phần chấm đỏ, dễ kiểm soát những việc chưa hoàn
+  // thành hơn"): "Mark as unread" also works on the chat open on screen. That chat is kept unread while it stays open,
+  // so its dot shows at once, and is read again only once the owner opens another chat and comes back, or a new turn
+  // starts in it.
+  var heldUnread = null;
+  function isHeldUnread(sid) {
+    if (!heldUnread) return false;
+    if (heldUnread !== currentId() || isRunning(heldUnread)) { heldUnread = null; return false; }
+    return sid === heldUnread;
+  }
+  function unreadSkipIds() {
+    var ids = [];
+    if (window.JavisRunning) window.JavisRunning.forEach(function (id) { if (id && ids.length < 50) ids.push(String(id)); });
+    var cur = currentId();
+    if (cur && chatOnScreen() && !isHeldUnread(cur) && ids.indexOf(cur) < 0) ids.push(cur);
+    return ids;
+  }
+  function unreadSkipQuery() {
+    var ids = unreadSkipIds();
+    return ids.length ? "&skip=" + encodeURIComponent(ids.join(",")) : "";
+  }
   // One timer per chat: a quick switch from chat A to chat B must still report A as read.
   var readTimers = {};
   function markRead(sid) {
-    if (!sid || readTimers[sid]) return;
+    if (!sid || readTimers[sid] || (window.JavisAccount && window.JavisAccount.member())) return;
     // Several events fire for one turn; they collapse into one request.
     readTimers[sid] = setTimeout(function () {
       delete readTimers[sid];
@@ -42,11 +70,11 @@
   }
   function markCurrentRead() {
     var sid = currentId();
-    if (sid && chatOnScreen()) { markRead(sid); clearDot(sid); }
+    if (sid && chatOnScreen() && !isHeldUnread(sid)) { markRead(sid); clearDot(sid); }
   }
   // Drop the dot of one chat from the rows on screen and from the cached list, without reloading.
   function clearDot(sid) {
-    if (cached && cached.items) cached.items.forEach(function (x) { if (x.id === sid) x.unread = false; });
+    kept.forEach(function (c) { c.items.forEach(function (x) { if (x.id === sid) x.unread = false; }); });
     if (!listEl) return;
     var rows = listEl.querySelectorAll(".cside-item[data-sid]");
     for (var i = 0; i < rows.length; i++) {
@@ -113,10 +141,36 @@
   var PROJ_KEY = "javis.chatside.project";
   var projects = [];      // [{id,name,icon,session_count}] của brain đang xem
   var projBar = null;
+  var ungroupedUnread = 0; // unread chats in no project (/projects ungrouped_unread), the dot on "Chưa xếp nhóm"
+  var autoProject = false; // issue #2045: chats go into the project they clearly belong to (/projects auto_project)
+  var projectRefreshTimer = null, projectRequest = 0;
+  var projectsChannel = "";   // the column whose counts `projects` holds (unread_count, session_count)
 
-  function projKey() { return PROJ_KEY + "." + brain(); }
+  // 2026-11-30 (owner: "đưa toàn bộ phần quản lý project ở bên khung trò chuyện vào khung lịch sử chat của 1 agent"):
+  // each history column keeps its own pick. The Chat page's list and the history of each assistant (Partners page)
+  // are different lists, so picking a project for one assistant must not filter Friday's own chats, nor another
+  // assistant's. The Chat page keeps the key it always had.
+  function projKeyFor(channel) { return PROJ_KEY + "." + brain() + (channel ? "|" + channel : ""); }
+  function projKey() { return projKeyFor(kenhLoc); }
   function curProject() {
     try { return localStorage.getItem(projKey()) || ""; } catch (e) { return ""; }
+  }
+  // The Chat page's pick, whichever column is mounted. A chat whose id the dashboard mints itself is always one of
+  // Friday's own chats (an assistant's chat is made by the server first), so claim() and the chip read this one.
+  function mainProject() {
+    try { return localStorage.getItem(projKeyFor("")) || ""; } catch (e) { return ""; }
+  }
+  // Which columns group their chats into projects: the Chat page, an assistant's history and the Coding page. A
+  // workflow's history does not: a workflow run takes no project context on the server.
+  function projectsOnFor(channel) { return !(window.JavisAccount && window.JavisAccount.member()) && (!channel || /^(agent|coding):/.test(String(channel))); }
+  function projectsOn() { return projectsOnFor(kenhLoc); }
+  // The project the list is filtered on ("" = all of them).
+  function listProject() { return projectsOn() ? curProject() : ""; }
+  // The channel part of the history's queries (/sessions, /sessions/search, /projects). An assistant's history also
+  // holds the chats of the bots that use it (`bots=1`, see main.py _agent_history_channels).
+  function chanQuery() {
+    if (!kenhLoc) return "";
+    return "&channel=" + encodeURIComponent(kenhLoc) + (kenhLoc.indexOf("agent:") === 0 ? "&bots=1" : "");
   }
   function setCurProject(id) {
     try {
@@ -127,6 +181,43 @@
   function projById(id) {
     for (var i = 0; i < projects.length; i++) if (projects[i].id === id) return projects[i];
     return null;
+  }
+  // The selected project's unread chats already have dots in the history. Only other projects need a folder alert.
+  function projectNeedsAttention(p) {
+    return p.id !== curProject() && Number(p.unread_count) > 0;
+  }
+  // 2026-11-20 (owner): chats in no project light "Chưa xếp nhóm" the same way, so they are easy to spot.
+  function ungroupedNeedsAttention() {
+    return curProject() !== "none" && ungroupedUnread > 0;
+  }
+  function anyNeedsAttention() {
+    return ungroupedNeedsAttention() || projects.some(projectNeedsAttention);
+  }
+  function rowNeedsAttention(id) {
+    if (id === "none") return ungroupedNeedsAttention();
+    var p = projById(id);
+    return !!(p && projectNeedsAttention(p));
+  }
+  function projectUnreadHtml(unread) {
+    var label = esc(window.t("sess.proj_unread"));
+    return '<span class="cs-proj-unread" role="img" title="' + label + '" aria-label="' + label + '"' +
+      (unread ? '' : ' hidden') + '></span>';
+  }
+  function updateProjectUnread() {
+    if (projBar) {
+      var dot = projBar.querySelector(".cs-proj-unread");
+      if (dot) dot.hidden = !anyNeedsAttention();
+    }
+    // Update an open picker in place so a reply or a read in another tab never closes it or steals focus.
+    if (menuEl) menuEl.querySelectorAll("[data-unread-project]").forEach(function (row) {
+      var dot = row.querySelector(".cs-proj-unread");
+      if (dot) dot.hidden = !rowNeedsAttention(row.getAttribute("data-unread-project"));
+    });
+  }
+  function refreshProjects() {
+    if (!projBar) return;
+    clearTimeout(projectRefreshTimer);
+    projectRefreshTimer = setTimeout(function () { loadProjects(); }, 150);
   }
   // Nhãn project trả về HTML (icon là thẻ <svg>, không phải ký tự) nên phần CHỮ phải tự
   // escape ở đây - tên project do người dùng gõ.
@@ -151,17 +242,28 @@
   }
 
   async function loadProjects() {
+    if ((window.JavisAccount && window.JavisAccount.member())) return;
+    var requestedBrain = brain(), requestedChannel = kenhLoc, request = ++projectRequest;
+    var previousLabel = projLabelHtml();
     try {
-      var d = await (await fetch("/projects?brain=" + encodeURIComponent(brain()))).json();
+      // The counts belong to the column on screen: an assistant's history counts that assistant's chats.
+      var d = await (await fetch("/projects?brain=" + encodeURIComponent(requestedBrain) + chanQuery() +
+                                 unreadSkipQuery())).json();
+      if (request !== projectRequest || requestedBrain !== brain() || requestedChannel !== kenhLoc) return;
       projects = d.projects || [];
-    } catch (e) { projects = []; }
+      projectsChannel = requestedChannel;
+      ungroupedUnread = Number(d.ungrouped_unread) || 0;
+      autoProject = d.auto_project === true;
+    } catch (e) { return; }
     // Project đang mở vừa bị xoá (ở tab khác, hoặc brain khác) → về "Tất cả". Không có nhát
     // này thì danh sách rỗng trơn mà người dùng không hiểu vì sao.
     var cur = curProject();
     if (cur && cur !== "none" && !projById(cur)) setCurProject("");
-    renderProjBar();
+    // Most refreshes change only unread counts. Keep the selector node, its keyboard focus and the menu anchor.
+    if (previousLabel !== projLabelHtml() || (projBar && !projBar.querySelector(".cs-proj-cur"))) renderProjBar();
     renderProjChip();
     fillProjTags();
+    updateProjectUnread();
   }
 
   // 2026-11-09: each chat row carries a small folder tag with its project's name, so the owner sees which group a
@@ -186,6 +288,7 @@
     projBar.innerHTML =
       '<button class="cs-proj-cur" type="button" title="' + esc(window.t("sess.proj_pick_title")) + '">' +
         '<span class="cs-proj-name">' + projLabelHtml() + '</span>' +
+        projectUnreadHtml(anyNeedsAttention()) +
         '<span class="cs-proj-caret">' + ic("chevron-down") + '</span>' +
       '</button>' +
       (cur ? '<button class="cs-proj-x" type="button" title="' + esc(window.t("sess.proj_clear_title")) + '">' + ic("x") + '</button>' : '') +
@@ -198,8 +301,9 @@
 
   function chonProject(id) {
     setCurProject(id);
+    if (!kenhLoc) window.dispatchEvent(new Event("javis:project-picked"));
     shown = PAGE;
-    cached = null;          // bộ lọc đổi thì cache của bộ lọc cũ không dùng lại được
+    cached = null;          // the list of the filter just left; the one kept for the new filter paints at once (loadList)
     renderProjBar();
     renderProjChip();
     loadList();
@@ -209,15 +313,19 @@
     var cur = curProject();
     var rows = [
       { label: window.t("sess.proj_all"), icon: "layers", on: !cur, run: function () { chonProject(""); } },
-      { label: window.t("sess.proj_none"), icon: "circle", on: cur === "none", run: function () { chonProject("none"); } },
+      // projectId "none" puts the unread dot on this row too; no real project id is ever "none" (ids are uuid hex).
+      { label: window.t("sess.proj_none"), icon: "circle", on: cur === "none", projectId: "none",
+        unread: ungroupedNeedsAttention(), run: function () { chonProject("none"); } },
     ];
     if (projects.length) rows.push({ sep: true });
     projects.forEach(function (p) {
       rows.push({
         label: p.name,
         icon: p.icon || "folder",
-        right: String(p.session_count || 0),
+        right: p.session_count == null ? "" : String(p.session_count),   // null: this column's counts are on the way
         on: cur === p.id,
+        projectId: p.id,
+        unread: projectNeedsAttention(p),
         run: function () { chonProject(p.id); },
         pinIcon: p.pinned ? "pin" : "",
         // MỘT nút ba chấm thay cho bốn icon hiện-khi-rê-chuột (chủ repo yêu cầu 01/09). Ba
@@ -233,11 +341,31 @@
     });
     rows.push({ sep: true });
     rows.push({ label: window.t("sess.proj_new"), run: function () { newProject(); } });
+    // Issue #2045: a chat in no project goes into the project it clearly belongs to (a line with Undo), or gets one
+    // "may belong to" line. Off unless ticked here.
+    if (projects.length) {
+      rows.push({ label: window.t("sess.auto_project"), icon: autoProject ? "circle-check" : "circle", on: autoProject,
+                  run: function () { toggleAutoProject(); } });
+    }
     // 0.454.0: drag the projects into the owner's own order (reorder-dialog.js), like the brain picker.
     if (projects.length > 1 && window.JavisReorder) {
       rows.push({ label: window.t("reorder.menu_projects"), icon: "arrow-up-down", run: function () { reorderProjects(); } });
     }
     openMenu(anchor, rows);
+  }
+
+  function toggleAutoProject() {
+    var want = !autoProject, fd = new FormData();
+    fd.append("section", "chat");
+    fd.append("data", JSON.stringify({ auto_project: want }));
+    fetch("/settings", { method: "POST", body: fd, credentials: "same-origin" }).then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || d.ok === false) throw new Error("save");
+        autoProject = want;
+        if (window.JavisToast) window.JavisToast(window.t(want ? "sess.auto_project_on" : "sess.auto_project_off"));
+      }).catch(function () {
+        if (window.JavisToast) window.JavisToast(window.t("sess.auto_project_fail"), true);
+      });
   }
 
   function reorderProjects() {
@@ -260,7 +388,7 @@
       save: function (ids) {
         return R.post("/sessions/pin-order", { order: JSON.stringify(ids) }).then(function (res) {
           if (!res.ok) return (res.d && res.d.error) || window.t("reorder.save_err");
-          cached = null;
+          dropLists();
           return Promise.resolve(loadList()).then(function () { return ""; });
         });
       } });
@@ -318,7 +446,12 @@
     // Mở sẵn một hội thoại trống: bộ lọc vừa trỏ vào project mới nên tin đầu tiên rơi đúng
     // vào đó (JavisProjects.claim). Rồi mở luôn khung project kèm banner chào - một project
     // rỗng thì chưa đổi được gì cho lượt chat nào, phải nói ra chỗ để đổ hướng dẫn vào.
-    try { if (window.JavisSessions) window.JavisSessions.new(); } catch (e) {}
+    // An assistant's history opens a new chat with THAT assistant (its page makes the chat in the project, see
+    // JavisProjects.forChannel), never a plain Friday chat.
+    try {
+      if (hamTaoMoi) hamTaoMoi();
+      else if (window.JavisSessions) window.JavisSessions.new();
+    } catch (e) {}
     quenPhienProj();
     pdOnboard = true;
     openProjDrawer(r.id);
@@ -335,7 +468,9 @@
   async function delProject(p) {
     // Nói THẲNG hội thoại không mất. Người dùng gom nhóm để đỡ rối, không ai muốn một cú bấm
     // nhầm cuốn theo cả tháng trò chuyện - và cũng không có đường hoàn tác nào.
-    var n = p.session_count || 0;
+    // Every chat of the project, on every page (Friday's own and each assistant's), archived ones too: deleting the
+    // project unlinks all of them, while `session_count` counts only the column on screen.
+    var n = p.total_count != null ? Number(p.total_count) || 0 : (p.session_count || 0);
     if (!confirm(window.t("sess.proj_del_q", { ten: p.name || "" }) + "\n\n" +
                  (n ? window.t("sess.proj_del_n", { count: n })
                     : window.t("sess.proj_del_empty")))) return;
@@ -377,7 +512,10 @@
   /** Project ĐANG CÓ HIỆU LỰC cho lượt chat hiện tại. */
   async function duAnCuaLuot() {
     var sid = currentId();
-    var loc = curProject();
+    // An unsaved chat is one of Friday's own (an assistant's chat exists on the server before its first message), so
+    // the Chat page's pick is the one its first message is claimed into. The exception is the Partners page between
+    // "New conversation" and the server's answer: that chat will be born in the assistant column's pick.
+    var loc = partnersPageOnScreen() ? curProject() : mainProject();
     var locThat = (loc && loc !== "none") ? loc : "";
     // Chưa có phiên = khung chat trống. Tin sau sẽ được JavisProjects.claim() gắn vào đúng
     // project đang lọc, nên chip báo trước điều đó là đúng chứ không phải đoán.
@@ -385,7 +523,7 @@
     if (phienProj.sid === sid) return phienProj.pid;
     var pid = "", title = "", archived = false;
     try {
-      var r = await fetch("/sessions/" + encodeURIComponent(sid) + "/meta");
+      var r = await fetch((window.JavisAccount && window.JavisAccount.member()) ? sessUrl(sid) + "?limit=1" : "/sessions/" + encodeURIComponent(sid) + "/meta");
       if (r.ok) {
         var d = await r.json();
         pid = (d && d.project_id) || "";
@@ -401,6 +539,11 @@
   }
 
   function quenPhienProj() { phienProj = { sid: "", pid: "", title: "", archived: false }; }
+  // The Partners page is the page on screen and the column mounted is an assistant's (its chip host only lives there).
+  function partnersPageOnScreen() {
+    var h = document.querySelector(".proj-chip-host[data-proj-only]");
+    return !!(kenhLoc && h && h.getClientRects().length);
+  }
 
   // ── Conversation title (0.251.0) ─────────────────────────────────────────────
   // The open conversation's name, next to the collapse button on the Chat and Code pages. It
@@ -437,8 +580,13 @@
     // loadProjects() ở đây (nó gọi ngược lại hàm này - vòng lặp vô tận).
     if (pid && !p && !projects.length) {
       try {
-        var d = await (await fetch("/projects?brain=" + encodeURIComponent(brain()))).json();
-        projects = d.projects || [];
+        // Same counts as the mounted column's own load (chanQuery), so whichever answer lands last is right.
+        var requestedChannel = kenhLoc;
+        var d = await (await fetch("/projects?brain=" + encodeURIComponent(brain()) + chanQuery())).json();
+        if (!projects.length && requestedChannel === kenhLoc) {
+          projects = d.projects || [];
+          projectsChannel = requestedChannel;
+        }
         p = projById(pid);
       } catch (e) {}
     }
@@ -455,6 +603,9 @@
         '<button class="cts-btn cts-share" type="button" title="' + esc(pdT("cts.share")) + '"' +
           ' aria-label="' + esc(pdT("cts.share")) + '">' + ic("share-2") + "</button>"
       : "";
+    // A member has no file drawer or sharing (owner routes): its title bar holds the chat's name only.
+    if (window.JavisAccount && window.JavisAccount.member()) html = "";
+    var chipHtml = "";
     if (p) {
       var meta = "";
       if (p.file_count) meta += '<span class="pc-n">' + ic("file-text") + (p.file_count) + '</span>';
@@ -463,13 +614,14 @@
       // CỘNG THÊM, không gán đè. Bản 0.54.0 viết `html =` ở đây nên hễ cuộc thuộc một project
       // là nút "file & link của cuộc" bị xoá sạch - mà đó lại là trường hợp thường gặp nhất,
       // nên nút coi như không tồn tại (chủ repo báo 01/09).
-      html += '<button class="proj-chip' + (coGi ? " co-gi" : "") + '" type="button" title="' +
+      chipHtml = '<button class="proj-chip' + (coGi ? " co-gi" : "") + '" type="button" title="' +
                esc(pdT("proj.chip_title")) + '">' +
                '<span class="pc-ico">' + projIcon(p) + '</span>' +
                '<span class="pc-name">' + esc(p.name) + '</span>' +
                (meta ? '<span class="pc-meta">' + meta + '</span>' : '') +
                '<span class="pc-dot"></span>' +
              '</button>';
+      html += chipHtml;
     }
     // 2026-11-09: the chat on screen is archived. Say it in the title bar, with the way back to the list.
     var sidNay = currentId();
@@ -477,8 +629,10 @@
       html = '<button class="cs-arch-chip" type="button" title="' + esc(pdT("sess.arch_back")) + '">' + ic("archive") +
         '<span>' + esc(pdT("sess.arch_chip")) + '</span><b>' + esc(pdT("sess.arch_back")) + '</b></button>' + html;
     }
+    // 2026-11-30: the Partners page bar has its own paperclip (documents of the assistant or of this chat), so its
+    // host (`data-proj-only`) takes the project chip alone: which project this chat with the assistant is in.
     hosts.forEach(function (h) {
-      h.innerHTML = html;
+      h.innerHTML = h.hasAttribute("data-proj-only") ? chipHtml : html;
       var ab = h.querySelector(".cs-arch-chip");
       if (ab) ab.onclick = function () { luuTru({ id: sidNay }, false); };
       var b = h.querySelector(".proj-chip");
@@ -601,8 +755,10 @@
             '<button class="pd-hbtn pd-ren" type="button"></button>' +
             '<button class="pd-hbtn pd-x" type="button"></button>' +
           '</div>' +
-          '<div class="pd-scope" hidden></div>' +
+          // 2026-11-16: the tabs sit ABOVE the scope switch. "Of the assistant / only this chat" is a choice inside the
+          // Documents tab; the Learned tab belongs to the assistant alone and hides the switch.
           '<div class="pd-tabs"></div>' +
+          '<div class="pd-scope" hidden></div>' +
           '<div class="pd-body"></div>' +
         '</div>' +
       '</div>');
@@ -683,6 +839,9 @@
 
   function pdLaCuoc() { return pdCheDo === "cuoc"; }
   function pdLaAgent() { return pdCheDo === "agent"; }
+  /** 2026-11-15: a project and an assistant also list GitHub repos, which every chat of theirs gets on its own branch.
+   *  A plain chat picks its repos in the composer (github-connect.js), so its drawer has no repo part. */
+  function pdCoRepo() { return pdCheDo === "project" || pdCheDo === "agent"; }
   function pdDuLieu() { return pdLaCuoc() ? cuocTS : pdLaAgent() ? agentTS : projChiTiet; }
 
   /** Gốc URL của thứ đang mở. Ba chế độ có ba bộ route giống hệt nhau về hình dạng
@@ -727,9 +886,12 @@
     // Files, folders and links in ONE tab (owner 13/11/2026: "gom File & Link vào 1 chỗ để tiết kiệm diện tích"); each
     // row's icon tells them apart.
     var tabDocs = { k: "files", ico: "files", nhan: pdT("proj.tab_docs"),
-                    n: (p.files || []).length + (p.links || []).length };
+                    n: (p.files || []).length + (p.links || []).length + (pdCoRepo() ? (p.repos || []).length : 0) };
     // Hướng dẫn chỉ có ở project. Trợ lý đã có system prompt riêng trong trình sửa của nó,
     // bày thêm một ô hướng dẫn ở đây là hai chỗ nói cùng một việc.
+    // 2026-11-16 (owner): an assistant also has a Learned tab, what it learnt while working. Opened from the Cộng sự
+    // page it stays there on both scopes: the lessons belong to the assistant, whichever documents scope is showing.
+    if (laHocTroLy()) return [tabDocs, { k: "learned", ico: "brain", nhan: pdT("proj.tab_learned"), n: soBaiHoc() }];
     if (pdLaCuoc() || pdLaAgent()) return [tabDocs];
     // 2026-11-13: what Friday learnt about the project while working in it. Right after the instructions: both are
     // context that rides on every turn, one written by the owner and one mostly by Friday.
@@ -759,6 +921,7 @@
     pdDung();
     if (!giuCongSu) pdCongSu = null;
     pdCheDo = "cuoc";
+    resetListViews();       // a new drawer starts on page one, with no search left over
     pdOnboard = false;
     // Reset y như openProjDrawer: form tìm/tải còn mở từ lần trước là mở khung ra đã thấy
     // một ô nhập lạ, không rõ nó thuộc về cái gì.
@@ -798,6 +961,7 @@
     pdDung();
     if (!giuCongSu) pdCongSu = null;
     pdCheDo = "agent";
+    resetListViews();       // a new drawer starts on page one, with no search left over
     pdOnboard = false;
     pdFormFile = false; pdFileMode = "search";
     // Trợ lý không có tab Hướng dẫn, mà projTab có thể còn đứng ở "instr" từ lần mở project
@@ -806,6 +970,7 @@
     pdEl.classList.add("on");
     document.body.classList.add("pd-open");
     agentTS = { slug: slug, name: ten || slug, files: [], links: [], dangTai: true };
+    napHocVaVe(slug);
     veDrawer();
     await napAgentTS(slug, ten);
     veDrawer();
@@ -818,7 +983,7 @@
       var d = await (await fetch("/agents/" + encodeURIComponent(slug) + "/assets?brain=" +
                                  encodeURIComponent(brain()))).json();
       agentTS = (d && d.ok)
-        ? { slug: slug, name: d.name || co.name, files: d.files || [], links: d.links || [] }
+        ? { slug: slug, name: d.name || co.name, files: d.files || [], links: d.links || [], repos: d.repos || [] }
         : { slug: slug, name: co.name, files: [], links: [], loi: true };
     } catch (e) { agentTS = { slug: slug, name: co.name, files: [], links: [], loi: true }; }
   }
@@ -856,6 +1021,9 @@
   async function openTaiLieuCongSu(slug, ten, phamVi) {
     if (!slug) return;
     pdCongSu = { slug: slug, name: ten || slug };
+    projTab = "files";        // the button opens on the documents; a tab left over from a project must not win
+    if (!agentHoc || agentHoc.slug !== slug) agentHoc = null;
+    napHocVaVe(slug);
     var pv = phamVi || phamViDaNho();
     if (pv === "cuoc" && !currentId()) pv = "agent";   // chưa có cuộc thì chưa có chỗ gắn
     // Nạp phạm vi KIA song song để công tắc hiện đúng số ngay từ đầu.
@@ -883,7 +1051,7 @@
     if (!pdEl) return;
     var host = pdEl.querySelector(".pd-scope");
     if (!host) return;
-    if (!pdCongSu || !(pdLaAgent() || pdLaCuoc())) { host.hidden = true; host.innerHTML = ""; return; }
+    if (!pdCongSu || !(pdLaAgent() || pdLaCuoc()) || projTab === "learned") { host.hidden = true; host.innerHTML = ""; return; }
     host.hidden = false;
     var coCuoc = !!currentId();
     var nut = function (pv, ico, nhan, phu, n, tat) {
@@ -911,6 +1079,7 @@
     pdDung();
     pdCheDo = "project";
     pdCongSu = null;      // project không có công tắc phạm vi của trang Cộng sự
+    resetListViews();       // a new drawer starts on page one, with no search left over
     pdFormFile = false; pdFileMode = "search";
     pdEl.classList.add("on");
     document.body.classList.add("pd-open");
@@ -963,13 +1132,14 @@
     if (pdCongSu) pdEl.querySelector(".pd-ico").innerHTML = ic("bot");
     pdEl.querySelector(".pd-name").textContent = pdCongSu ? pdCongSu.name
       : laCuoc ? pdT("cts.title") : (p.name || "");
-    veThanhPhamVi();
     // Đổi tên chỉ có nghĩa với project. Cuộc trò chuyện đổi tên ở cột trái, trợ lý đổi tên
     // trong trình sửa của nó; bày lại ở đây là hai chỗ làm cùng một việc.
     pdEl.querySelector(".pd-ren").style.display = (laCuoc || pdLaAgent()) ? "none" : "";
     veThanhTab();
+    veThanhPhamVi();          // after the tab bar: it settles projTab, and the Learned tab hides the switch
     veNutGhimPhien();
     var body = pdEl.querySelector(".pd-body");
+    if (projTab === "learned" && laHocTroLy()) { body.innerHTML = paneHocTroLy(); wireHocTroLy(); return; }
     if (p.dangTai) { body.innerHTML = '<div class="pd-empty pg-loading">' + esc(pdT("proj.loading")) + "…</div>"; return; }
     if (p.loi) { body.innerHTML = '<div class="pd-empty">' + esc(pdT(pdK("err_load"))) + "</div>"; return; }
     body.innerHTML =
@@ -1075,36 +1245,165 @@
     }
   }
 
+  // ── Long lists in the drawer: search and pages (2026-11-19) ─────────────────
+  // Owner, 19/11/2026: "thêm phân trang giúp anh ở tài liệu và đã học nếu mà nó quá nhiều, hiển thị đẹp hơn". A project
+  // worked in for a while holds dozens of learned notes and documents, and the drawer became one long scroll. House rule
+  // for a long list (docs/dev/design-style.md, section 5): 20 rows a page, with a search box. The box shows from
+  // LIST_FIND_MIN rows up; the page buttons only when there is more than one page. Search ignores Vietnamese marks, so
+  // "su that" finds "sự thật".
+  var LIST_PAGE = 20;
+  var LIST_FIND_MIN = 10;
+  var listState = {};
+  function listView(key) { return listState[key] || (listState[key] = { page: 0, q: "", kind: "" }); }
+  function resetListViews() { listState = {}; }
+
+  /** Which rows page `page` shows out of `total`, the page pulled back into range (a removal can empty the last one). */
+  function pageSlice(total, page, size) {
+    size = size || LIST_PAGE;
+    var pages = Math.max(1, Math.ceil(total / size));
+    var p = Math.min(Math.max(0, page || 0), pages - 1);
+    return { page: p, pages: pages, from: p * size, to: Math.min(total, (p + 1) * size) };
+  }
+  function foldText(s) {
+    var v = String(s == null ? "" : s).toLowerCase();
+    try { v = v.normalize("NFD").replace(/[̀-ͯ]/g, ""); } catch (e) {}
+    return v.replace(/\u0111/g, "d");
+  }
+  /** Every word of the query appears somewhere in the row's text. */
+  function matchesQuery(q, parts) {
+    var words = foldText(q).trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return true;
+    var hay = foldText((parts || []).join(" "));
+    return words.every(function (w) { return hay.indexOf(w) >= 0; });
+  }
+
+  function pagerHtml(sl) {
+    if (sl.pages <= 1) return "";
+    return '<div class="pd-pager">' +
+      '<button class="pd-pg" type="button" data-step="-1" title="' + esc(pdT("proj.page_prev")) + '" aria-label="' +
+        esc(pdT("proj.page_prev")) + '"' + (sl.page > 0 ? "" : " disabled") + ">" + ic("chevron-left") + "</button>" +
+      '<span class="pd-pg-n">' + esc(pdT("proj.page_of", { page: sl.page + 1, pages: sl.pages })) + "</span>" +
+      '<button class="pd-pg" type="button" data-step="1" title="' + esc(pdT("proj.page_next")) + '" aria-label="' +
+        esc(pdT("proj.page_next")) + '"' + (sl.page < sl.pages - 1 ? "" : " disabled") + ">" + ic("chevron-right") + "</button>" +
+      "</div>";
+  }
+  function findShown(key, total) { return total >= LIST_FIND_MIN || !!listView(key).q; }
+  function findHtml(key, total, placeholder) {
+    return '<label class="pd-find"' + (findShown(key, total) ? "" : " hidden") + ">" + ic("search") +
+      '<input class="pd-find-in" type="search" enterkeyhint="search" value="' + esc(listView(key).q) + '" placeholder="' +
+        esc(placeholder) + '" aria-label="' + esc(placeholder) + '"></label>';
+  }
+  /** The row above a list: the search box (when the list is long) and the add button. The add button sits up here,
+   *  not under the list, so adding never means scrolling past twenty rows first. */
+  function listToolsHtml(find, add) { return '<div class="pd-ltools">' + find + add + "</div>"; }
+  /** Show or hide the search box after a redraw: an add or a removal can cross the LIST_FIND_MIN line. */
+  function syncFind(pane, key, total) {
+    var box = pane && pane.querySelector(".pd-find");
+    if (box) box.hidden = !findShown(key, total);
+  }
+  function wireListTools(pane, key, redraw) {
+    var inp = pane.querySelector(".pd-find-in");
+    if (inp) inp.oninput = function () { var v = listView(key); v.q = inp.value; v.page = 0; redraw(); };
+    pane.querySelectorAll(".pd-pg").forEach(function (b) {
+      b.onclick = function () {
+        listView(key).page += Number(b.dataset.step) || 0;
+        redraw();
+        var body = pdEl && pdEl.querySelector(".pd-body");
+        if (body) body.scrollTop = 0;
+      };
+    });
+  }
+  function noMatchHtml() { return '<div class="pd-empty">' + esc(pdT("proj.find_none")) + "</div>"; }
+
+  /** The one roomy box for writing or fixing a short text (text-edit-dialog.js). Falls back to prompt() only if the
+   *  script did not load, so editing never disappears. */
+  function editText(o) {
+    var E = window.JavisTextEdit;
+    if (E && E.open) return E.open(o);
+    var text = prompt(o.title, o.value || "");
+    if (text == null) return Promise.resolve(false);
+    return Promise.resolve(o.save(text.trim(), o.kind || "")).then(function (err) {
+      if (err) alert(err);
+      return !err;
+    });
+  }
+  function errText(prefix, r) { return pdT(prefix) + ((r && r.error) ? ": " + r.error : ""); }
+
   // ── Tab "Đã học" (2026-11-13) ────────────────────────────────────────────────
   // What Friday learnt about the project while working in it: short notes (a fact, a settled decision, a term).
   // Friday writes most of them itself (tool javis_project); here the owner reads, edits, removes and adds. A note the
   // owner writes or edits becomes theirs: listed first and never dropped to make room.
+  // 2026-11-19: 20 notes a page with a search box and a filter by kind; the text shows up to four lines and a tap opens
+  // it whole in the edit box; adding and editing use that same box instead of an inline form and prompt().
   var NOTE_KINDS = ["fact", "decision", "term"];
   // Whole dictionary keys, never a key built from a prefix: a key the source does not spell out cannot be checked
   // against vi.json and en.json.
   var NOTE_KIND_KEY = { fact: "proj.kind_fact", decision: "proj.kind_decision", term: "proj.kind_term" };
   var PROJ_NOTE_MAX = 300;
+  var ASSET_DESC_MAX = 200;   // sessions.PROJECT_ASSET_NOTE_MAX and agent_assets.DESCRIPTION_MAX
 
-  function noteRowsHtml(p) {
-    var notes = (p.notes || []).slice().sort(function (a, b) {
+  function noteKinds() {
+    return NOTE_KINDS.map(function (k) { return { value: k, label: pdT(NOTE_KIND_KEY[k]) }; });
+  }
+  function noteKindOf(n) { return NOTE_KINDS.indexOf(n.kind) >= 0 ? n.kind : "fact"; }
+  function sortedNotes(p) {
+    return ((p || {}).notes || []).slice().sort(function (a, b) {
       if ((a.source === "owner") !== (b.source === "owner")) return a.source === "owner" ? -1 : 1;
       return (b.created_at || 0) - (a.created_at || 0);
     });
+  }
+
+  /** One learned row, shared by the project notes and the assistant lessons: the text (tap to open it whole in the
+   *  edit box), a meta line, a pencil and an x. */
+  function learnedRowHtml(id, textHtml, metaHtml, editTitle, removeTitle) {
+    return '<div class="pd-nrow" data-id="' + esc(id) + '">' +
+        '<span class="pd-nbody" title="' + esc(editTitle) + '">' +
+          '<span class="pd-ntext">' + textHtml + "</span>" +
+          '<span class="pd-nmeta">' + metaHtml + "</span>" +
+        "</span>" +
+        '<button class="pd-row-act pd-nedit" type="button" title="' + esc(editTitle) + '" aria-label="' + esc(editTitle) + '">' +
+          ic("pencil") + "</button>" +
+        '<button class="pd-row-act pd-go pd-ndel" type="button" title="' + esc(removeTitle) + '" aria-label="' +
+          esc(removeTitle) + '">' + ic("x") + "</button>" +
+      "</div>";
+  }
+
+  /** The kind chips above the notes: All, then each kind with its count. Only when the notes hold two kinds or more. */
+  function noteChipsHtml(notes) {
+    var v = listView("learned");
+    var counts = {};
+    notes.forEach(function (n) { var k = noteKindOf(n); counts[k] = (counts[k] || 0) + 1; });
+    var used = NOTE_KINDS.filter(function (k) { return counts[k]; });
+    if (used.length < 2 && !v.kind) return "";
+    var chip = function (k, label, n) {
+      var on = (v.kind || "") === k;
+      return '<button class="pd-chip' + (on ? " on" : "") + (k ? " k-" + k : "") + '" type="button" data-kind="' + k +
+        '" aria-pressed="' + on + '">' + esc(label) + ' <span class="pd-chip-n">' + n + "</span></button>";
+    };
+    return '<div class="pd-chips" role="group">' + chip("", pdT("proj.kind_all"), notes.length) +
+      used.map(function (k) { return chip(k, pdT(NOTE_KIND_KEY[k]), counts[k]); }).join("") + "</div>";
+  }
+
+  function noteRowsHtml(p) {
+    var notes = sortedNotes(p);
     if (!notes.length) return '<div class="pd-empty">' + esc(pdT("proj.learned_empty")) + "</div>";
-    return notes.map(function (n) {
-      var kind = NOTE_KINDS.indexOf(n.kind) >= 0 ? n.kind : "fact";
-      return '<div class="pd-nrow" data-id="' + esc(n.id) + '">' +
-          '<span class="pd-nbody">' +
-            '<span class="pd-ntext">' + esc(n.text) + "</span>" +
-            '<span class="pd-nmeta">' + esc(pdT(NOTE_KIND_KEY[kind])) + " · " +
-              esc(pdT(n.source === "owner" ? "proj.src_owner" : "proj.src_javis")) + "</span>" +
-          "</span>" +
-          '<button class="pd-row-act pd-nedit" type="button" title="' + esc(pdT("proj.note_edit")) + '">' +
-            ic("pencil") + "</button>" +
-          '<button class="pd-row-act pd-go pd-ndel" type="button" title="' + esc(pdT("proj.note_remove")) + '">' +
-            ic("x") + "</button>" +
-        "</div>";
-    }).join("");
+    var v = listView("learned");
+    if (v.kind && !notes.some(function (n) { return noteKindOf(n) === v.kind; })) v.kind = "";
+    var shown = notes.filter(function (n) {
+      return (!v.kind || noteKindOf(n) === v.kind) && matchesQuery(v.q, [n.text]);
+    });
+    var sl = pageSlice(shown.length, v.page);
+    v.page = sl.page;
+    return noteChipsHtml(notes) +
+      (shown.length ? shown.slice(sl.from, sl.to).map(function (n) {
+        var kind = noteKindOf(n);
+        return learnedRowHtml(n.id, esc(n.text),
+          '<span class="pd-ntag k-' + kind + '">' + esc(pdT(NOTE_KIND_KEY[kind])) + "</span>" +
+          '<span class="pd-nsrc' + (n.source === "owner" ? " own" : "") + '">' +
+            esc(pdT(n.source === "owner" ? "proj.src_owner" : "proj.src_javis")) + "</span>",
+          pdT("proj.note_edit"), pdT("proj.note_remove"));
+      }).join("") : noMatchHtml()) +
+      pagerHtml(sl);
   }
 
   function paneLearned(p) {
@@ -1114,18 +1413,10 @@
       '<div class="pd-learn-head"><span class="pd-hint">' + esc(pdT("proj.learned_hint")) + "</span>" +
         (info ? info.btn(pdT("info.more")) : "") + "</div>" +
       (info ? info.body(explain) : '<div class="pd-note">' + ic("info") + "<span>" + explain + "</span></div>") +
+      listToolsHtml(findHtml("learned", (p.notes || []).length, pdT("proj.find_notes")),
+        '<button class="pd-add pd-nadd" type="button">' + ic("plus") + " " + esc(pdT("proj.note_add")) + "</button>") +
       '<div class="pd-list">' + noteRowsHtml(p) + "</div>" +
-      '<div class="pd-form pd-nform">' +
-        '<textarea class="pd-in pd-nin" rows="2" maxlength="' + PROJ_NOTE_MAX + '" placeholder="' +
-          esc(pdT("proj.note_ph")) + '"></textarea>' +
-        '<div class="pd-frow">' +
-          '<select class="pd-in pd-nkind">' + NOTE_KINDS.map(function (k) {
-            return '<option value="' + k + '">' + esc(pdT(NOTE_KIND_KEY[k])) + "</option>";
-          }).join("") + "</select>" +
-          '<button class="pd-ok pd-nadd" type="button">' + esc(pdT("proj.add")) + "</button>" +
-        "</div>" +
-        '<div class="pd-fmsg pd-nmsg" role="status" hidden></div>' +
-      "</div>" +
+      '<div class="pd-fmsg pd-nmsg" role="status" hidden></div>' +
       "</div>";
   }
 
@@ -1137,15 +1428,31 @@
     box.textContent = text || "";
   }
 
-  /** Reload the project and redraw only the note list and the tab counts: the box being typed in stays as it is. */
-  async function reloadNotes() {
-    await napProjChiTiet((projChiTiet || {}).id || "");
+  /** Redraw only the list, its tools and the tab counts, from what is already loaded: the search box keeps its focus. */
+  function redrawLearned() {
     var pane = pdEl && pdEl.querySelector('[data-pane="learned"]');
     var box = pane && pane.querySelector(".pd-list");
-    if (!box || !projChiTiet) { veDrawer(); return; }
-    box.innerHTML = noteRowsHtml(projChiTiet);
-    wireNoteRows(pane);
+    if (!box) { veDrawer(); return; }
+    if (laHocTroLy()) {
+      var h = hocHienTai();
+      if (!h || h.loi) { veDrawer(); return; }
+      box.innerHTML = hocRowsHtml(h);
+      syncFind(pane, "learned", h.lessons.length);
+      wireHocRows(pane);
+    } else {
+      if (!projChiTiet) { veDrawer(); return; }
+      box.innerHTML = noteRowsHtml(projChiTiet);
+      syncFind(pane, "learned", (projChiTiet.notes || []).length);
+      wireNoteRows(pane);
+    }
+    wireListTools(box, "learned", redrawLearned);
     veSoTab();
+  }
+
+  /** Reload the project, then redraw the list. */
+  async function reloadNotes() {
+    await napProjChiTiet((projChiTiet || {}).id || "");
+    redrawLearned();
   }
 
   function wireNoteRows(pane) {
@@ -1153,8 +1460,12 @@
     pane.querySelectorAll(".pd-nrow").forEach(function (row) {
       var n = notes.filter(function (x) { return x.id === row.dataset.id; })[0];
       if (!n) return;
+      row.querySelector(".pd-nbody").onclick = function () { editNote(n); };
       row.querySelector(".pd-nedit").onclick = function () { editNote(n); };
       row.querySelector(".pd-ndel").onclick = function () { removeNote(n); };
+    });
+    pane.querySelectorAll(".pd-chip").forEach(function (b) {
+      b.onclick = function () { var v = listView("learned"); v.kind = b.dataset.kind || ""; v.page = 0; redrawLearned(); };
     });
   }
 
@@ -1162,12 +1473,8 @@
     var pane = pdEl.querySelector('[data-pane="learned"]');
     if (!pane) return;
     wireNoteRows(pane);
-    var box = pane.querySelector(".pd-nin");
+    wireListTools(pane, "learned", redrawLearned);
     pane.querySelector(".pd-nadd").onclick = function () { addNote(); };
-    // Enter saves, Shift+Enter breaks the line; a note is one short line, so Enter as "save" is the expected key.
-    box.onkeydown = function (e) {
-      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); addNote(); }
-    };
   }
 
   function noteUrl(suffix) {
@@ -1175,23 +1482,36 @@
   }
 
   async function addNote() {
-    var pane = pdEl && pdEl.querySelector('[data-pane="learned"]');
-    var box = pane && pane.querySelector(".pd-nin");
-    var text = box ? box.value.trim() : "";
-    if (!text) { if (box) box.focus(); return; }
-    var r = await post(noteUrl(""), { text: text, kind: pane.querySelector(".pd-nkind").value });
-    if (!r || !r.ok) { noteMsg(pdT("proj.err_note") + ((r && r.error) ? ": " + r.error : "")); return; }
-    box.value = "";
+    var v = listView("learned");
+    var saved = await editText({
+      title: pdT("proj.note_add"), value: "", max: PROJ_NOTE_MAX, placeholder: pdT("proj.note_ph"),
+      kinds: noteKinds(), kind: v.kind || "fact", kindLabel: pdT("proj.note_kind"), saveLabel: pdT("proj.add"),
+      save: async function (text, kind) {
+        var r = await post(noteUrl(""), { text: text, kind: kind || "fact" });
+        return r && r.ok ? "" : errText("proj.err_note", r);
+      },
+    });
+    if (!saved) return;
+    // The new note is the owner's, so it sits at the top of the list: show page one, with no search hiding it.
+    v.page = 0; v.q = "";
+    var inp = pdEl && pdEl.querySelector('[data-pane="learned"] .pd-find-in');
+    if (inp) inp.value = "";
     noteMsg("");
     await reloadNotes();
-    box.focus();
   }
 
   async function editNote(n) {
-    var text = prompt(pdT("proj.note_edit_q"), n.text || "");
-    if (text == null || !text.trim() || text.trim() === n.text) return;
-    var r = await post(noteUrl("/" + encodeURIComponent(n.id) + "/update"), { text: text.trim() });
-    if (!r || !r.ok) { noteMsg(pdT("proj.err_note") + ((r && r.error) ? ": " + r.error : "")); return; }
+    var saved = await editText({
+      title: pdT("proj.note_edit"), value: n.text || "", max: PROJ_NOTE_MAX, placeholder: pdT("proj.note_ph"),
+      kinds: noteKinds(), kind: noteKindOf(n), kindLabel: pdT("proj.note_kind"),
+      save: async function (text, kind) {
+        var fields = { text: text };
+        if (kind && kind !== noteKindOf(n)) fields.kind = kind;
+        var r = await post(noteUrl("/" + encodeURIComponent(n.id) + "/update"), fields);
+        return r && r.ok ? "" : errText("proj.err_note", r);
+      },
+    });
+    if (!saved) return;
     noteMsg("");
     await reloadNotes();
   }
@@ -1202,19 +1522,169 @@
     await reloadNotes();
   }
 
+  // ── Tab "Đã học" of an ASSISTANT (2026-11-16) ─────────────────────────────────
+  // Owner, 16/11/2026: bring the project's self-learning into the Cộng sự page. An assistant already learns lessons on
+  // its own (JAVIS_LESSON); this tab shows the ones it uses and lets the owner edit, remove and add, like the project
+  // tab above. The server reads the same store the prompt reads (server/agent_learned.py), so the list is what the
+  // assistant really uses. No scopes to pick and no promote button: that is what the owner removed in 0.190.0.
+  // 2026-11-19: same pages, search and edit box as the project tab.
+  var agentHoc = null;       // {slug, lessons, loi} of the assistant whose Learned tab is showing
+  var hocDangNap = null;     // {slug, p}: one load per assistant at a time
+  var AGENT_LESSON_MAX = 300;
+  // "customers" (2026-11-30): taught from the inbox, used only when the assistant answers customers.
+  var HOC_WHERE_KEY = { all: "ags.where_all", dm: "ags.where_dm", team: "ags.where_team", customers: "ags.where_customers" };
+  var HOC_SRC_KEY = { owner: "ags.src_owner", learnt: "ags.src_learnt", legacy: "ags.src_legacy" };
+
+  /** The drawer is about an assistant: its own drawer, or a chat of it opened from the Cộng sự page. */
+  function laHocTroLy() { return pdLaAgent() || (pdLaCuoc() && !!pdCongSu); }
+  function slugHoc() { return pdLaAgent() ? ((agentTS || {}).slug || "") : pdCongSu ? pdCongSu.slug : ""; }
+  function hocHienTai() { return agentHoc && agentHoc.slug === slugHoc() ? agentHoc : null; }
+  function soBaiHoc() { var h = hocHienTai(); return h && !h.loi ? h.lessons.length : 0; }
+
+  function napHoc(slug) {
+    if (hocDangNap && hocDangNap.slug === slug) return hocDangNap.p;
+    var p = (async function () {
+      var out;
+      try {
+        var d = await (await fetch("/agents/" + encodeURIComponent(slug) + "/learned?brain=" +
+                                   encodeURIComponent(brain()))).json();
+        out = (d && d.ok) ? { slug: slug, lessons: d.lessons || [], memory: d.memory || null }
+                          : { slug: slug, lessons: [], loi: true };
+      } catch (e) { out = { slug: slug, lessons: [], loi: true }; }
+      agentHoc = out;
+      if (hocDangNap && hocDangNap.p === p) hocDangNap = null;
+    })();
+    hocDangNap = { slug: slug, p: p };
+    return p;
+  }
+
+  /** Load the lessons in the background; then the tab count, and the list when the tab is open, follow. */
+  function napHocVaVe(slug) {
+    if (!slug) return;
+    napHoc(slug).then(function () {
+      if (!pdEl || slugHoc() !== slug || !laHocTroLy()) return;
+      if (projTab === "learned") veDrawer(); else veSoTab();
+    });
+  }
+
+  function hocRowsHtml(h) {
+    if (!h.lessons.length) return '<div class="pd-empty">' + esc(pdT("ags.learned_empty")) + "</div>";
+    var v = listView("learned");
+    var shown = h.lessons.filter(function (n) { return matchesQuery(v.q, [n.text]); });
+    var sl = pageSlice(shown.length, v.page);
+    v.page = sl.page;
+    if (!shown.length) return noMatchHtml();
+    return shown.slice(sl.from, sl.to).map(function (n) {
+      var meta = '<span class="pd-nsrc' + (n.source === "owner" ? " own" : "") + '">' +
+        esc(pdT(HOC_SRC_KEY[n.source] || "ags.src_learnt")) + "</span>" +
+        (n.source === "legacy" ? "" : '<span class="pd-nsrc">' + esc(pdT(HOC_WHERE_KEY[n.where] || "ags.where_all")) + "</span>");
+      return learnedRowHtml(n.id, esc(n.text), meta, pdT("ags.lesson_edit"), pdT("ags.lesson_remove"));
+    }).join("") + pagerHtml(sl);
+  }
+
+  function paneHocTroLy() {
+    var h = hocHienTai();
+    if (!h) return '<div class="pd-empty pg-loading">' + esc(pdT("proj.loading")) + "…</div>";
+    if (h.loi) return '<div class="pd-empty">' + esc(pdT("ags.err_learned")) + "</div>";
+    var info = window.JavisInfo;
+    var explain = esc(pdT("ags.learned_info"));
+    return '<div class="pd-pane" data-pane="learned">' +
+      '<div class="pd-learn-head"><span class="pd-hint">' + esc(pdT("ags.learned_hint")) + "</span>" +
+        (info ? info.btn(pdT("info.more")) : "") + "</div>" +
+      (info ? info.body(explain) : '<div class="pd-note">' + ic("info") + "<span>" + explain + "</span></div>") +
+      (window.JavisMemStrip ? window.JavisMemStrip(h.memory) : "") +
+      listToolsHtml(findHtml("learned", h.lessons.length, pdT("proj.find_notes")),
+        '<button class="pd-add pd-nadd" type="button">' + ic("plus") + " " + esc(pdT("ags.lesson_add")) + "</button>") +
+      '<div class="pd-list">' + hocRowsHtml(h) + "</div>" +
+      '<div class="pd-fmsg pd-nmsg" role="status" hidden></div>' +
+      "</div>";
+  }
+
+  function wireHocRows(pane) {
+    var h = hocHienTai();
+    if (!h) return;
+    pane.querySelectorAll(".pd-nrow").forEach(function (row) {
+      var n = h.lessons.filter(function (x) { return x.id === row.dataset.id; })[0];
+      if (!n) return;
+      row.querySelector(".pd-nbody").onclick = function () { suaBaiHoc(n); };
+      row.querySelector(".pd-nedit").onclick = function () { suaBaiHoc(n); };
+      row.querySelector(".pd-ndel").onclick = function () { xoaBaiHoc(n); };
+    });
+  }
+
+  function wireHocTroLy() {
+    var pane = pdEl.querySelector('[data-pane="learned"]');
+    if (!pane) return;
+    wireHocRows(pane);
+    wireListTools(pane, "learned", redrawLearned);
+    pane.querySelector(".pd-nadd").onclick = function () { themBaiHoc(); };
+  }
+
+  function hocUrl(suffix) { return "/agents/" + encodeURIComponent(slugHoc()) + "/learned" + (suffix || ""); }
+  function hocLoi(r) { noteMsg(errText("ags.err_lesson", r)); }
+
+  /** Reload, then redraw only the list and the tab count. */
+  async function napLaiHoc() {
+    await napHoc(slugHoc());
+    redrawLearned();
+  }
+
+  async function themBaiHoc() {
+    var saved = await editText({
+      title: pdT("ags.lesson_add"), value: "", max: AGENT_LESSON_MAX, placeholder: pdT("ags.lesson_ph"),
+      saveLabel: pdT("proj.add"),
+      save: async function (text) {
+        var r = await post(hocUrl(""), { text: text, brain: brain() });
+        return r && r.ok ? "" : errText("ags.err_lesson", r);
+      },
+    });
+    if (!saved) return;
+    var v = listView("learned");
+    v.page = 0; v.q = "";
+    var inp = pdEl && pdEl.querySelector('[data-pane="learned"] .pd-find-in');
+    if (inp) inp.value = "";
+    noteMsg("");
+    await napLaiHoc();
+  }
+
+  async function suaBaiHoc(n) {
+    var saved = await editText({
+      title: pdT("ags.lesson_edit"), value: n.text || "", max: AGENT_LESSON_MAX, placeholder: pdT("ags.lesson_ph"),
+      save: async function (text) {
+        var r = await post(hocUrl("/" + encodeURIComponent(n.id) + "/update"), { text: text, brain: brain() });
+        return r && r.ok ? "" : errText("ags.err_lesson", r);
+      },
+    });
+    if (!saved) return;
+    noteMsg("");
+    await napLaiHoc();
+  }
+
+  async function xoaBaiHoc(n) {
+    if (!confirm(pdT("ags.confirm_remove_lesson"))) return;
+    var r = await post(hocUrl("/" + encodeURIComponent(n.id) + "/delete"), { brain: brain() });
+    if (!r || !r.ok) { hocLoi(r); return; }
+    await napLaiHoc();
+  }
+
   /** One line saying what an attached file or link holds. Friday writes it when it attaches or reads the document;
-   *  the owner can write or fix it here. Empty removes it. A project and an assistant keep one; a plain chat does not. */
+   *  the owner can write or fix it here, in the same edit box as a note. Empty removes it. A project and an assistant
+   *  keep one; a plain chat does not. */
   async function editAssetDescription(m, isFile) {
-    var text = prompt(pdT("proj.desc_q"), m.description || "");
-    if (text == null || text.trim() === (m.description || "")) return;
-    // pdApi() + "/describe": /projects/<id>/describe or /agents/<slug>/assets/describe (pdPost adds the brain).
-    var r = await pdPost("/describe", { kind: isFile ? "file" : "link", ref: isFile ? m.path : m.url,
-                                       description: text.trim() });
-    if (!r || !r.ok) { alert(pdT("proj.err_desc") + ((r && r.error) ? ": " + r.error : "")); return; }
+    var saved = await editText({
+      title: pdT("proj.desc_edit"), value: m.description || "", max: ASSET_DESC_MAX, placeholder: pdT("proj.desc_ph"),
+      hint: m.label || m.name || m.url || m.path || "", allowEmpty: true,
+      save: async function (text) {
+        // pdApi() + "/describe": /projects/<id>/describe or /agents/<slug>/assets/describe (pdPost adds the brain).
+        var r = await pdPost("/describe", { kind: isFile ? "file" : "link", ref: isFile ? m.path : m.url,
+                                           description: text });
+        return r && r.ok ? "" : errText("proj.err_desc", r);
+      },
+    });
+    if (!saved) return;
     await napLaiChiTiet();
     veLaiDanhSach();
   }
-
 
   // ── Tab File ─────────────────────────────────────────────────────────────────
   // Trả về TÊN icon, không phải chuỗi <svg>: chỗ gọi lo dữ liệu, chỗ vẽ mới gọi ic().
@@ -1373,23 +1843,123 @@
                        sub: l.vai === "user" ? pdT("cts.from_you") : pdT("cts.from_javis"),
                        sao: l.url, saoTitle: pdT("common.copy_link") });
     };
-    if (!fs.length && !ls.length) return '<div class="pd-empty">' + esc(pdT(pdK("files_empty"))) + "</div>";
-    var hang = fs.filter(tay).map(function (f) { return { pinned: !!f.pinned, html: veFile(f) }; })
-      .concat(ls.filter(tay).map(function (l) { return { pinned: !!l.pinned, html: veLink(l) }; }));
+    var v = listView("files");
+    var repoHtml = dsRepoHtml(p);
+    if (!fs.length && !ls.length) return repoHtml || '<div class="pd-empty">' + esc(pdT(pdK("files_empty"))) + "</div>";
+    // Every row in display order, each with the group it sits in. The search and the page cut this ONE list, and a
+    // group's title is drawn again at the top of a page that starts inside it, so page two still says what it shows.
+    var fileWords = function (f) { return [f.label, f.name, f.path, f.brain_path, f.description]; };
+    var linkWords = function (l) { return [l.label, l.url, l.description]; };
+    var hang = fs.filter(tay).map(function (f) {
+      return { id: f.id, pinned: !!f.pinned, words: fileWords(f), html: function () { return veFile(f); } };
+    }).concat(ls.filter(tay).map(function (l) {
+      return { id: l.id, pinned: !!l.pinned, words: linkWords(l), html: function () { return veLink(l); } };
+    }));
     var ghim = hang.filter(function (h) { return h.pinned; });
     var thuong = hang.filter(function (h) { return !h.pinned; });
-    var html = function (h) { return h.html; };
-    var ds = "";
-    if (ghim.length) ds += nhomHtml(pdT("proj.pinned_group")) + ghim.map(html).join("");
-    if (thuong.length) ds += (ghim.length || laCuoc
-      ? nhomHtml(pdT(laCuoc ? "cts.added_group" : "proj.other_group")) : "") + thuong.map(html).join("");
-    var tuDong = fs.filter(function (f) { return !tay(f); }).map(veTuDongFile)
-      .concat(ls.filter(function (l) { return !tay(l); }).map(veTuDongLink));
-    if (tuDong.length) ds += nhomHtml(pdT("cts.auto_group")) + tuDong.join("");
-    return ds;
+    var nhomThuong = ghim.length || laCuoc ? pdT(laCuoc ? "cts.added_group" : "proj.other_group") : "";
+    var all = ghim.map(function (h) { h.group = pdT("proj.pinned_group"); return h; })
+      .concat(thuong.map(function (h) { h.group = nhomThuong; return h; }))
+      .concat(fs.filter(function (f) { return !tay(f); }).map(function (f) {
+        return { group: pdT("cts.auto_group"), words: fileWords(f), html: function () { return veTuDongFile(f); } };
+      }))
+      .concat(ls.filter(function (l) { return !tay(l); }).map(function (l) {
+        return { group: pdT("cts.auto_group"), words: linkWords(l), html: function () { return veTuDongLink(l); } };
+      }));
+    var shown = all.filter(function (h) { return matchesQuery(v.q, h.words); });
+    fileOrder = shown.map(function (h) { return h.id || ""; });
+    var sl = pageSlice(shown.length, v.page);
+    v.page = sl.page;
+    if (!shown.length) return repoHtml || noMatchHtml();
+    var ds = "", nhom = null;
+    shown.slice(sl.from, sl.to).forEach(function (h) {
+      if (h.group !== nhom) { nhom = h.group; if (nhom) ds += nhomHtml(nhom); }
+      ds += h.html();
+    });
+    return (sl.page === 0 ? repoHtml : "") + ds + pagerHtml(sl);
+  }
+
+  /** Ids of the document rows the search lets through, in display order: nhayHang turns to the page of a row. */
+  var fileOrder = [];
+  function fileCount(p) {
+    p = p || {};
+    return (p.files || []).length + (p.links || []).length;
   }
 
   function nhomHtml(nhan) { return '<div class="pd-group">' + esc(nhan) + "</div>"; }
+
+  // ── GitHub repos of a project or an assistant (2026-11-15) ───────────────────
+  // Owner: "ở chức năng project cũng có khả năng thêm repo để dễ dàng tạo các dự án code, hoặc cả trong tài liệu của
+  // agent". The list sits on top of the documents; each chat of the project (or with the assistant) gets every repo
+  // on its next turn, on the chat's own branch (server: github_repos.seed_session). The picker is the Team chat's one
+  // (team-github.js), saving to `<pdApi()>/repos` instead of a chat.
+  function repoLogo() {
+    var G = window.JavisGithubRepos;
+    return G && G.logo ? G.logo : ic("git-branch");
+  }
+  function repoNames(p) { return ((p || {}).repos || []).map(function (r) { return r.full_name; }).filter(Boolean); }
+
+  function dsRepoHtml(p) {
+    // The documents search also filters the repos, so a query never leaves an unrelated repo on top.
+    var q = listView("files").q;
+    var names = (pdCoRepo() ? repoNames(p) : []).filter(function (n) { return matchesQuery(q, [n]); });
+    if (!names.length) return "";
+    return nhomHtml(pdT("proj.repos_group")) + names.map(function (n) {
+      var parts = String(n).split("/");
+      return '<div class="pd-row pd-repo-row" data-kind="repo" data-repo="' + esc(n) + '">' +
+        '<span class="pd-row-ico">' + repoLogo() + "</span>" +
+        '<span class="pd-row-body"><span class="pd-row-name">' + esc(parts[1] || n) + "</span>" +
+          '<span class="pd-row-sub">' + esc(parts[0]) + "</span></span>" +
+        '<button class="pd-row-act pd-go pd-repo-x" type="button" title="' + esc(pdT(pdK("repo_remove"))) + '">' +
+          ic("x") + "</button></div>";
+    }).join("");
+  }
+
+  /** Save the repo list of the project or assistant on screen. Returns the server's answer. */
+  async function luuRepos(names) {
+    var r = await pdPost("/repos", { repos: (names || []).join(",") });
+    // post() answers {error} on a network failure and a 404 has no `ok`: both are failures for the picker, which
+    // only treats `ok === false` as one.
+    if (!r || !r.ok) return { ok: false, error: (r && r.error) || "" };
+    var p = pdDuLieu();
+    if (p) p.repos = r.repos || [];
+    return r;
+  }
+
+  function noiRepo(pane) {
+    pane.querySelectorAll(".pd-repo-x").forEach(function (b) {
+      b.onclick = async function () {
+        var row = b.closest(".pd-repo-row"), n = row && row.dataset.repo;
+        if (!n) return;
+        b.disabled = true;
+        var r = await luuRepos(repoNames(pdDuLieu()).filter(function (x) { return x !== n; }));
+        if (!r || !r.ok) { b.disabled = false; alert(pdT("proj.err_repo") + ((r && r.error) ? ": " + r.error : "")); return; }
+        // The picker, when open, keeps its own ticks: redraw it so the repo just removed is unticked there too.
+        veDrawer();
+      };
+    });
+  }
+
+  async function moRepoPicker(pane) {
+    var box = pane.querySelector(".pd-repo-box");
+    if (!box) return;
+    // team-github.js rides in the lazy "teams" group (nap-cham.js): the chat page may not have it yet.
+    if (!window.JavisTeamGithub && window.JavisNapCham) {
+      box.innerHTML = '<div class="pd-empty pg-loading">' + esc(pdT("proj.loading")) + "…</div>";
+      try { await window.JavisNapCham.cho("teams"); } catch (e) {}
+    }
+    if (!box.isConnected) return;
+    if (!window.JavisTeamGithub) { box.innerHTML = '<div class="pd-empty">' + esc(pdT("proj.err_repo")) + "</div>"; return; }
+    window.JavisTeamGithub.panel(box, {
+      brain: brain,
+      current: function () { return repoNames(pdDuLieu()); },
+      save: luuRepos,
+      // Only the list above and the tab count: redrawing the whole drawer would rebuild the picker under the finger.
+      changed: function () { veLaiDanhSach(); },
+      close: function () { pdFormFile = false; veDrawer(); },
+      connections: function () { try { window.Alpine.store("nav").go("mcp"); } catch (e) { location.hash = "#p=mcp"; } },
+    });
+  }
 
   /** Có hàng nào GHIM được không (tức là có nút ghim để mà giải thích)? Chế độ cuộc lúc chưa
    *  gắn gì thì chưa có, và bày sẵn chú thích ghim ở đó là hai đoạn chữ nhỏ chồng nhau ngay
@@ -1404,9 +1974,10 @@
     // form tìm kiếm dựng lại từ đầu: mất chữ đã gõ, mất kết quả, muốn thêm file thứ hai phải
     // gõ lại từ đầu - đúng lỗi chủ repo báo 01/09.
     return '<div class="pd-pane" data-pane="files">' +
-      '<div class="pd-list">' + dsFileHtml(p) + "</div>" +
-      '<button class="pd-add" type="button">' + ic("plus") + " " + esc(pdT("proj.add_doc")) + "</button>" +
+      listToolsHtml(findHtml("files", fileCount(p), pdT("proj.find_docs")),
+        '<button class="pd-add" type="button">' + ic("plus") + " " + esc(pdT("proj.add_doc")) + "</button>") +
       (pdFormFile ? formFile() : "") +
+      '<div class="pd-list">' + dsFileHtml(p) + "</div>" +
       (coGhimDuoc(p)
         ? '<div class="pd-note">' + ic("info") + "<span>" + esc(pdT(pdK("pin_note"))) + "</span></div>"
         : "") +
@@ -1422,7 +1993,9 @@
     var box = pane && pane.querySelector(".pd-list");
     if (!box) { veDrawer(); return; }
     box.innerHTML = dsFileHtml(p);
+    syncFind(pane, "files", fileCount(p));
     noiHang(pane);
+    wireListTools(box, "files", veLaiDanhSach);
     veSoTab();
   }
 
@@ -1440,7 +2013,9 @@
   /** Gắn hành vi cho từng hàng trong danh sách. Dùng chung cho lần vẽ đầu và mọi lần vẽ lại. */
   function noiHang(pane) {
     var p = pdDuLieu() || {};
+    noiRepo(pane);
     pane.querySelectorAll(".pd-row").forEach(function (row) {
+      if (row.dataset.kind === "repo") return;       // wired by noiRepo
       var laFile = row.dataset.kind !== "link";
       // Nút chép nối TRƯỚC nhánh rẽ bên dưới: hàng tự dò cũng có nút này, mà nhánh đó thoát
       // sớm nên nối sau là hàng tự dò có nút bấm không ăn.
@@ -1471,15 +2046,22 @@
 
   function formFile() {
     return '<div class="pd-form">' +
-      '<div class="pd-modes">' +
+      '<div class="pd-modes' + (pdCoRepo() ? " four" : "") + '">' +
         '<button class="pd-mode' + (pdFileMode === "search" ? " on" : "") + '" data-mode="search" type="button">' +
           ic("search") + " " + esc(pdT("proj.mode_search")) + "</button>" +
         '<button class="pd-mode' + (pdFileMode === "upload" ? " on" : "") + '" data-mode="upload" type="button">' +
           ic("upload-cloud") + " " + esc(pdT("proj.mode_upload")) + "</button>" +
         '<button class="pd-mode' + (pdFileMode === "link" ? " on" : "") + '" data-mode="link" type="button">' +
           ic("link") + " " + esc(pdT("proj.mode_link")) + "</button>" +
+        (pdCoRepo()
+          ? '<button class="pd-mode' + (pdFileMode === "repo" ? " on" : "") + '" data-mode="repo" type="button">' +
+              repoLogo() + " " + esc(pdT("proj.mode_repo")) + "</button>"
+          : "") +
       "</div>" +
-      (pdFileMode === "search"
+      (pdFileMode === "repo" && pdCoRepo()
+        ? '<div class="pd-repo-box"></div>' +
+          '<div class="pd-note pd-up-note">' + ic("info") + "<span>" + esc(pdT(pdK("repo_note"))) + "</span></div>"
+        : pdFileMode === "search"
         ? '<input class="pd-in pd-fsearch" placeholder="' + esc(pdT("proj.search_ph")) + '">' +
           '<div class="pd-results"><div class="pd-empty">' + esc(pdT("proj.search_hint")) + "</div></div>"
         : pdFileMode === "link"
@@ -1502,9 +2084,11 @@
     if (!pane) return;
     pane.querySelector(".pd-add").onclick = function () { pdFormFile = !pdFormFile; veDrawer(); };
     noiHang(pane);
+    wireListTools(pane, "files", veLaiDanhSach);
     pane.querySelectorAll(".pd-mode").forEach(function (b) {
       b.onclick = function () { pdFileMode = b.dataset.mode; veDrawer(); };
     });
+    if (pdFormFile && pdFileMode === "repo" && pdCoRepo()) moRepoPicker(pane);
     noiFormLink(pane);
     var o = pane.querySelector(".pd-fsearch");
     if (o) {
@@ -1715,6 +2299,21 @@
 
   function nhayHang(id) {
     var row = pdEl && pdEl.querySelector('[data-pane="files"] .pd-row[data-id="' + id + '"]');
+    if (!row && id) {
+      // The row sits on another page, or the search hides it: clear the search, turn to its page, then light it up.
+      var v = listView("files");
+      if (fileOrder.indexOf(id) < 0 && v.q) {
+        v.q = "";
+        var inp = pdEl.querySelector('[data-pane="files"] .pd-find-in');
+        if (inp) inp.value = "";
+        veLaiDanhSach();
+      }
+      var at = fileOrder.indexOf(id);
+      if (at < 0) return;
+      v.page = Math.floor(at / LIST_PAGE);
+      veLaiDanhSach();
+      row = pdEl.querySelector('[data-pane="files"] .pd-row[data-id="' + id + '"]');
+    }
     if (!row) return;
     row.classList.remove("nhay");
     void row.offsetWidth;          // khởi động lại animation khi bấm lần nữa
@@ -1787,7 +2386,8 @@
       if (r.sep) { menuEl.appendChild(el('<div class="cs-menu-sep"></div>')); return; }
       // r.icon là TÊN icon Lucide, đi qua iconHtml (thẻ <svg>); r.label là chữ nên phải escape.
       var iHtml = r.icon ? iconHtml(r.icon) : "";
-      var row = el('<div class="cs-menu-row' + (r.on ? " on" : "") + '">' +
+      var row = el('<div class="cs-menu-row' + (r.on ? " on" : "") + '"' +
+        (r.projectId ? ' data-unread-project="' + esc(r.projectId) + '"' : '') + '>' +
         '<button class="cs-menu-main" type="button">' +
         (iHtml ? '<span class="cs-menu-ico">' + iHtml + '</span>' : '') +
         '<span class="cs-menu-lbl' + (r.wrap ? " nhieu-dong" : "") + '">' + esc(r.label) + '</span>' +
@@ -1795,6 +2395,7 @@
         // chuột). Ghim mà chỉ thấy được lúc rê chuột thì nhìn danh sách không biết vì sao
         // thứ tự lại như vậy.
         (r.pinIcon ? '<span class="cs-menu-pin">' + ic(r.pinIcon) + '</span>' : '') +
+        (r.projectId ? projectUnreadHtml(r.unread) : '') +
         (r.right ? '<span class="cs-menu-right">' + esc(r.right) + '</span>' : '') + '</button>' +
         '<span class="cs-menu-acts"></span></div>');
       row.querySelector(".cs-menu-main").onclick = function () { closeMenu(); r.run(); };
@@ -1875,32 +2476,66 @@
   // Kết quả /sessions gần nhất. Prefetch lúc app load để bấm Lịch sử là danh sách hiện
   // NGAY từ cache (fetch mới vẫn chạy nền đè lên sau) - trước đây mở panel mới bắt đầu
   // debounce 150ms + fetch nên user thấy "Đang tải…" delay rõ.
-  var cached = null;   // {brain, items}
+  var cached = null;   // {brain, project, kenh, arch, items, archCount}
+  // 2026-12-14: one kept list per history (brain + channel + project + archived view), not only the last one. Going
+  // back to an assistant opened a moment ago paints its chats at once instead of "Loading…"; the fresh answer still
+  // replaces them. Any change to a chat (pin, move, rename, archive, delete) forgets them all (dropLists).
+  var kept = new Map(), KEEP_MAX = 24;
+  function listKey(b, kenh, p, arch) { return [b, kenh, p, arch ? 1 : 0].join("\u0001"); }
+  function viewKey() { return listKey(brain(), kenhLoc, listProject(), archView); }
+  function keptList() { return kept.get(viewKey()) || null; }
+  var drawnKey = "";      // the history whose rows are in the list right now ("" = none, or search results)
+  function keepList(c) {
+    var k = listKey(c.brain, c.kenh, c.project, c.arch);
+    kept.delete(k);          // newest last: the oldest history is the one dropped
+    kept.set(k, c);
+    while (kept.size > KEEP_MAX) kept.delete(kept.keys().next().value);
+  }
+  function dropLists() { cached = null; kept.clear(); }
+  // The answer belongs to the history on screen. An answer that comes back after the owner moved to another assistant
+  // (or project, or brain) must not be drawn into that one's column.
+  function onScreen(c) {
+    return !!c && c.brain === brain() && c.kenh === kenhLoc && c.project === listProject() && c.arch === archView;
+  }
   // 2026-11-09: the column shows the archived chats instead of the list (the "Archived" row at its bottom), and how many
   // there are (every /sessions answer carries `archived_count`).
   var archView = false, archCount = 0;
 
   async function fetchList() {
-    var b = brain(), p = kenhLoc ? "" : curProject(), arch = archView;
-    var r = await fetch("/sessions?brain=" + encodeURIComponent(b) + "&limit=" + (shown + 1) +
-                        (p ? "&project=" + encodeURIComponent(p) : "") +
-                        (kenhLoc ? "&channel=" + encodeURIComponent(kenhLoc) + (kenhLoc.indexOf("agent:") === 0 ? "&bots=1" : "") : "") +
-                        (arch ? "&archived=1" : ""));
-    var data = await r.json();
-    archCount = Number(data.archived_count) || 0;
+    var b = brain(), p = listProject(), arch = archView, kenh = kenhLoc, data;
+    if (window.JavisAccount && window.JavisAccount.member()) {
+      // Pages of up to 100 along the server's cursor until the column has what it shows plus one.
+      var got = [], next = null;
+      do {
+        var page = await (await fetch("/me/sessions?brain=" + encodeURIComponent(b) + "&limit=" + Math.min(shown + 1 - got.length, 100) +
+          (next ? "&before_ts=" + encodeURIComponent(next.before_ts) + "&before_id=" + encodeURIComponent(next.before_id) : ""))).json();
+        got = got.concat(page.sessions || []);
+        next = page.has_more ? page.next : null;
+      } while (next && got.length < shown + 1);
+      data = { sessions: got, archived_count: 0 };
+    } else {
+      var r = await fetch("/sessions?brain=" + encodeURIComponent(b) + "&limit=" + (shown + 1) +
+                          (p ? "&project=" + encodeURIComponent(p) : "") + chanQuery() +
+                          (arch ? "&archived=1" : "") + "&unread_first=1");
+      data = await r.json();
+    }
     // `kenh` nằm trong khoá cache: thiếu nó thì lần mở trang Cộng sự kế tiếp vẽ tạm bằng danh
     // sách hội thoại thường của trang Trò chuyện, rồi mới thay - một nhịp nháy nội dung sai.
-    cached = { brain: b, project: p, kenh: kenhLoc, arch: arch, items: data.sessions || [] };
-    return cached;
+    var c = { brain: b, project: p, kenh: kenh, arch: arch, items: data.sessions || [],
+              archCount: Number(data.archived_count) || 0 };
+    keepList(c);
+    if (onScreen(c)) { cached = c; archCount = c.archCount; }
+    return c;
   }
 
   /** Gắn cột lịch sử vào một khung.
    *
    * `opts.kenh`      - chỉ hiện hội thoại của kênh này (trang Cộng sự: "agent:<slug>").
-   * `opts.chiHoiThoai` - bỏ hàng tab Hội thoại|Thư mục và thanh project. Cột phải trang Cộng
-   *                    sự đã có tab riêng bao ngoài rồi, lồng thêm một tầng tab nữa là rối;
-   *                    còn project là cách gom hội thoại của NGƯỜI DÙNG, không áp cho hội
-   *                    thoại của một trợ lý.
+   * `opts.chiHoiThoai` - bỏ hàng tab Hội thoại|Thư mục. Cột phải trang Cộng sự đã có tab riêng
+   *                    bao ngoài rồi, lồng thêm một tầng tab nữa là rối. The project bar stays
+   *                    (2026-11-30): an assistant's chats group into the same projects, so one
+   *                    assistant works on several of them (a workflow's history has none, see
+   *                    projectsOnFor).
    * `opts.onNew`     - thay hành vi nút "Hội thoại mới" (kênh cộng sự phải mở đúng kênh).
    * `opts.trangTri`  - hàm (s) -> {dau, meta}: HTML chèn thêm vào một hàng (xem hamTrangTri).
    */
@@ -1910,28 +2545,39 @@
     side = container;
     shown = PAGE;
     archView = false;
+    drawnKey = "";
     lastBrain = brain();
     kenhLoc = o.kenh || "";
     hamTaoMoi = typeof o.onNew === "function" ? o.onNew : null;
     hamTrangTri = typeof o.trangTri === "function" ? o.trangTri : null;
-    var gonNhe = !!o.chiHoiThoai;
+    var gonNhe = !!o.chiHoiThoai || (window.JavisAccount && window.JavisAccount.member());
+    // The counts in `projects` belong to the column that loaded them. Mounting another column (another assistant,
+    // or back to the Chat page) must not show its red dots until /projects answers for this one.
+    if (projectsChannel !== kenhLoc) {
+      ungroupedUnread = 0;
+      projects.forEach(function (p) { p.unread_count = 0; p.session_count = null; });
+    }
     if (gonNhe) {
       side.classList.add("cside-gon");
       side.innerHTML =
         '<div class="cside-pane on" data-pane="chat">' +
           '<button class="cside-new" type="button" data-i18n="sess.new_chat">' + esc(window.t("sess.new_chat")) + '</button>' +
+          // 2026-11-30 (owner): the project bar of the Chat page, in an assistant's history too, so one assistant
+          // works on several projects. Same bar, same picker, same menus; only the list it filters differs.
+          (projectsOn() ? '<div class="cside-proj"></div>' : '') +
           // Câu mời khác của trang Trò chuyện: ở đây ô tìm CHỈ soi hội thoại của cộng sự đang
           // mở, hứa "mọi hội thoại" là hứa sai.
-          '<input class="cside-search" data-i18n-ph="sess.search_ph_kenh" placeholder="' + esc(window.t("sess.search_ph_kenh")) + '">' +
+          ((window.JavisAccount && window.JavisAccount.member()) ? '' : '<input class="cside-search"' + chatSearchAttrs() + ' data-i18n-ph="sess.search_ph_kenh" placeholder="' + esc(window.t("sess.search_ph_kenh")) + '">') +
           '<div class="cside-list"></div>' +
         '</div>';
       listEl = side.querySelector(".cside-list");
       ganTaiTruoc(listEl);
       ganChanLuuTru();
       searchEl = side.querySelector(".cside-search");
-      projBar = null;
+      projBar = side.querySelector(".cside-proj");
       cayEl = null;
       noiODoTimVaNutMoi();
+      if (projBar) { renderProjBar(); loadProjects(); }
       loadList();
       return;
     }
@@ -1947,8 +2593,8 @@
       '</div>' +
       '<div class="cside-pane" data-pane="chat">' +
         '<button class="cside-new" type="button" data-i18n="sess.new_chat">' + esc(window.t("sess.new_chat")) + '</button>' +
-        '<div class="cside-proj"></div>' +
-        '<input class="cside-search" data-i18n-ph="sess.search_ph" placeholder="' + esc(window.t("sess.search_ph")) + '">' +
+        (projectsOn() ? '<div class="cside-proj"></div>' : '') +
+        '<input class="cside-search"' + chatSearchAttrs() + ' data-i18n-ph="sess.search_ph" placeholder="' + esc(window.t("sess.search_ph")) + '">' +
         '<div class="cside-list"></div>' +
       '</div>' +
       '<div class="cside-pane" data-pane="files"></div>';
@@ -1962,10 +2608,28 @@
     side.querySelectorAll(".cside-tab").forEach(function (b) {
       b.onclick = function () { chonTab(b.dataset.tab); };
     });
-    renderProjBar();   // vẽ ngay từ localStorage, khỏi nháy thanh trống trong lúc chờ /projects
-    loadProjects();
+    if (projBar) {
+      renderProjBar();   // vẽ ngay từ localStorage, khỏi nháy thanh trống trong lúc chờ /projects
+      loadProjects();
+    }
     loadList();   // lần đầu mở panel: nạp THẲNG, không qua debounce 150ms của refresh()
     chonTab(tabDaLuu());
+  }
+
+  // 2026-11-30: ô tìm hội thoại không có type nên Chrome coi là ô tên đăng nhập và tự điền
+  // (chủ máy từng lưu mật khẩu cho trang Friday). Lọc theo chữ tự điền làm danh sách hiện đoạn
+  // trích thay cho tên hội thoại. autocomplete="off" một mình không đủ: trình quản lý mật khẩu
+  // của Chrome bỏ qua nó, nên thêm type="search", tên riêng, cờ bỏ qua của các trình quản lý mật
+  // khẩu phổ biến, và isAutofilled() làm lưới cuối.
+  function chatSearchAttrs() {
+    return ' type="search" name="javis-chat-q" autocomplete="off" spellcheck="false"' +
+      ' data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"';
+  }
+
+  function isAutofilled(el) {
+    try { if (el.matches(":autofill")) return true; } catch (e) {}
+    try { if (el.matches(":-webkit-autofill")) return true; } catch (e) {}
+    return false;
   }
 
   // Hai dây nối giống nhau ở cả hai chế độ gắn, tách ra cho khỏi chép đôi.
@@ -1977,7 +2641,10 @@
       closeDrawerIfNarrow();
     };
     if (!searchEl) return;
-    searchEl.oninput = function () {
+    searchEl.oninput = searchEl.onchange = function () {
+      // Trình duyệt vẫn tự điền thì xoá ngay: chữ đó không phải người dùng gõ, để nguyên là
+      // danh sách bị lọc theo tên đăng nhập và mỗi dòng hiện đoạn trích thay cho tên hội thoại.
+      if (searchEl.value && isAutofilled(searchEl)) searchEl.value = "";
       clearTimeout(searchTimer);
       var q = searchEl.value.trim();
       searchTimer = setTimeout(function () { q ? doSearch(q) : loadList(); }, 280);
@@ -2011,17 +2678,19 @@
   function refresh() {
     if (!side) return;
     var b = brain();
+    var changedBrain = b !== lastBrain;
     if (b !== lastBrain) {
       lastBrain = b; shown = PAGE; archView = false;
       // Project gắn theo brain, nên đổi brain là danh sách project đổi theo. Không nạp lại thì
       // thanh trên đầu còn treo tên project của brain cũ mà bộ lọc lại đang trỏ vào id lạ.
-      if (projBar) { renderProjBar(); loadProjects(); }
+      if (projBar) { projects = []; renderProjBar(); loadProjects(); }
       // Cây Vault tự dựng lại khi đổi brain (console.js theo dõi #graphSource), nên ở đây
       // không phải làm gì thêm - đó chính là cái lợi của việc mượn node thay vì nuôi bản hai.
     }
     // debounce nhẹ: response + notifySessions có thể bắn sát nhau
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(function () {
+      if (projBar && !changedBrain) loadProjects();
       var q = searchEl && searchEl.value.trim();
       q ? doSearch(q) : loadList();
     }, 150);
@@ -2077,23 +2746,33 @@
     closeDrawerIfNarrow();
   }
 
+  var listRequest = 0;
   async function loadList() {
     if (!listEl) return;
     // Khung đang trống: vẽ ngay từ cache prefetch (nếu đúng brain) cho hết cảm giác delay;
     // không có cache mới hiện "Đang tải…". Các lần sau giữ danh sách cũ cho khỏi nháy.
-    if (!listEl.querySelector(".cside-item")) {
-      if (cached && cached.brain === brain() && cached.kenh === kenhLoc && cached.arch === archView &&
-          cached.project === (kenhLoc ? "" : curProject()) && cached.items.length) {
-        renderList(cached.items.slice(0, shown), cached.items.length > shown);
-      } else {
-        listEl.innerHTML = '<div class="cside-empty pg-loading">' + esc(window.t("sess.loading")) + '</div>';
-      }
+    // 2026-12-14: the rows on screen may also be another history's (the project filter just changed): then the list
+    // kept for THIS one paints right away too, instead of the old rows staying until the answer lands.
+    var empty = !listEl.querySelector(".cside-item");
+    var k = keptList();
+    if (k && k.items.length && (empty || drawnKey !== viewKey())) {
+      cached = k;
+      archCount = k.archCount;
+      renderList(k.items.slice(0, shown), k.items.length > shown);
+      drawnKey = viewKey();
+    } else if (empty) {
+      listEl.innerHTML = '<div class="cside-empty pg-loading">' + esc(window.t("sess.loading")) + '</div>';
     }
+    var request = ++listRequest;
     try {
       // Lấy dư 1 mục để biết còn hội thoại phía sau hay không.
       var c = await fetchList();
+      // A later load is on its way, or the column now shows another history: this answer is not the one to draw.
+      if (request !== listRequest || !onScreen(c)) return;
       renderList(c.items.slice(0, shown), c.items.length > shown);
+      drawnKey = viewKey();
     } catch (e) {
+      if (request !== listRequest) return;
       // Lỗi mạng thoáng qua: còn danh sách (từ cache) thì giữ nguyên, đừng đập đi
       if (!listEl.querySelector(".cside-item")) listEl.innerHTML = '<div class="cside-empty">' + esc(window.t("sess.load_err")) + '</div>';
     }
@@ -2128,10 +2807,17 @@
     if (archView) listEl.appendChild(dauLuuTru());
     var cur = currentId(), lastGroup = null;
     var pins = items.filter(function (s) { return s.pinned; });
+    // 2026-11-19 (owner: "những tin chấm đỏ mà chưa đọc em sắp xếp kéo lên trên đầu"): unread chats form their own
+    // group right under the pinned ones. The server already puts them on the first page (unread_first=1); this pass
+    // only keeps the open chat, which counts as read, in its date group instead of under "Unread".
+    function laChuaDoc(s) { return !!s.unread && !isRunning(s.id) && !(s.id === cur && chatOnScreen() && !isHeldUnread(s.id)); }
+    items = pins.concat(items.filter(function (s) { return !s.pinned && laChuaDoc(s); }),
+                        items.filter(function (s) { return !s.pinned && !laChuaDoc(s); }));
     items.forEach(function (s) {
       // Mục ghim gom thành MỘT nhóm trên đầu, không xếp theo thời gian nữa - ghim chính là để
       // thoát khỏi thứ tự thời gian. Server đã sắp pinned trước nên chỉ cần đổi nhãn nhóm.
-      var g = s.pinned ? window.t("sess.grp_pinned") : groupOf(s.updated_at || 0);
+      var g = s.pinned ? window.t("sess.grp_pinned")
+        : laChuaDoc(s) ? window.t("sess.unread") : groupOf(s.updated_at || 0);
       if (g !== lastGroup) {
         var head = el('<div class="cside-group">' + g + '</div>');
         // 0.454.0: the pinned group gets a Reorder button (two or more pinned chats).
@@ -2172,12 +2858,13 @@
       // luôn hiện đi theo từng hàng, đúng khuôn danh sách trợ lý / quy trình của trang Cộng sự
       // (chủ dự án chốt 16/09 sau khi dùng bản 0.59.20).
       // Red dot for a chat Friday answered after the owner last looked. The chat open on screen is being read right now.
-      // Project tag: only in the owner's own list (an agent's history has no projects) and only when the list is not
-      // already filtered to that very project, where every row would repeat the same name.
-      var pid = (!kenhLoc && s.project_id && s.project_id !== curProject()) ? String(s.project_id) : "";
+      // Project tag: in every column that groups into projects (the Chat page, an assistant's history since
+      // 2026-11-30), and only when the list is not already filtered to that very project, where every row would
+      // repeat the same name.
+      var pid = (projectsOn() && s.project_id && s.project_id !== curProject()) ? String(s.project_id) : "";
       var pTag = projById(pid);
-      var chuaDoc = !!s.unread;
-      if (chuaDoc && s.id === cur && chatOnScreen()) { chuaDoc = false; s.unread = false; markRead(s.id); }
+      var chuaDoc = !!s.unread && !isRun;   // still working: the spinner says so, the dot waits for the end
+      if (chuaDoc && s.id === cur && chatOnScreen() && !isHeldUnread(s.id)) { chuaDoc = false; s.unread = false; markRead(s.id); }
       // 2026-11-09: a pinned row shows a small pin before its title (no bar on the left any more); every other action
       // is in the row's "..." menu (moMenuDong).
       var item = el('<div class="cside-item' + (s.id === cur ? " active" : "") + (isRun ? " running" : "") + (s.pinned ? " ghim" : "") + (chuaDoc ? " has-unread" : "") + (s.archived ? " archived" : "") + '">' +
@@ -2210,7 +2897,7 @@
       listEl.appendChild(item);
     });
     // GitHub status icon per conversation (0.365.0, github-connect.js). Only chats with GitHub work get one.
-    try { if (window.JavisGithubRepos && window.JavisGithubRepos.decorate) window.JavisGithubRepos.decorate(listEl); } catch (e) {}
+    try { if (!(window.JavisAccount && window.JavisAccount.member()) && window.JavisGithubRepos && window.JavisGithubRepos.decorate) window.JavisGithubRepos.decorate(listEl); } catch (e) {}
     // Endless list (2026-11-09, replaces "Xem thêm"): a loading line at the end; when it scrolls into view the next
     // PAGE loads by itself.
     if (hasMore) {
@@ -2231,10 +2918,11 @@
 
   async function doSearch(q) {
     if (!listEl) return;
+    drawnKey = "";
     listEl.innerHTML = '<div class="cside-empty">' + esc(window.t("sess.searching")) + '</div>';
     try {
       var r = await fetch("/sessions/search?q=" + encodeURIComponent(q) + "&brain=" + encodeURIComponent(brain()) +
-                          (kenhLoc ? "&channel=" + encodeURIComponent(kenhLoc) + (kenhLoc.indexOf("agent:") === 0 ? "&bots=1" : "") : "") + "&limit=40");
+                          chanQuery() + "&limit=40");
       var data = await r.json();
       var hits = data.results || [];
       if (!hits.length) { listEl.innerHTML = '<div class="cside-empty">' + esc(window.t("sess.no_result")) + '</div>'; return; }
@@ -2256,7 +2944,11 @@
           var hit = e.target && e.target.closest ? e.target.closest(".ci-more") : null;
           if (hit) { e.stopPropagation(); toggleMenuDong(item, s, false); return; }
           if (item._nhanGiu) { item._nhanGiu = false; return; }
-          openSession(s.id);
+          // #2231: open the chat at the message that matched (chat-search-jump.js, loaded on demand).
+          var N = window.JavisNapCham;
+          if (!N || !h.ts) return openSession(s.id);
+          N.goi("chatjump", function () { return window.JavisChatJump ? window.JavisChatJump.openAt(s.id, h, q) : openSession(s.id); });
+          closeDrawerIfNarrow();
         };
         ganMenuDong(item, s);
         item.setAttribute("data-sid", h.session_id);
@@ -2268,11 +2960,12 @@
   // Delete for good (the menu asked first, in its own "delete" view: no confirm() any more).
   async function xoaHan(s) {
     var r = {};
-    try { r = await (await fetch("/sessions/" + encodeURIComponent(s.id) + "/delete", { method: "POST" })).json(); }
+    try { r = await (await fetch(sessUrl(s.id) + "/delete", { method: "POST" })).json(); }
     catch (e) { r = { error: String(e) }; }
+    if (r && r.code === "running") return {error: window.t("execution.deleteBusy")};
     if (r && r.error) return r;
     if (s.id === currentId() && window.JavisSessions) window.JavisSessions.new();
-    cached = null;
+    dropLists();
     taiLaiSau(s);
     return { ok: true };
   }
@@ -2282,7 +2975,7 @@
     if (t == null) return;
     try {
       var fd = new FormData(); fd.append("title", t);
-      await fetch("/sessions/" + encodeURIComponent(s.id) + "/rename", { method: "POST", body: fd });
+      await fetch(sessUrl(s.id) + "/rename", { method: "POST", body: fd });
     } catch (e) {}
     quenPhienProj();      // the title in the chat header reads this cache
     renderProjChip();
@@ -2292,7 +2985,7 @@
   // `q`: ghim từ kết quả tìm thì tìm lại đúng câu đó, để danh sách đang xem không bị thay bằng danh sách thường.
   async function togglePin(s, q) {
     await post("/sessions/" + encodeURIComponent(s.id) + "/pin", { pinned: s.pinned ? "0" : "1" });
-    cached = null;   // thứ tự vừa đổi → cache cũ vẽ ra danh sách sai thứ tự
+    dropLists();   // thứ tự vừa đổi → cache cũ vẽ ra danh sách sai thứ tự
     if (q) doSearch(q); else loadList();
   }
   function taiLaiSau(s) {
@@ -2304,7 +2997,7 @@
   async function luuTru(s, on) {
     var r = await post("/sessions/" + encodeURIComponent(s.id) + "/archive", { archived: on ? "1" : "0" });
     if (r && r.error) return r;
-    cached = null;
+    dropLists();
     if (s.id === currentId()) { quenPhienProj(); renderProjChip(); }
     taiLaiSau(s);
     return { ok: true };
@@ -2407,7 +3100,7 @@
       return '<div class="cs-rm-del"><p>' + esc(window.t("sess.del_ask", { ten: s.title || s.preview || window.t("sess.untitled") })) + '</p>' +
         '<div class="cs-rm-btns">' +
         '<button type="button" class="ht-rm-it cs-rm-b" data-act="del_no">' + esc(window.t("common.cancel")) + '</button>' +
-        (s.archived ? "" : '<button type="button" class="ht-rm-it cs-rm-b" data-act="archive">' + esc(window.t("sess.archive")) + '</button>') +
+        (s.archived || (window.JavisAccount && window.JavisAccount.member()) ? "" : '<button type="button" class="ht-rm-it cs-rm-b" data-act="archive">' + esc(window.t("sess.archive")) + '</button>') +
         '<button type="button" class="ht-rm-it cs-rm-b cs-rm-red" data-act="del_yes">' + esc(window.t("sess.del_forever")) + '</button>' +
         '</div></div>';
     }
@@ -2416,13 +3109,14 @@
         smItem("export", "download", "sess.export_md") + smSep() +
         smItem("delete", "trash-2", "sess.del_forever", { danger: true });
     }
+    if ((window.JavisAccount && window.JavisAccount.member())) return smItem("rename", "pencil", "sess.rename") + smSep() + smItem("delete", "trash-2", "common.delete", { danger: true });
     var h2 = smItem("pin", s.pinned ? "pin-off" : "pin", s.pinned ? "proj.pin_off" : "sess.pin_top");
-    if (!kenhLoc) h2 += smItem("proj", "folder", "sess.move_to", { more: true });
+    if (projectsOn()) h2 += smItem("proj", "folder", "sess.move_to", { more: true });
     h2 += smItem("rename", "pencil", "sess.rename") + smSep() +
       smItem("share", "share-2", "sess.share_link") +
       smItem("export", "download", "sess.export_md");
     if (s.unread) h2 += smItem("read", "mail-open", "sess.mark_read");
-    else if (s.id !== currentId()) h2 += smItem("unread", "mail", "sess.mark_unread");
+    else if (!isRunning(s.id)) h2 += smItem("unread", "mail", "sess.mark_unread");
     h2 += smSep() + smItem("archive", "archive", "sess.archive") +
       smItem("delete", "trash-2", "common.delete", { danger: true });
     return h2;
@@ -2532,10 +3226,19 @@
       return;
     }
     if (act === "pin") { dongMenuDong(false); return togglePin(s, s.timKiem); }
-    if (act === "read") { dongMenuDong(false); markRead(s.id); clearDot(s.id); return; }
+    if (act === "read") {
+      dongMenuDong(false);
+      if (heldUnread === s.id) heldUnread = null;
+      markRead(s.id); clearDot(s.id); return;
+    }
     if (act === "unread") {
+      if (s.id === currentId()) heldUnread = s.id;
+      // A read still waiting in its timer would undo this the moment it lands.
+      if (readTimers[s.id]) { clearTimeout(readTimers[s.id]); delete readTimers[s.id]; }
       return ketQua(await post("/sessions/" + encodeURIComponent(s.id) + "/unread", {}).then(function (r) {
-        cached = null; taiLaiSau(s); return r;
+        dropLists(); taiLaiSau(s); refreshProjects();
+        try { if (window.JavisRailUnread) window.JavisRailUnread.refresh(); } catch (e) {}
+        return r;
       }));
     }
     if (act === "archive") return ketQua(await luuTru(s, true));
@@ -2565,11 +3268,11 @@
       xong = true;
       try {
         var fd = new FormData(); fd.append("title", t);
-        await fetch("/sessions/" + encodeURIComponent(s.id) + "/rename", { method: "POST", body: fd });
+        await fetch(sessUrl(s.id) + "/rename", { method: "POST", body: fd });
       } catch (e) {}
       quenPhienProj();      // the title in the chat header reads this cache
       renderProjChip();
-      cached = null;
+      dropLists();
       taiLaiSau(s);
     };
     row.querySelector('[data-ren="ok"]').onclick = luu;
@@ -2661,11 +3364,11 @@
     await loadProjects();      // số hội thoại của project vừa đổi
     quenPhienProj();
     renderProjChip();
-    cached = null;
+    dropLists();
     loadList();
   }
 
-  window.JavisChatSide = { mount: mount, refresh: refresh, tab: chonTab,
+  window.JavisChatSide = { mount: mount, refresh: refresh, tab: chonTab, unreadSkipQuery: unreadSkipQuery,
                            chip: renderProjChip, moKhung: openProjDrawer,
                            moKhungCuoc: openCuocDrawer,
                            // Trang Cộng sự mở đúng ngăn kéo này cho MỘT trợ lý (nút "File &
@@ -2682,11 +3385,22 @@
   // trong DB thì tới lượt server xử lý mới có - endpoint tự tạo hàng khi nhận kèm brain.
   window.JavisProjects = {
     current: curProject,
+    // The project a new chat of `channel` is born in (2026-11-30): that history column's pick, "" for none. The
+    // Partners page sends it with POST /sessions/new, because an assistant's chat is made on the server before its
+    // first message, so claim() below never sees it.
+    forChannel: function (channel) {
+      if (!projectsOnFor(channel)) return "";
+      var p = "";
+      try { p = localStorage.getItem(projKeyFor(String(channel || ""))) || ""; } catch (e) {}
+      return p === "none" ? "" : p;
+    },
+    // Returns the request (2026-11-15), so the first message of the chat waits for it: the server reads the chat's
+    // project at the start of the turn to bring the project's GitHub repos in (main._seed_chat_repos).
     claim: function (sid) {
-      var p = curProject();
+      var p = mainProject();
       if (!sid || !p || p === "none") return;
-      post("/sessions/" + encodeURIComponent(sid) + "/project",
-           { project_id: p, brain: brain() });
+      return post("/sessions/" + encodeURIComponent(sid) + "/project",
+                  { project_id: p, brain: brain() });
     },
   };
 
@@ -2705,6 +3419,7 @@
   window.addEventListener("javis:session-read", function (e) {
     var sid = e && e.detail && e.detail.session_id;
     if (sid) clearDot(sid);
+    refreshProjects();
   });
   // Chip phải tự sống KHÔNG phụ thuộc cột trái: refresh() thoát sớm khi chưa mount sidebar,
   // mà chip còn đứng ở màn Friday nơi cột đó chưa bao giờ mount. Đổi phiên là đổi project có

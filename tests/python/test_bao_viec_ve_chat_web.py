@@ -116,7 +116,8 @@ async def _run():
     check("báo lặng vẫn tính là đã tới người dùng", ok6 is True)
     check("báo lặng KHÔNG cộng thêm số chưa đọc (chuông không nổi chấm đỏ)",
           inbox_mod.so_chua_doc() == truoc)
-    thu = inbox_mod.danh_sach(5)
+    # 2026-11-19: a result in a chat with its own red dot is filed hidden (out of the bell list, still kept).
+    thu = inbox_mod.danh_sach(5, include_hidden=True)
     check("nhưng thư VẪN nằm trong hòm để mở ra xem lại",
           bool(thu) and "Lấy bảng giá" in (thu[0].get("body") or ""))
     check("và thư đó được đánh dấu đã đọc sẵn", bool(thu) and thu[0].get("read") is True)
@@ -126,7 +127,8 @@ async def _run():
     # Ngược lại: mặc định (việc kẹt / chờ duyệt) phải KÊU như cũ. Đây là vế dễ mất nhất khi
     # ai đó sau này đổi mặc định của `quiet` cho gọn.
     truoc2 = inbox_mod.so_chua_doc()
-    await main._notify_owner(main.WEB_CHAT_PREFIX + SID, "⚠ Việc 'Ramp ngân sách' bị chặn.")
+    # tasks.py marks a blocked or review report "urgent" (it waits on the owner), the kind the bell keeps.
+    await main._notify_owner(main.WEB_CHAT_PREFIX + SID, "⚠ Việc 'Ramp ngân sách' bị chặn.", level="urgent")
     check("việc kẹt VẪN cộng số chưa đọc (vẫn kêu)", inbox_mod.so_chua_doc() == truoc2 + 1)
 
 
@@ -139,12 +141,12 @@ check("khối kênh dashboard nêu mã phiên chat hiện tại", "abc123" in bl
 check("dạy Javis gắn chat_id 'web:<sid>' khi giao việc", '"chat_id":"web:abc123"' in blk)
 check("dạy Javis gắn owner_chat cho loop", 'owner_chat: "web:abc123"' in blk)
 check("cấm hứa ngồi đợi rồi tổng hợp",
-      "KHÔNG hứa" in blk and "đợi các agent chạy xong" in blk)
+      "NEVER promise" in blk and "wait for the agents to finish" in blk)
 check("chỉ đường thay thế: giao thêm việc tổng hợp bằng deps", "deps" in blk)
 
 # Không có mã phiên (đường gọi cũ) thì không được vỡ, chỉ là thiếu khối đó.
 blk0 = channel_context.build_channel_block("dashboard", port=7777)
-check("thiếu mã phiên vẫn dựng được khối kênh, không nổ", "Dashboard web Javis" in blk0)
+check("thiếu mã phiên vẫn dựng được khối kênh, không nổ", "Javis web dashboard" in blk0)
 check("thiếu mã phiên thì không bịa ra hướng dẫn web:", "web:" not in blk0)
 
 # Telegram giữ nguyên đường cũ.
@@ -203,12 +205,9 @@ async def _run_day_du():
 
 asyncio.run(_run_day_du())
 
-# Trần Telegram: dài hơn 4096 là API trả 400 và tin KHÔNG tới, im lặng. Phải cắt, và phải NÓI
-# là đã cắt - cắt lặng thì người đọc tưởng mình đã đọc hết.
-_cat = main._cat_cho_tg(DAI)
-check("CANARY: tin Telegram cắt cho vừa trần 4096", len(_cat) < 4096)
-check("và nói ra là đã cắt, kèm đường đi tìm bản đầy đủ", "còn nữa" in _cat)
-check("tin ngắn thì không đụng vào", main._cat_cho_tg("ngắn thôi") == "ngắn thôi")
+# Trần Telegram 4096 ký tự: báo cáo dài đi thành nhiều tin (#2470), không cắt ở tin đầu. Kiểm ở
+# tests/python/test_telegram_report_format.py; ở đây chỉ canh hàm cắt cũ không quay lại.
+check("CANARY: không còn hàm cắt báo cáo Telegram ở 3900 ký tự", not hasattr(main, "_cat_cho_tg"))
 
 # ─────────── 4. System prompt ───────────
 check("system prompt nêu 3 kênh nhận báo theo nơi giao việc",
