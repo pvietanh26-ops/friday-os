@@ -26,6 +26,10 @@ MANG_KHAC = {
     "slack_bot": "kênh chat Slack, không phải AI",
     "sdk_update": "đọc phiên bản trên PyPI",
     "star_nudge": "đọc số sao GitHub",
+    "cdp_client": "điều khiển trình duyệt trên máy, không phải AI",
+    "install_ping": "báo số bản cài cho nhà phát triển Javis, không phải AI",
+    "npm_latest": "đọc phiên bản trên npm",
+    "muse": "chỉ quản lý tài khoản Muse; lượt chat đi qua httpx (đường /v1/chat/completions, đã có cửa)",
     "updater": "kiểm bản cập nhật FRIDAY",
 }
 THU_VIEN_MANG = {"aiohttp", "requests", "websockets", "urllib.request", "http.client", "openai", "anthropic",
@@ -91,8 +95,19 @@ class TestPhuKin(unittest.TestCase):
             self.assertIn("httpx.AsyncClient.send", nhan)
             self.assertTrue(any(n.startswith("voice_live.") for n in nhan))
             for n in ("claude_warm.query", "claude_agent_sdk.ClaudeSDKClient.connect",
-                      "claude_agent_sdk.ClaudeSDKClient.query", "claude_agent_sdk.query"):
+                      "claude_agent_sdk.ClaudeSDKClient.query", "claude_agent_sdk.query",
+                      "cloud_policy.recheck_submission"):
                 self.assertIn(n, nhan)
+        finally:
+            cong.go_cong()
+
+    def test_cloud_bi_chan_truoc_khi_gui(self):
+        import cloud_policy
+        import cloud_store
+        cong.cai_cong(lambda: "hết hạn mức")
+        try:
+            with self.assertRaises(cloud_store.Conflict):
+                cloud_policy.recheck_submission({}, True)
         finally:
             cong.go_cong()
 

@@ -117,7 +117,7 @@
           : nutBam("Dừng tất cả", (n) => lam(n, async () => { await goi("api/cai-dat", { dung_tat_ca: 1 }); ve(); }), "do")));
 
     const tk = muc("Tài khoản Zalo",
-      "Các tài khoản đang kết nối trong FRIDAY. Muốn thêm tài khoản thì kết nối ở trang Kết nối của FRIDAY (quét mã QR), rồi tải lại trang này.",
+      "Các tài khoản đang kết nối trong FRIDAY. Muốn thêm tài khoản thì kết nối ở trang Ứng dụng của FRIDAY (quét mã QR), rồi tải lại trang này.",
       TQ.tai_khoan.length ? el("table", {},
         el("thead", {}, el("tr", {}, ["Tài khoản", "Tin hôm nay", "Tra số hôm nay", "Trạng thái", ""].map((x) => el("th", { text: x })))),
         el("tbody", {}, TQ.tai_khoan.map((t) => el("tr", {},

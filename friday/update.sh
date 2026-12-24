@@ -59,6 +59,8 @@ if ! git apply --3way friday/tests.patch >/dev/null 2>&1; then
 fi
 git add -u
 git add friday
+# File FRIDAY them vao dashboard/ (friday-*.js, bieu tuong) khong co trong ban goc: "add -u" bo qua, phai them tay.
+git add dashboard/friday-*.js
 git commit -q -m "Cap nhat len Javis OS ${VER} va ap lai FRIDAY OS (friday/update.sh)"
 trap - ERR
 

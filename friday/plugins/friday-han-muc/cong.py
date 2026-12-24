@@ -44,7 +44,9 @@ class HanMucHet(RuntimeError):
 
 
 DICH_QUERY = [("claude_sdk_engine", "ClaudeSDK"), ("claude_cli", "CodexCLI"), ("grok_cli", "GrokCLI"),
-              ("antigravity_cli", "AntigravityCLI")]
+              ("antigravity_cli", "AntigravityCLI"),
+              # Javis 0.792: việc nền của tài khoản khác, và lượt chỉ chữ trên Antigravity (tự viết đè `query`).
+              ("account_background", "AccountEngine"), ("team_engine", "AntigravityTextOnly")]
 # Hàm cấp module trả luồng sự kiện như động cơ (bọc như query của lớp: trả sự kiện lỗi).
 DICH_HAM_LUONG = [("claude_warm", "query")]
 DICH_HTTP = [(httpx.AsyncClient, "send"), (httpx.Client, "send")]
@@ -186,6 +188,18 @@ def _boc_luong_nem(goc):
     return ham
 
 
+def _boc_cloud(goc):
+    """cloud_policy.recheck_submission: bước kiểm ngay trước khi gửi một lượt lên máy chủ Codex/Claude. Hết hạn mức thì
+    từ chối bằng chính lỗi của module (mã "disabled"), nên lượt dừng gọn, chưa gửi gì đi."""
+    @functools.wraps(goc)
+    def ham(*a, **kw):
+        if kiem_luot():
+            from cloud_store import Conflict
+            raise Conflict("disabled")
+        return goc(*a, **kw)
+    return ham
+
+
 def _co_cua_minh(ham) -> bool:
     c, n = _chung(), 0
     while ham is not None and n < 20:
@@ -227,6 +241,11 @@ def _cac_dich():
         ds.append((sdk, "query", _boc_luong_nem, "claude_agent_sdk.query"))
     except Exception:  # noqa: BLE001
         thieu.append("thieu:claude_agent_sdk.ClaudeSDKClient")
+    try:
+        ds.append((importlib.import_module("cloud_policy"), "recheck_submission", _boc_cloud,
+                   "cloud_policy.recheck_submission"))
+    except Exception:  # noqa: BLE001
+        thieu.append("thieu:cloud_policy.recheck_submission")
     for lop, ten in DICH_HTTP:
         boc = _boc_send_async if lop is httpx.AsyncClient else _boc_send_sync
         ds.append((lop, ten, boc, f"httpx.{lop.__name__}.{ten}"))

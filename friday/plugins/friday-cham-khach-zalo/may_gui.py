@@ -413,7 +413,7 @@ class MayGui:
             den = bay_gio + 1800
             self.kho.sua_tai_khoan(tid, nghi_gui_den=den, nghi_tra_den=den, ly_do=f"Phiên Zalo lỗi: {str(err)[:200]}")
             self.bao(f"Zalo Auto: phiên Zalo của tài khoản {ten} có vấn đề ({str(err)[:200]}). "
-                     "Máy nghỉ 30 phút rồi thử lại; anh xem trang Kết nối nếu cần đăng nhập lại.")
+                     "Máy nghỉ 30 phút rồi thử lại; anh xem trang Ứng dụng nếu cần đăng nhập lại.")
             return
         if viec == "gui" and self.kho.loi_khac_lien_tiep(tid) >= LOI_KHAC_DUNG_TAI_KHOAN:
             self.kho.sua_tai_khoan(tid, dung=1, loi_lien_tiep=0,
