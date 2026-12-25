@@ -1,3 +1,10 @@
+<!-- FRIDAY OS note -->
+> [!IMPORTANT]
+> **This repository is FRIDAY OS**, a separate Vietnamese edition of Javis OS. To install FRIDAY, follow
+> [.github/README.md](.github/README.md). The page below is the original Javis OS README: its commands, installers and
+> Docker files install Javis OS, not FRIDAY.
+<!-- /FRIDAY OS note -->
+
 <div align="center">
 
 <a href="https://javisos.com"><img src="docs/assets/social-preview.png" width="100%" alt="Javis OS: Your AI Workforce. Never miss the best AI. Open source, self-hosted, javisos.com"></a>
