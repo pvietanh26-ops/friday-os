@@ -1,5 +1,5 @@
 diff --git a/tests/fixtures/context_compiler_contract.json b/tests/fixtures/context_compiler_contract.json
-index 56ff71ac..0eae14eb 100644
+index 56ff71ace..0eae14ebe 100644
 --- a/tests/fixtures/context_compiler_contract.json
 +++ b/tests/fixtures/context_compiler_contract.json
 @@ -7,7 +7,7 @@
@@ -12,7 +12,7 @@ index 56ff71ac..0eae14eb 100644
      "Live data",
      "Memory is a sourced reference",
 diff --git a/tests/js/test_chat_hello_empty_state.js b/tests/js/test_chat_hello_empty_state.js
-index 050ab298..0dece018 100644
+index 050ab298d..0dece0184 100644
 --- a/tests/js/test_chat_hello_empty_state.js
 +++ b/tests/js/test_chat_hello_empty_state.js
 @@ -32,7 +32,7 @@ const built = (JS.match(/'<div class="chatpage-slot" id="chatPageSlot">(<div cla
@@ -25,7 +25,7 @@ index 050ab298..0dece018 100644
  ["vi", "en"].forEach((lang) => {
    const d = JSON.parse(read("i18n/" + lang + ".json"));
 diff --git a/tests/js/test_gate_brain.js b/tests/js/test_gate_brain.js
-index f0beaf60..468f0d07 100644
+index f0beaf602..468f0d072 100644
 --- a/tests/js/test_gate_brain.js
 +++ b/tests/js/test_gate_brain.js
 @@ -23,7 +23,7 @@ const H = { tr: tr, ic: (n, o) => "<i " + n + (o && o.cls ? " " + o.cls : "") +
@@ -38,7 +38,7 @@ index f0beaf60..468f0d07 100644
  check("it says where the Gate writes: the starred brain, by the name the owner sees, with the star", () => {
    assert.ok(/gate\.writes_to<\/span><span class="gate-brain-name"><i star ic-fill><span>Cá Nhân<\/span><\/span>/.test(html), html);
 diff --git a/tests/js/test_hoi_thoai_cong_tac.js b/tests/js/test_hoi_thoai_cong_tac.js
-index d9c2d287..47bdbe1c 100644
+index d9c2d2873..47bdbe1cb 100644
 --- a/tests/js/test_hoi_thoai_cong_tac.js
 +++ b/tests/js/test_hoi_thoai_cong_tac.js
 @@ -113,7 +113,7 @@ const keys = ["ib.ai_lbl", "ib.m_ai", "ib.m_ai_s", "ib.m_draft", "ib.m_draft_s",
@@ -51,7 +51,7 @@ index d9c2d287..47bdbe1c 100644
    .every((k) => !(k in VI) && !(k in EN)));
  check("không dùng em dash trong test này", fs.readFileSync(__filename, "utf8").indexOf(String.fromCharCode(0x2014)) < 0);
 diff --git a/tests/js/test_hoi_thoai_tra_loi_giup.js b/tests/js/test_hoi_thoai_tra_loi_giup.js
-index cc786e0f..0c7fa130 100644
+index cc786e0f8..0c7fa130e 100644
 --- a/tests/js/test_hoi_thoai_tra_loi_giup.js
 +++ b/tests/js/test_hoi_thoai_tra_loi_giup.js
 @@ -137,7 +137,7 @@ check("khoá có ở cả vi và en", keys.every((k) => VI[k] && EN[k]), keys.fi
@@ -64,7 +64,7 @@ index cc786e0f..0c7fa130 100644
  
  if (fails.length) { console.log("\nĐỎ: " + fails.length + ": " + fails.join(" | ")); process.exit(1); }
 diff --git a/tests/js/test_home_icon_maskable.js b/tests/js/test_home_icon_maskable.js
-index 0a1673a3..b94948ea 100644
+index 0a1673a3b..b94948ea6 100644
 --- a/tests/js/test_home_icon_maskable.js
 +++ b/tests/js/test_home_icon_maskable.js
 @@ -85,12 +85,12 @@ for (const size of [192, 512]) {
@@ -84,7 +84,7 @@ index 0a1673a3..b94948ea 100644
  
  const html = fs.readFileSync(path.join(DASH, "index.html"), "utf8");
 diff --git a/tests/js/test_i18n.mjs b/tests/js/test_i18n.mjs
-index f1c504dc..4053bb28 100644
+index f1c504dcf..4053bb289 100644
 --- a/tests/js/test_i18n.mjs
 +++ b/tests/js/test_i18n.mjs
 @@ -217,6 +217,9 @@ for (const [ten, o] of [["vi.json", vi], ["en.json", en]]) {
@@ -98,7 +98,7 @@ index f1c504dc..4053bb28 100644
    "chat-slash.js": { tran: 5, vi_sao: "lời dặn dùng skill gửi cho AI, và gập dấu tên skill" },
    // 2026-12-13: five of console.js's seven lines (the changelog classifier) moved with the Updates page to
 diff --git a/tests/js/test_inbox_compact.js b/tests/js/test_inbox_compact.js
-index a0790696..fa6e521e 100644
+index a07906969..fa6e521e0 100644
 --- a/tests/js/test_inbox_compact.js
 +++ b/tests/js/test_inbox_compact.js
 @@ -125,7 +125,7 @@ const keys = ["ib.wq_you", "ib.wq_ai", "ib.wq_owner", "ib.wq_all", "ib.wq_you_d"
@@ -111,7 +111,7 @@ index a0790696..fa6e521e 100644
  const dashes = [String.fromCharCode(0x2014), String.fromCharCode(0x2013)];
  check("no em or en dash in the new sheet, this test or the new strings", ![CSS, fs.readFileSync(__filename, "utf8"), ...keys.map((k) => VI[k] + EN[k])]
 diff --git a/tests/js/test_inbox_row_menu.js b/tests/js/test_inbox_row_menu.js
-index 9adfc630..a610e838 100644
+index 9adfc6306..a610e8388 100644
 --- a/tests/js/test_inbox_row_menu.js
 +++ b/tests/js/test_inbox_row_menu.js
 @@ -220,7 +220,7 @@ check("Delete and Leave both drop the chat: list, open chat, cache, and a list a
@@ -124,7 +124,7 @@ index 9adfc630..a610e838 100644
    !!VI["ht.deleted"] && !!EN["ht.deleted"] && !/alert\(window\.t\("ht\.left"/.test(CV));
  
 diff --git a/tests/js/test_install_count_switch.js b/tests/js/test_install_count_switch.js
-index bd20e629..33f323f0 100644
+index bd20e6297..33f323f02 100644
 --- a/tests/js/test_install_count_switch.js
 +++ b/tests/js/test_install_count_switch.js
 @@ -56,7 +56,7 @@ check("the label is the i18n key, the switch is named by it",
@@ -137,7 +137,7 @@ index bd20e629..33f323f0 100644
  check("no Vietnamese typed into the code (strings go through i18n)", !/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i.test(fn("installCountFoot")));
  
 diff --git a/tests/js/test_linh_vat.js b/tests/js/test_linh_vat.js
-index 342da28d..b85d3035 100644
+index 342da28d7..b85d3035e 100644
 --- a/tests/js/test_linh_vat.js
 +++ b/tests/js/test_linh_vat.js
 @@ -114,9 +114,9 @@ check("tắt dấu ấn thì trả lại thẻ <img> nguyên bản", /o\.innerHT
@@ -153,7 +153,7 @@ index 342da28d..b85d3035 100644
    /\.rail\.collapsed \.rail-brand-text \{ display: none; \}/.test(railCss));
  // Quầng sáng cam phải ở ô DẤU ẤN chứ không ở cả khối: filter của cha ăn xuống cả cây con và
 diff --git a/tests/js/test_login_vault_ui.js b/tests/js/test_login_vault_ui.js
-index 1f5be317..cc0f1e8f 100644
+index 1f5be317a..cc0f1e8f2 100644
 --- a/tests/js/test_login_vault_ui.js
 +++ b/tests/js/test_login_vault_ui.js
 @@ -60,7 +60,7 @@ check("the risk line fits in the open, its detail sits behind (i)", VI["lv.risk"
@@ -166,7 +166,7 @@ index 1f5be317..cc0f1e8f 100644
  h = LV.cardHtml(Object.assign({}, base, { allow_act: true, in_browser: true }), NOW);
  check("card has a second switch for clicking and filling forms", /data-act="toggle-act" checked/.test(h) && h.includes("Cho bấm và điền form"));
 diff --git a/tests/js/test_main_button_orange.js b/tests/js/test_main_button_orange.js
-index 5a3160e6..7d2daa4f 100644
+index 5a3160e65..7d2daa4fa 100644
 --- a/tests/js/test_main_button_orange.js
 +++ b/tests/js/test_main_button_orange.js
 @@ -24,19 +24,20 @@ const rule = (CSS.match(/^\.s-btn \{([^}]*)\}/m) || [])[1] || "";
@@ -194,10 +194,10 @@ index 5a3160e6..7d2daa4f 100644
      check(theme + " theme: text on the main button passes AA (" + r.toFixed(2) + ":1)", r >= 4.5, solid[i] + " / " + on[i]);
    });
 diff --git a/tests/js/test_models_order.js b/tests/js/test_models_order.js
-index 39adf676..a35a7ab4 100644
+index 259812c7a..3c2b1c846 100644
 --- a/tests/js/test_models_order.js
 +++ b/tests/js/test_models_order.js
-@@ -185,7 +185,7 @@ check("plan accounts reorder by drag and by Move up / Move down in the sheet", /
+@@ -188,7 +188,7 @@ check("plan accounts reorder by drag and by Move up / Move down in the sheet", /
  check("cancel stops a sign-in that never finished", /\/plan-accounts\/login-cancel/.test(B));
  const warn = (VI["models.pacct_warn"] || "") + " " + (VI["models.pacct_warn2"] || "");
  check("the warning is calm and current: a risk, a real case, tell the developer",
@@ -207,7 +207,7 @@ index 39adf676..a35a7ab4 100644
  // ---- 3. loading and words ----
  check("models-order.js loads before console.js",
 diff --git a/tests/js/test_pet_cam_xuc.js b/tests/js/test_pet_cam_xuc.js
-index d82f354a..c968d2d2 100644
+index d82f354ac..c968d2d27 100644
 --- a/tests/js/test_pet_cam_xuc.js
 +++ b/tests/js/test_pet_cam_xuc.js
 @@ -53,7 +53,7 @@ const doc = {
@@ -220,7 +220,7 @@ index d82f354a..c968d2d2 100644
    function () {}, function () { this.append = () => {}; }, henGio, () => {});
  const P = win.JavisPet;
 diff --git a/tests/js/test_pet_huong_liec.js b/tests/js/test_pet_huong_liec.js
-index cf1ab122..f4adb219 100644
+index cf1ab1223..f4adb2197 100644
 --- a/tests/js/test_pet_huong_liec.js
 +++ b/tests/js/test_pet_huong_liec.js
 @@ -59,7 +59,7 @@ global.document = {
@@ -233,7 +233,7 @@ index cf1ab122..f4adb219 100644
  global.requestAnimationFrame = window.requestAnimationFrame;
  global.cancelAnimationFrame = window.cancelAnimationFrame;
 diff --git a/tests/js/test_pet_mat_dang_nghi.js b/tests/js/test_pet_mat_dang_nghi.js
-index 89e37461..3bd0eaf8 100644
+index 89e37461d..3bd0eaf83 100644
 --- a/tests/js/test_pet_mat_dang_nghi.js
 +++ b/tests/js/test_pet_mat_dang_nghi.js
 @@ -66,7 +66,7 @@ global.document = {
@@ -246,7 +246,7 @@ index 89e37461..3bd0eaf8 100644
  global.requestAnimationFrame = window.requestAnimationFrame;
  global.cancelAnimationFrame = window.cancelAnimationFrame;
 diff --git a/tests/js/test_pet_menu.js b/tests/js/test_pet_menu.js
-index 12caf296..ca37950a 100644
+index 12caf296f..ca37950ae 100644
 --- a/tests/js/test_pet_menu.js
 +++ b/tests/js/test_pet_menu.js
 @@ -162,7 +162,7 @@ check("the module exposes JavisPetMenu", !!(PM && PM.renderSettings && PM.menuEn
@@ -259,7 +259,7 @@ index 12caf296..ca37950a 100644
    const pickBtn = (id) => ({ disabled: false, getAttribute: () => id });
    pick.listeners.click[0]({ target: { closest: (s) => (s === "[data-pm-pick]" ? pickBtn("teams") : null) } });
 diff --git a/tests/js/test_pet_nghi_yen.js b/tests/js/test_pet_nghi_yen.js
-index 73f098dc..2a70529e 100644
+index 73f098dce..2a70529eb 100644
 --- a/tests/js/test_pet_nghi_yen.js
 +++ b/tests/js/test_pet_nghi_yen.js
 @@ -52,7 +52,7 @@ global.document = {
@@ -272,7 +272,7 @@ index 73f098dc..2a70529e 100644
  global.requestAnimationFrame = window.requestAnimationFrame;
  global.cancelAnimationFrame = window.cancelAnimationFrame;
 diff --git a/tests/js/test_rail_groups_daily_first.js b/tests/js/test_rail_groups_daily_first.js
-index a36ee9e5..d7dd0f69 100644
+index a36ee9e5d..d7dd0f690 100644
 --- a/tests/js/test_rail_groups_daily_first.js
 +++ b/tests/js/test_rail_groups_daily_first.js
 @@ -27,7 +27,7 @@ const groups = [...block.matchAll(/\{ id: "(\w+)",[^\n]*ids: \[([^\]]*)\]([^\n]*
@@ -350,7 +350,7 @@ index a36ee9e5..d7dd0f69 100644
  // The page restored at start-up shows its group; Chat has no group and keeps the one open last.
  const boot = SRC.slice(SRC.indexOf("function khoiPhucTrang()"), SRC.indexOf("function navigateTo(id)"));
 diff --git a/tests/js/test_resources_ask_ai.js b/tests/js/test_resources_ask_ai.js
-index c280364f..3b9eee48 100644
+index c280364f7..3b9eee489 100644
 --- a/tests/js/test_resources_ask_ai.js
 +++ b/tests/js/test_resources_ask_ai.js
 @@ -34,15 +34,15 @@ const bytes = new Function("value", "locale", res.slice(res.indexOf("function by
@@ -373,7 +373,7 @@ index c280364f..3b9eee48 100644
  api.askInChat("hello");
  check("it opens the chat and types the request", nav.join() === "chat" && input.value === "hello");
 diff --git a/tests/js/test_set_password.js b/tests/js/test_set_password.js
-index 9e4ea84a..3c7da4b3 100644
+index 9e4ea84a3..3c7da4b38 100644
 --- a/tests/js/test_set_password.js
 +++ b/tests/js/test_set_password.js
 @@ -131,7 +131,7 @@ check("every screen word is in both dictionaries, with no em dash", () => {
@@ -386,22 +386,22 @@ index 9e4ea84a..3c7da4b3 100644
      "the temporary password works until replaced");
    assert.ok(!/[\u2013\u2014]/.test(src + read("set-password.css") + read("set-password.html")));
 diff --git a/tests/js/test_startup_bundle_single_page.js b/tests/js/test_startup_bundle_single_page.js
-index 79be7b0e..30f583bf 100644
+index e0a37c9ce..ea7c4a352 100644
 --- a/tests/js/test_startup_bundle_single_page.js
 +++ b/tests/js/test_startup_bundle_single_page.js
-@@ -180,7 +180,9 @@ check("the partners group is first in the background load", /UU_TIEN = \["congvi
- //    gained the one sign-out step, the check every writer of chat data makes before it stores (app.js, fetch-gop.js,
- //    chat-goal.js) and the listener that makes other tabs leave. The check must exist before the first message is
- //    stored and the listener before another tab signs out, so this is start-up code by nature.
--const CEILING = 2887 * 1024;
-+//    2899 (FRIDAY OS, 2026-12-24, +10 KB): friday-welcome.js, friday-han-muc.js, the longer name and the rail that
+@@ -194,7 +194,9 @@ check("the partners group is first in the background load", /UU_TIEN = \["congvi
+ //    inbox, and asks both and the plugin items again when the account comes back to the page, so a right given while it
+ //    is signed in shows up. The menu is on every screen, so this is start-up code by nature; the page itself is the
+ //    lazy group "account" (member-agents.js).
+-const CEILING = 2892 * 1024;
++//    2904 (FRIDAY OS, 2026-12-25, +11 KB): friday-welcome.js, friday-han-muc.js, the longer name and the rail that
 +//    keeps several groups open.
-+const CEILING = 2899 * 1024;
++const CEILING = 2904 * 1024;
  const size = eager.reduce((sum, f) => sum + fs.statSync(path.join(ROOT, "dashboard", f)).size, 0);
  check("start-up JS stays under " + Math.round(CEILING / 1024) + " KB (3,572 KB before 2026-11-23, 3,208 KB after)", size <= CEILING,
    Math.round(size / 1024) + " KB in " + eager.length + " files");
 diff --git a/tests/js/test_tab_model_local.js b/tests/js/test_tab_model_local.js
-index b405948f..eecb99e1 100644
+index b405948f6..eecb99e10 100644
 --- a/tests/js/test_tab_model_local.js
 +++ b/tests/js/test_tab_model_local.js
 @@ -132,8 +132,8 @@ check("nói thẳng VPS chạy model local sẽ chậm",
@@ -416,7 +416,7 @@ index b405948f..eecb99e1 100644
  // /api/show. Đoán qua tên ở giao diện trượt đúng những cái phổ biến nhất (all-minilm, bge-m3).
  check("giao diện đọc cờ của server chứ không tự đoán",
 diff --git a/tests/js/test_tasks_stats_0428.js b/tests/js/test_tasks_stats_0428.js
-index abac9ff9..f4bb1c58 100644
+index abac9ff93..f4bb1c586 100644
 --- a/tests/js/test_tasks_stats_0428.js
 +++ b/tests/js/test_tasks_stats_0428.js
 @@ -1,5 +1,5 @@
@@ -462,7 +462,7 @@ index abac9ff9..f4bb1c58 100644
    check("every stats string in both languages", [...keys].every((k) => vi[k] && en[k]), [...keys].filter((k) => !vi[k] || !en[k]).join(","));
    check("no long dashes in them", [...keys].every((k) => !/[–—]/.test(vi[k] + en[k])));
 diff --git a/tests/js/test_text_size.js b/tests/js/test_text_size.js
-index 5cdd8eb9..6d4b70f5 100644
+index 5cdd8eb9e..6d4b70f52 100644
 --- a/tests/js/test_text_size.js
 +++ b/tests/js/test_text_size.js
 @@ -86,7 +86,8 @@ if (boot) {
@@ -476,7 +476,7 @@ index 5cdd8eb9..6d4b70f5 100644
    check("Small is 0.9 (Android too)", b.TS.scale() === 0.9 && part(b.meta.content, "initial-scale") === "0.9");
    b = open({ ua: ANDROID, w: 412, h: 915, stored: { "javis.textSize": "l" } });
 diff --git a/tests/js/test_the_viec_nen.js b/tests/js/test_the_viec_nen.js
-index 415ad95d..ffef1d57 100644
+index 415ad95d6..ffef1d575 100644
 --- a/tests/js/test_the_viec_nen.js
 +++ b/tests/js/test_the_viec_nen.js
 @@ -74,9 +74,9 @@ check("tên việc được escape", m._bubble._html.indexOf("<b>tên</b>") ===
@@ -493,7 +493,7 @@ index 415ad95d..ffef1d57 100644
  // ---- 3. ve: dòng đã giao (giọng nói) nằm DƯỚI bong bóng, không biến bong bóng thành thẻ ----
  m = msgGia("Ừ, để xem ngay.");
 diff --git a/tests/js/test_theme_schedule.js b/tests/js/test_theme_schedule.js
-index 40e94d3b..b8533a4a 100644
+index 40e94d3b7..b8533a4ad 100644
 --- a/tests/js/test_theme_schedule.js
 +++ b/tests/js/test_theme_schedule.js
 @@ -89,7 +89,7 @@ const at = (h, m) => new Date(2026, 9, 4, h, m || 0).getTime();
@@ -506,7 +506,7 @@ index 40e94d3b..b8533a4a 100644
    check("unknown mode falls back to Auto", b.store["javis.theme"] === "auto" && b.light());
  }
 diff --git a/tests/python/test_agy_dan_ma_tu_terminal.py b/tests/python/test_agy_dan_ma_tu_terminal.py
-index fbd74374..e69bd97d 100644
+index fbd743749..e69bd97d5 100644
 --- a/tests/python/test_agy_dan_ma_tu_terminal.py
 +++ b/tests/python/test_agy_dan_ma_tu_terminal.py
 @@ -106,8 +106,8 @@ finally:
@@ -521,7 +521,7 @@ index fbd74374..e69bd97d 100644
        "curl" in (hd.get("cuu_ho") or ""))
  
 diff --git a/tests/python/test_background_prompt.py b/tests/python/test_background_prompt.py
-index 92997476..38d2a3dc 100644
+index 92997476e..38d2a3dce 100644
 --- a/tests/python/test_background_prompt.py
 +++ b/tests/python/test_background_prompt.py
 @@ -14,6 +14,7 @@ from _paths import ROOT, SERVER  # noqa: E402,F401
@@ -551,7 +551,7 @@ index 92997476..38d2a3dc 100644
        "(it changed: read the new rule, carry it into background_prompt.CONTRACT if a background job needs it, then set "
        "REVIEWED_CLAUDE_MD_SHA256 to the new hash)",
 diff --git a/tests/python/test_cai_go_goi.py b/tests/python/test_cai_go_goi.py
-index f7e9efdc..ae134805 100644
+index f7e9efdcf..ae1348057 100644
 --- a/tests/python/test_cai_go_goi.py
 +++ b/tests/python/test_cai_go_goi.py
 @@ -208,7 +208,7 @@ with tempfile.TemporaryDirectory() as td:
@@ -573,7 +573,7 @@ index f7e9efdc..ae134805 100644
  src_c = (DASHBOARD / "console.js").read_text(encoding="utf-8")
  check("trang Gói đăng ký trong rail", '"packs"' in src_c and "JavisPacks" in src_c)
 diff --git a/tests/python/test_engine_ngang_quyen.py b/tests/python/test_engine_ngang_quyen.py
-index 8854e346..9aef473c 100644
+index 8854e3466..9aef473c0 100644
 --- a/tests/python/test_engine_ngang_quyen.py
 +++ b/tests/python/test_engine_ngang_quyen.py
 @@ -124,12 +124,12 @@ for name, text in (("system prompt (CLAUDE.md)", CLAUDE_MD),
@@ -593,7 +593,7 @@ index 8854e346..9aef473c 100644
  # Gemini từng bị sót khỏi MCP_PROVIDERS nên trang Ứng dụng báo nhầm "chưa hỗ trợ gọi công cụ"
  # dù _api_stream_mcp đã phục vụ nó. Danh sách trên UI phải khớp danh sách thật ở server.
 diff --git a/tests/python/test_english_identifiers.py b/tests/python/test_english_identifiers.py
-index 6c7e24c3..3c5c5381 100644
+index 6c7e24c36..3c5c53816 100644
 --- a/tests/python/test_english_identifiers.py
 +++ b/tests/python/test_english_identifiers.py
 @@ -62,6 +62,11 @@ def is_vietnamese(name: str) -> bool:
@@ -620,7 +620,7 @@ index 6c7e24c3..3c5c5381 100644
              bad.add("<file>")
          if bad:
 diff --git a/tests/python/test_goi_chay_ma.py b/tests/python/test_goi_chay_ma.py
-index 16a3a7e4..e46dfadb 100644
+index 16a3a7e4c..e46dfadb3 100644
 --- a/tests/python/test_goi_chay_ma.py
 +++ b/tests/python/test_goi_chay_ma.py
 @@ -227,7 +227,7 @@ _VI = json.loads((DASHBOARD / "i18n" / "vi.json").read_text(encoding="utf-8"))
@@ -633,7 +633,7 @@ index 16a3a7e4..e46dfadb 100644
        'class="pl-bypack" data-open=' in src_js and "cs.pl_d_pack_note" in src_js)
  
 diff --git a/tests/python/test_install_ping.py b/tests/python/test_install_ping.py
-index b616e677..c18a3f6f 100644
+index b616e6771..c18a3f6fe 100644
 --- a/tests/python/test_install_ping.py
 +++ b/tests/python/test_install_ping.py
 @@ -351,14 +351,14 @@ for name in ("before-install.en.txt", "before-install.vi.txt"):
@@ -657,7 +657,7 @@ index b616e677..c18a3f6f 100644
        re.search(r'if "install_ping" in patch:[^\n]*\n\s+cfg\["install_ping"\] = bool\(patch\["install_ping"\]\)', main_src)
        is not None)
 diff --git a/tests/python/test_loi_go_duoc.py b/tests/python/test_loi_go_duoc.py
-index 3a869015..5eb69a19 100644
+index 3a8690153..5eb69a19f 100644
 --- a/tests/python/test_loi_go_duoc.py
 +++ b/tests/python/test_loi_go_duoc.py
 @@ -1,11 +1,11 @@
@@ -713,7 +713,7 @@ index 3a869015..5eb69a19 100644
  # Lỗi THẬT ở bản dựng đầu: khoá loại gõ "connector" số ít trong khi `core_off.LOAI` là
  # "connectors" số nhiều. `da_go` trả rỗng hoàn toàn im lặng, nên MỌI connector mãi mãi hiện là
 diff --git a/tests/python/test_meta_pages.py b/tests/python/test_meta_pages.py
-index 03cb2d8c..5d646e49 100644
+index 03cb2d8c1..5d646e496 100644
 --- a/tests/python/test_meta_pages.py
 +++ b/tests/python/test_meta_pages.py
 @@ -52,9 +52,9 @@ ctx = _Ctx()
@@ -744,7 +744,7 @@ index 03cb2d8c..5d646e49 100644
      reel_seq = []
  
 diff --git a/tests/python/test_muc_dung_moi.py b/tests/python/test_muc_dung_moi.py
-index 3f3a71f5..586894e3 100644
+index 3f3a71f55..586894e38 100644
 --- a/tests/python/test_muc_dung_moi.py
 +++ b/tests/python/test_muc_dung_moi.py
 @@ -533,8 +533,8 @@ check("CANARY: thông báo tan sau khi hiện, không dính lại mãi",
@@ -759,7 +759,7 @@ index 3f3a71f5..586894e3 100644
  # Việc nền chạy bằng API key phải ghi mức dùng, không thì trần tiền không thấy chính khoản
  # chi mà nó sinh ra để chặn.
 diff --git a/tests/python/test_pack_signatures.py b/tests/python/test_pack_signatures.py
-index c5f57464..1d0a5548 100644
+index c5f57464a..1d0a55486 100644
 --- a/tests/python/test_pack_signatures.py
 +++ b/tests/python/test_pack_signatures.py
 @@ -149,7 +149,7 @@ check("a hand-uploaded zip that is not a signed release: unverified",
@@ -773,7 +773,7 @@ index c5f57464..1d0a5548 100644
  tmp = Path(tempfile.mkdtemp(prefix="javis-pack-sig-dirs-"))
 diff --git a/tests/python/test_reader_keeper_fork.py b/tests/python/test_reader_keeper_fork.py
 new file mode 100644
-index 00000000..e472e352
+index 000000000..e472e3522
 --- /dev/null
 +++ b/tests/python/test_reader_keeper_fork.py
 @@ -0,0 +1,62 @@
@@ -840,7 +840,7 @@ index 00000000..e472e352
 +print(("ok   " if gone else "FAIL ") + "in the parent the reader is still given back when its thread ends")
 +sys.exit(0 if done and gone else 1)
 diff --git a/tests/python/test_tao_file_tu_chat.py b/tests/python/test_tao_file_tu_chat.py
-index a3ca4e9c..19fdbfc8 100644
+index a3ca4e9cf..19fdbfc88 100644
 --- a/tests/python/test_tao_file_tu_chat.py
 +++ b/tests/python/test_tao_file_tu_chat.py
 @@ -204,7 +204,7 @@ check("engine: id chết bị bỏ ngay trong vòng đọc sự kiện",
@@ -853,7 +853,7 @@ index a3ca4e9c..19fdbfc8 100644
  
  # ============================================================
 diff --git a/tests/python/test_team_core_dispatch.py b/tests/python/test_team_core_dispatch.py
-index 5890629a..86827f1b 100644
+index 5890629ad..86827f1bd 100644
 --- a/tests/python/test_team_core_dispatch.py
 +++ b/tests/python/test_team_core_dispatch.py
 @@ -200,7 +200,7 @@ check("kênh hỏng: không đánh dấu đã báo", asyncio.run(api.core_report
@@ -866,7 +866,7 @@ index 5890629a..86827f1b 100644
  check("cổng duyệt vẫn là của chủ: việc vẫn bị chặn sau khi báo", store.get_task(t2["id"])["status"] == "team_blocked")
  check("việc còn chờ chủ: vẫn theo dõi tiếp", any(t["id"] == t2["id"] for t in store.team_core_watch()))
 diff --git a/tests/python/test_telegram_agent.py b/tests/python/test_telegram_agent.py
-index 6246f59a..472fca6b 100644
+index 6246f59af..472fca6bc 100644
 --- a/tests/python/test_telegram_agent.py
 +++ b/tests/python/test_telegram_agent.py
 @@ -222,7 +222,7 @@ _k = OWNER + "@test-tham-dinh-vien"
@@ -879,7 +879,7 @@ index 6246f59a..472fca6b 100644
  check("/agent off: Javis answers", "JAVIS MAIN PROMPT" in FakeClaude.runs[-1]["system_prompt"])
  
 diff --git a/tests/python/test_terminal_cmd_goc.py b/tests/python/test_terminal_cmd_goc.py
-index e55dba37..f7b6629a 100644
+index e55dba37f..f7b6629a1 100644
 --- a/tests/python/test_terminal_cmd_goc.py
 +++ b/tests/python/test_terminal_cmd_goc.py
 @@ -73,7 +73,7 @@ check("Phien nhận extra_env và trộn vào env lúc mở shell",
@@ -892,7 +892,7 @@ index e55dba37..f7b6629a 100644
        "root" in hd["ghi_chu"])
  src_a = (SERVER / "antigravity_cli.py").read_text(encoding="utf-8")
 diff --git a/tests/python/test_voice_persona.py b/tests/python/test_voice_persona.py
-index 2b065e3d..a0b0d3a6 100644
+index 2b065e3d2..a0b0d3a63 100644
 --- a/tests/python/test_voice_persona.py
 +++ b/tests/python/test_voice_persona.py
 @@ -40,7 +40,7 @@ for label, base in (("voice_live.SYSTEM_PROMPT", voice_live.SYSTEM_PROMPT),
@@ -914,7 +914,7 @@ index 2b065e3d..a0b0d3a6 100644
  # --- every call path reads it (code reading: these paths run engines) ---
  src = (SERVER / "main.py").read_text(encoding="utf-8")
 diff --git a/tests/python/test_voice_persona_payload.py b/tests/python/test_voice_persona_payload.py
-index a8f394af..a161f9b5 100644
+index a8f394af3..a161f9b58 100644
 --- a/tests/python/test_voice_persona_payload.py
 +++ b/tests/python/test_voice_persona_payload.py
 @@ -28,11 +28,11 @@ prompt = voice_persona.apply(voice_live.CHATGPT_LIVE_PROMPT, name, block)
