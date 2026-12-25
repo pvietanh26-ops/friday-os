@@ -91,6 +91,7 @@ def main() -> int:
     apply_colors()
     apply_theme()
     copy_logos()
+    apply_github_page()
     apply_patches()
     return 0
 
@@ -207,6 +208,35 @@ def copy_logos() -> None:
             n += 1
     if n:
         print(f"FRIDAY OS logo: chep {n} anh vao dashboard/")
+
+
+# Trang gioi thieu tren GitHub (anh Viet Anh 25/12/2026). GitHub hien .github/README.md TRUOC README.md o goc, nen trang
+# cua FRIDAY nam o do va README.md cua tac gia (nhieu bai kiem thu doc) chi them mot khung chi duong o dau.
+# Nguon de sua: friday/trang-github.md. Hai thu muc cung mot cap nen link "../" dung nhu nhau.
+README_NOTE_START = "<!-- FRIDAY OS note -->"
+README_NOTE_END = "<!-- /FRIDAY OS note -->"
+README_NOTE = f"""{README_NOTE_START}
+> [!IMPORTANT]
+> **This repository is FRIDAY OS**, a separate Vietnamese edition of Javis OS. To install FRIDAY, follow
+> [.github/README.md](.github/README.md). The page below is the original Javis OS README: its commands, installers and
+> Docker files install Javis OS, not FRIDAY.
+{README_NOTE_END}
+
+"""
+
+
+def apply_github_page() -> None:
+    src = (ROOT / "friday" / "trang-github.md").read_text(encoding="utf-8")
+    dst = ROOT / ".github" / "README.md"
+    if not dst.exists() or dst.read_text(encoding="utf-8") != src:
+        dst.write_text(src, encoding="utf-8")
+        print("FRIDAY OS: da cap nhat trang gioi thieu .github/README.md")
+    root = ROOT / "README.md"
+    text = root.read_text(encoding="utf-8")
+    body = text.split(README_NOTE_END, 1)[1].lstrip("\n") if text.startswith(README_NOTE_START) else text
+    if README_NOTE + body != text:
+        root.write_text(README_NOTE + body, encoding="utf-8")
+        print("FRIDAY OS: da them khung chi duong vao README.md")
 
 
 # Mau cam cua ban goc viet cung trong CSS/JS (ngoai bien mau) -> vang Trusted Mentor.

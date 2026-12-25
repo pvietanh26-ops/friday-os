@@ -61,6 +61,8 @@ git add -u
 git add friday
 # File FRIDAY them vao dashboard/ (friday-*.js, bieu tuong) khong co trong ban goc: "add -u" bo qua, phai them tay.
 git add dashboard/friday-*.js
+# Trang gioi thieu GitHub cua FRIDAY (rebrand.py chep tu friday/trang-github.md), ban goc khong co.
+git add .github/README.md
 git commit -q -m "Cap nhat len Javis OS ${VER} va ap lai FRIDAY OS (friday/update.sh)"
 trap - ERR
 
