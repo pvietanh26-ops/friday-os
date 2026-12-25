@@ -16,6 +16,7 @@ An toàn:
 from __future__ import annotations
 
 import io
+import os
 import time
 import zipfile
 from datetime import datetime
@@ -29,7 +30,8 @@ from .kho import TT_CHIEN_DICH, TRANG_THAI, KhongThay, LoiKho
 from .mau import dien
 
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
-TRANG = "https://friday.vietanhmentor.com/ext/friday-cham-khach-zalo/"
+# Dia chi may nay de dan link vao cau tra loi: dat FRIDAY_DIA_CHI trong .env, bo trong thi la may dang chay.
+TRANG = (os.getenv("FRIDAY_DIA_CHI") or "http://localhost:7777").strip().rstrip("/") + "/ext/friday-cham-khach-zalo/"
 TRAN_ZIP = 60 * 1024 * 1024
 VAI_COT = {"sdt": "số điện thoại", "ten": "họ tên", "xung_ho": "xưng hô / giới tính", "noi_dung_rieng": "nội dung riêng",
            "ghi_chu": "ghi chú"}

@@ -21,7 +21,7 @@ const soLink = (h) => (h.match(/<a /g) || []).length;
 for (const [cau, href] of [
   ["Trang bando.vietanhmentor.com nhe", "https://bando.vietanhmentor.com"],
   ["Xem www.facebook.com/abc?x=1.", "https://www.facebook.com/abc?x=1"],
-  ["Vao friday.vietanhmentor.com/ext/friday-cham-khach-zalo/ de xem", "https://friday.vietanhmentor.com/ext/friday-cham-khach-zalo/"],
+  ["Vao friday.tencuaban.com/ext/friday-cham-khach-zalo/ de xem", "https://friday.tencuaban.com/ext/friday-cham-khach-zalo/"],
   ["Shop abc.com.vn day", "https://abc.com.vn"],
   ["(vietanhmentor.com)", "https://vietanhmentor.com"],
 ]) {
