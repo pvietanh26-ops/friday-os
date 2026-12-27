@@ -52,7 +52,7 @@ Lệnh dựng dừng lại nếu khu Friday OS thiếu câu gốc nào, link n�
 ## Hỏi đáp và Buổi học
 
 - Trang Hỏi đáp tự gom từ các mục có số câu gốc (`[1.4]`) trong khu Friday OS. Sửa ở bài thì trang này đổi theo, không viết hai lần.
-- Buổi học ghi ở `noi-dung/buoi-hoc.md`, mẫu nằm đầu tệp. Có ít nhất một buổi thì trang và nút Buổi học mới hiện.
+- Buổi học ghi ở `noi-dung/buoi-hoc.md`, mẫu nằm đầu tệp, tự xếp buổi mới lên đầu. Video YouTube, Google Drive phát ngay trên trang, link khác mở thẻ mới. Có ít nhất một buổi thì trang và nút Buổi học mới hiện.
 
 ## Hiệu ứng cuộn
 

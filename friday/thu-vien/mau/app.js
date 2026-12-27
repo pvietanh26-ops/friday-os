@@ -55,8 +55,8 @@
   const it = matchMedia("(prefers-reduced-motion: reduce)");
   const co = "IntersectionObserver" in window;
   const VAT = ".cards > li, .flow > li, .vaora li, .vaora .giua, .vaora > i, .chon .hoi, .chon li, .buoc > li, .cham > li, .bang tr, .hang > li";
-  const GOP = ".cards, .flow, .vaora, .chon, .buoc, .cham, .bang, .duoc, .muc-luc section, .hai-cua, .can";
-  const vat = (t) => $$(".trang > header > *, .trong-bai, .muc > *, .da-hoc, .chuyen, .cua, .hd > *, .nha > section > h2, .muc-luc section > div, " + VAT, t).filter((x) => !x.matches(GOP));
+  const GOP = ".so-cau, .cards, .flow, .vaora, .chon, .buoc, .cham, .bang, .duoc, .muc-luc section, .hai-cua, .can";
+  const vat = (t) => $$(".trang > header > *, .trong-bai, .muc > *, .da-hoc, .chuyen, .cua, .hd > *, .buoi, .nha > section > h2, .muc-luc section > div, " + VAT, t).filter((x) => !x.matches(GOP));
   const batLen = co && new IntersectionObserver((ds) => ds.filter((x) => x.isIntersecting).forEach((x, i) => {
     batLen.unobserve(x.target);
     x.target.style.setProperty("--tre", Math.min(i * 65, 780) + "ms");
@@ -98,22 +98,24 @@
     vat(t).forEach((x) => { x.classList.remove("thay"); x.classList.add("an"); batLen.observe(x); });
   }
 
-  // Hỏi đáp: lọc theo chữ và theo nhóm.
-  const hd = $(".hoi-dap");
-  const cau = $$("details", hd).map((d) => [d, bodau(d.textContent)]);
-  const locChu = $(".loc input", hd), locNhom = $(".loc select", hd);
-  function loc() {
-    const tu = bodau(locChu.value).split(/\s+/).filter(Boolean);
-    let dem = 0;
-    cau.forEach(([d, c]) => {
-      const co = (!locNhom.value || d.parentElement.dataset.nhom === locNhom.value) && tu.every((x) => c.includes(x));
-      d.hidden = !co;
-      dem += co;
-    });
-    $$(".hd", hd).forEach((s) => { s.hidden = !$("details:not([hidden])", s); });
-    $(".so-cau", hd).textContent = tu.length || locNhom.value ? (dem ? "Có " + dem + " câu" : "Không có câu nào khớp. Thử chữ ngắn hơn.") : "";
-  }
-  locChu.oninput = locNhom.onchange = loc;
+  // Hỏi đáp, Buổi học: lọc theo chữ và theo nhóm.
+  $$(".co-loc").forEach((t) => {
+    const vat = $$("[data-nhom]", t).map((d) => [d, bodau(d.textContent)]);
+    const chu = $(".loc input", t), nhom = $(".loc select", t);
+    const loc = () => {
+      const tu = bodau(chu.value).split(/\s+/).filter(Boolean), n = nhom ? nhom.value : "";
+      let dem = 0;
+      vat.forEach(([d, c]) => {
+        const co = (!n || d.dataset.nhom === n) && tu.every((x) => c.includes(x));
+        d.hidden = !co;
+        dem += co;
+      });
+      $$(".hd", t).forEach((s) => { s.hidden = !$("details:not([hidden])", s); });
+      $(".so-cau", t).textContent = tu.length || n ? (dem ? "Có " + dem + " kết quả" : "Không có gì khớp. Thử chữ ngắn hơn.") : "";
+    };
+    chu.oninput = loc;
+    if (nhom) nhom.onchange = loc;
+  });
 
   // Vạch tiến độ đọc ở mép dưới thanh đầu.
   const vach = $(".doc");
@@ -166,21 +168,27 @@
     luu("fr-tv-nen", goc.dataset.theme);
   };
 
-  // Video: bấm mới tải trình phát, sang bài khác thì tắt.
-  $$(".video .phat").forEach((a) => {
+  // Video: bấm mới tải trình phát, sang bài khác thì tắt. Ở Buổi học, trình phát mở ngay dưới buổi đó.
+  let tatVideo = () => {};
+  addEventListener("hashchange", () => tatVideo());
+  $$("a[data-nhung]").forEach((a) => {
     a.onclick = (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey) return;
       e.preventDefault();
-      const k = document.createElement("iframe");
+      const dangMo = a.dataset.mo;
+      tatVideo();
+      if (dangMo) return;
+      const k = document.createElement("iframe"), buoi = a.closest(".buoi");
       k.src = a.dataset.nhung;
-      k.title = a.textContent;
+      k.title = buoi ? $("h2", buoi).textContent : a.textContent;
       k.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
       k.allowFullscreen = true;
       k.referrerPolicy = "strict-origin-when-cross-origin";
-      a.replaceWith(k);
-      k.focus();
-      const tat = () => { if (!k.offsetParent) { k.replaceWith(a); removeEventListener("hashchange", tat); } };
-      addEventListener("hashchange", tat);
+      if (buoi) { buoi.append(k); a.textContent = "Đóng video"; a.dataset.mo = "1"; } else { a.replaceWith(k); k.focus(); }
+      tatVideo = () => {
+        if (buoi) { k.remove(); a.textContent = "Xem ngay"; delete a.dataset.mo; } else k.replaceWith(a);
+        tatVideo = () => {};
+      };
     };
   });
 

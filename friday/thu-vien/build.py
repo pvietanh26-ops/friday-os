@@ -6,6 +6,7 @@
 
 Không cần thư viện ngoài. Cú pháp nội dung: xem README.md cùng thư mục.
 """
+import datetime
 import html
 import re
 import shutil
@@ -107,21 +108,27 @@ def so_do(loai, dong):
     return f'<{tag} class="{loai} n{len(o)}">{muc}</{tag}>'
 
 
-def video(d):
-    """`link|tên|mô tả` thành khung video. Bấm mới tải trình phát, để trang nhẹ."""
-    link, ten, *mo_ta = [x.strip() for x in d.split("|")]
+def nhung(link):
+    """Địa chỉ trình phát và tên nơi chứa video. Link khác YouTube, Drive thì không nhúng được."""
     yt = re.search(r"(?:youtu\.be/|youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/|embed/))([\w-]{11})(?![\w-])", link)
     dr = re.search(r"drive\.google\.com/(?:file/d/|open\?id=)([\w-]{20,})", link)
     if yt:
-        nhung, nguon = f"https://www.youtube-nocookie.com/embed/{yt[1]}?autoplay=1&rel=0", "YouTube"
-    elif dr:
-        nhung, nguon = f"https://drive.google.com/file/d/{dr[1]}/preview", "Google Drive"
-    else:
+        return f"https://www.youtube-nocookie.com/embed/{yt[1]}?autoplay=1&rel=0", "YouTube"
+    if dr:
+        return f"https://drive.google.com/file/d/{dr[1]}/preview", "Google Drive"
+    return None, None
+
+
+def video(d):
+    """`link|tên|mô tả` thành khung video. Bấm mới tải trình phát, để trang nhẹ."""
+    link, ten, *mo_ta = [x.strip() for x in d.split("|")]
+    khung, nguon = nhung(link)
+    if not khung:
         raise SystemExit(f"LỖI: @video chỉ nhận link YouTube hoặc Google Drive: {link}")
     phu = f"<span>{inline(mo_ta[0])}</span>" if mo_ta else ""
     lien = html.escape(link)
     doc = " doc" if "/shorts/" in link else ""
-    return (f'<figure class="video{doc}"><a class="phat" href="{lien}" target="_blank" rel="noopener" data-nhung="{html.escape(nhung)}">'
+    return (f'<figure class="video{doc}"><a class="phat" href="{lien}" target="_blank" rel="noopener" data-nhung="{html.escape(khung)}">'
             '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31"/><path d="M26 20.5v23l19-11.5z"/></svg>'
             f'<b>{html.escape(ten)}</b></a><figcaption>{phu}<a href="{lien}" target="_blank" rel="noopener">Mở trên {nguon}</a></figcaption></figure>')
 
@@ -234,11 +241,11 @@ def hoi_dap(phan):
         if not cau:
             continue
         dem += len(cau)
-        o = "".join(f'<details><summary>{inline(m["ten"])}</summary><div class="dap">{than_bai(m["dong"], "Friday")}'
+        o = "".join(f'<details data-nhom="{p["so"]}"><summary>{inline(m["ten"])}</summary><div class="dap">{than_bai(m["dong"], "Friday")}'
                     f'<p class="xem"><a href="#{b["slug"]}--{m["id"]}">Xem trong bài {b["so"]}: {inline(b["ten"])}</a></p></div></details>' for b, m in cau)
         loi_di += f'<option value="{p["so"]}">{p["ten"]}</option>'
-        nhom += f'<section class="hd" data-nhom="{p["so"]}"><h2>{p["ten"]} <small>{len(cau)} câu</small></h2>{o}</section>'
-    return (f'<article class="trang hoi-dap" data-trang="hoi-dap" data-ten="Hỏi đáp" hidden><header><p class="mat">Friday OS · {dem} câu</p>'
+        nhom += f'<section class="hd"><h2>{p["ten"]} <small>{len(cau)} câu</small></h2>{o}</section>'
+    return (f'<article class="trang co-loc" data-trang="hoi-dap" data-ten="Hỏi đáp" hidden><header><p class="mat">Friday OS · {dem} câu</p>'
             '<h1 tabindex="-1">Hỏi đáp</h1><p class="dan">Bấm vào câu hỏi để xem trả lời. Gõ vài chữ để lọc.</p>'
             '<div class="loc"><input type="search" placeholder="Ví dụ: VPS, mật khẩu, Telegram" aria-label="Lọc câu hỏi" autocomplete="off">'
             f'<select aria-label="Chọn nhóm"><option value="">Tất cả nhóm</option>{loi_di}</select></div>'
@@ -246,20 +253,37 @@ def hoi_dap(phan):
 
 
 def buoi_hoc():
-    """Trang ghi lại buổi học. Chưa có buổi nào thì không hiện trang và mục trên thanh bên."""
+    """Trang ghi lại buổi học, buổi mới nhất lên đầu. Chưa có buổi nào thì không hiện trang và nút trên thanh bên."""
     buoi = []
     for d in (NOI_DUNG / "buoi-hoc.md").read_text("utf-8").splitlines():
         if d.startswith("## "):
-            ngay, ten, link, mo_ta = d[3:].split("|")
-            buoi.append([ngay, ten, link, mo_ta, []])
-        elif buoi:
-            buoi[-1][4].append(d)
+            luc, khoa, ten, link = [x.strip() for x in d[3:].split("|")]
+            if not link.startswith("https://"):
+                raise SystemExit(f"LỖI: buổi học cần link https: {ten}")
+            buoi.append((datetime.datetime.strptime(luc, "%d/%m/%Y %H:%M"), khoa, ten, link, []))
+        elif buoi and d.startswith("- "):
+            buoi[-1][4].append(d[2:])
     if not buoi:
         return ""
-    o = "".join(f'<section class="muc" id="buoi-hoc--{slug(ten)}"><h2>{inline(ten)}<small class="ngay">{ngay}</small></h2>'
-                f'{video(f"{link}|{ten}|{mo_ta}")}{than_bai(dong, "Friday")}</section>' for ngay, ten, link, mo_ta, dong in buoi)
-    return (f'<article class="trang" data-trang="buoi-hoc" data-ten="Buổi học" data-phan="Ghi lại buổi học" hidden><header><p class="mat">{len(buoi)} buổi</p>'
-            f'<h1 tabindex="-1">Buổi học</h1><p class="dan">Lỡ buổi nào, xem lại buổi đó.</p></header>{o}</article>')
+    buoi.sort(key=lambda x: x[0], reverse=True)
+    thu = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]
+    nhom = list(dict.fromkeys(b[1].split(" · ")[0] for b in buoi))
+    the = ""
+    for luc, khoa, ten, link, y in buoi:
+        khung = nhung(link)[0]
+        dl = f' data-nhung="{html.escape(khung)}"' if khung else ""
+        ds = f'<ul class="y">{"".join(f"<li>{inline(x)}</li>" for x in y)}</ul>' if y else ""
+        the += (f'<li class="buoi" data-nhom="{html.escape(khoa.split(" · ")[0])}"><time datetime="{luc:%Y-%m-%dT%H:%M}"><b>{luc:%d}</b>Th{luc:%m}</time>'
+                f'<div><h2>{inline(ten)}</h2><p>{inline(khoa)} · {thu[luc.weekday()]}, {luc:%d/%m/%Y} · {luc:%H:%M}</p>{ds}</div>'
+                f'<a class="xem-ngay" href="{html.escape(link)}" target="_blank" rel="noopener"{dl} aria-label="Xem ngay: {html.escape(ten)}">Xem ngay</a></li>')
+    chon = ""
+    if len(nhom) > 1:
+        chon = ('<select aria-label="Chọn khóa"><option value="">Tất cả</option>'
+                + "".join(f"<option>{html.escape(n)}</option>" for n in nhom) + "</select>")
+    return (f'<article class="trang co-loc" data-trang="buoi-hoc" data-ten="Buổi học" hidden><header><p class="mat">{len(buoi)} buổi · mới nhất {buoi[0][0]:%d/%m/%Y}</p>'
+            '<h1 tabindex="-1">Buổi học</h1><p class="dan">Lỡ buổi nào, xem lại buổi đó.</p>'
+            f'<div class="loc"><input type="search" placeholder="Tìm ngày, khóa hoặc chủ đề" aria-label="Lọc buổi học" autocomplete="off">{chon}</div>'
+            f'<p class="so-cau" role="status"></p></header><ul class="ds-buoi">{the}</ul></article>')
 
 
 def dung(phan, bai):
