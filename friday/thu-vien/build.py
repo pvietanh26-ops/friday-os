@@ -231,25 +231,36 @@ def kiem(phan):
     return loi, bai
 
 
+# Nhóm trên trang Hỏi đáp: tên, các phần của khu Friday OS nằm trong nhóm, hình vẽ của biểu tượng.
+NHOM_HOI = [
+    ("Bắt đầu và cài đặt", ("Làm quen", "Cài đặt"), '<path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14"/>'),
+    ("Dùng hằng ngày", ("Dùng hằng ngày", "Đội trợ lý", "Zalo, nội dung, hạn mức"), '<path d="M4.5 6.5h15v10h-9l-4 3.5v-3.5h-2zM8.5 10h7M8.5 13h4"/>'),
+    ("Kết nối và chatbot", ("Kết nối", "Chatbot cho khách"), '<path d="M9 3.5V8m6-4.5V8M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v3.5"/>'),
+    ("Chi phí và an toàn", ("Model AI và chi phí", "An toàn và vận hành"), '<path d="M12 3.5 19 6v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2.200 2.200L15.200 10"/>'),
+    ("Gỡ lỗi", ("Gỡ lỗi và hỗ trợ",), '<path d="M12 4 21 19.5H3zM12 10v4.5M12 17v.2"/>'),
+]
+
+
 def hoi_dap(phan):
     """Gom mọi mục có số câu gốc của khu Friday OS thành một trang hỏi đáp, trả lời lấy thẳng từ bài."""
-    nhom, dem, loi_di = "", 0, ""
-    for p in phan:
-        if p["bai"][0]["khu"]["ma"] != "friday":
-            continue
-        cau = [(b, m) for b in p["bai"] for m in b["muc"] if m["goc"]]
-        if not cau:
-            continue
+    con = {p["ten"]: p for p in phan if p["bai"][0]["khu"]["ma"] == "friday"}
+    the, nhom, dem = "", "", 0
+    for n, (ten, gom, hinh) in enumerate(NHOM_HOI, 1):
+        cau = [(b, m) for t in gom for b in con.pop(t)["bai"] for m in b["muc"] if m["goc"]]
         dem += len(cau)
-        o = "".join(f'<details data-nhom="{p["so"]}"><summary>{inline(m["ten"])}</summary><div class="dap">{than_bai(m["dong"], "Friday")}'
+        icon = f'<svg viewBox="0 0 24 24" aria-hidden="true">{hinh}</svg>'
+        o = "".join(f'<details data-nhom="{n}"><summary>{inline(m["ten"])}</summary><div class="dap">{than_bai(m["dong"], "Friday")}'
                     f'<p class="xem"><a href="#{b["slug"]}--{m["id"]}">Xem trong bài {b["so"]}: {inline(b["ten"])}</a></p></div></details>' for b, m in cau)
-        loi_di += f'<option value="{p["so"]}">{p["ten"]}</option>'
-        nhom += f'<section class="hd"><h2>{p["ten"]} <small>{len(cau)} câu</small></h2>{o}</section>'
-    return (f'<article class="trang co-loc" data-trang="hoi-dap" data-ten="Hỏi đáp" hidden><header><p class="mat">Friday OS · {dem} câu</p>'
-            '<h1 tabindex="-1">Hỏi đáp</h1><p class="dan">Bấm vào câu hỏi để xem trả lời. Gõ vài chữ để lọc.</p>'
-            '<div class="loc"><input type="search" placeholder="Ví dụ: VPS, mật khẩu, Telegram" aria-label="Lọc câu hỏi" autocomplete="off">'
-            f'<select aria-label="Chọn nhóm"><option value="">Tất cả nhóm</option>{loi_di}</select></div>'
-            '<p class="so-cau" role="status"></p></header>' + nhom + '</article>')
+        the += f'<li><button type="button" class="nhom-{n}" data-toi="{n}">{icon}<b>{ten}</b><small>{len(cau)} câu</small></button></li>'
+        nhom += f'<section class="hd nhom-{n}" id="nhom-hoi-{n}"><h2 tabindex="-1">{icon}{ten}</h2>{o}</section>'
+    if con:
+        raise SystemExit(f"LỖI: phần chưa xếp vào nhóm hỏi đáp: {', '.join(con)}")
+    return ('<article class="trang nha co-loc trang-hoi" data-trang="hoi-dap" data-ten="Hỏi đáp" hidden><header class="chao">{{HOA}}'
+            '<h1 tabindex="-1">Hỏi đáp Friday</h1><p class="dan">Các câu hay hỏi, từ cài đặt tới chatbot.</p>'
+            f'<p class="so-lieu">{dem} câu hỏi · {len(NHOM_HOI)} nhóm</p></header>'
+            '<div class="loc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>'
+            '<input type="search" placeholder="Gõ để tìm: VPS, mật khẩu, Telegram" aria-label="Tìm câu hỏi" autocomplete="off"></div>'
+            f'<ul class="the-nhom">{the}</ul><p class="so-cau" role="status"></p>{nhom}</article>')
 
 
 def buoi_hoc():
@@ -337,7 +348,7 @@ def dung(phan, bai):
     logo = (GOC.parent / "brand/nguon/FRIDAY-Symbol-Ivory.svg").read_text("utf-8")
     hoa = re.sub(r"<svg [^>]*>", '<svg viewBox="0 0 1000 1000" aria-hidden="true" class="hoa">', logo, count=1)
     hoa = re.sub(r"<\?xml.*?\?>", "", hoa).replace('fill="#F8F5EE"', 'fill="currentColor"')
-    for k, v in {"MENU": "".join(menu), "TRANG": "\n".join(trang), "HOA": hoa.strip(), "PHU": phu,
+    for k, v in {"MENU": "".join(menu), "TRANG": "\n".join(trang), "PHU": phu, "HOA": hoa.strip(),
                  "SO_BAI": str(len(bai))}.items():
         ra = ra.replace("{{" + k + "}}", v)
     if CAM.search(ra) or "{{" in ra:

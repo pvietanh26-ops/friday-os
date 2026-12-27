@@ -56,7 +56,7 @@
   const co = "IntersectionObserver" in window;
   const VAT = ".cards > li, .flow > li, .vaora li, .vaora .giua, .vaora > i, .chon .hoi, .chon li, .buoc > li, .cham > li, .bang tr, .hang > li";
   const GOP = ".so-cau, .cards, .flow, .vaora, .chon, .buoc, .cham, .bang, .duoc, .muc-luc section, .hai-cua, .can";
-  const vat = (t) => $$(".trang > header > *, .trong-bai, .muc > *, .da-hoc, .chuyen, .cua, .hd > *, .buoi, .nha > section > h2, .muc-luc section > div, " + VAT, t).filter((x) => !x.matches(GOP));
+  const vat = (t) => $$(".trang > header > *, .trong-bai, .muc > *, .da-hoc, .chuyen, .cua, .hd > *, .buoi, .the-nhom li, .nha > .loc, .nha > section > h2, .muc-luc section > div, " + VAT, t).filter((x) => !x.matches(GOP));
   const batLen = co && new IntersectionObserver((ds) => ds.filter((x) => x.isIntersecting).forEach((x, i) => {
     batLen.unobserve(x.target);
     x.target.style.setProperty("--tre", Math.min(i * 65, 780) + "ms");
@@ -113,7 +113,14 @@
       $$(".hd", t).forEach((s) => { s.hidden = !$("details:not([hidden])", s); });
       $(".so-cau", t).textContent = tu.length || n ? (dem ? "Có " + dem + " kết quả" : "Không có gì khớp. Thử chữ ngắn hơn.") : "";
     };
-    chu.oninput = loc;
+    chu.oninput = () => { loc(); const g = $(".the-nhom", t); if (g) g.hidden = !!chu.value.trim(); };
+    $$("[data-toi]", t).forEach((b) => {
+      b.onclick = () => {
+        const h = $("#nhom-hoi-" + b.dataset.toi + " h2");
+        h.scrollIntoView({ behavior: it.matches ? "auto" : "smooth" });
+        h.focus({ preventScroll: true });
+      };
+    });
     if (nhom) nhom.onchange = loc;
   });
 
