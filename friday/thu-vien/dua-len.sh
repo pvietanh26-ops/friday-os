@@ -23,7 +23,8 @@ if grep -q "^$TEN " "$CADDY"; then
   echo "Caddy đã có $TEN, xong."
   exit 0
 fi
-if ! getent ahostsv4 "$TEN" >/dev/null; then
+# Hỏi thêm 8.8.8.8 vì máy chủ còn nhớ câu trả lời "chưa có" một lúc sau khi tạo bản ghi.
+if ! getent ahostsv4 "$TEN" >/dev/null && [ -z "$(dig +short "$TEN" @8.8.8.8)" ]; then
   echo "$TEN chưa có bản ghi DNS. Tạo xong thì chạy lại để bật trang."
   exit 0
 fi
