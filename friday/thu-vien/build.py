@@ -260,7 +260,8 @@ def buoi_hoc():
             luc, khoa, ten, link = [x.strip() for x in d[3:].split("|")]
             if not link.startswith("https://"):
                 raise SystemExit(f"LỖI: buổi học cần link https: {ten}")
-            buoi.append((datetime.datetime.strptime(luc, "%d/%m/%Y %H:%M"), khoa, ten, link, []))
+            _, _, gio = luc.partition(" ")
+            buoi.append((datetime.datetime.strptime(luc, "%d/%m/%Y %H:%M" if gio else "%d/%m/%Y"), khoa, ten, link, [], gio))
         elif buoi and d.startswith("- "):
             buoi[-1][4].append(d[2:])
     if not buoi:
@@ -269,12 +270,12 @@ def buoi_hoc():
     thu = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]
     nhom = list(dict.fromkeys(b[1].split(" · ")[0] for b in buoi))
     the = ""
-    for luc, khoa, ten, link, y in buoi:
+    for luc, khoa, ten, link, y, gio in buoi:
         khung = nhung(link)[0]
         dl = f' data-nhung="{html.escape(khung)}"' if khung else ""
         ds = f'<ul class="y">{"".join(f"<li>{inline(x)}</li>" for x in y)}</ul>' if y else ""
-        the += (f'<li class="buoi" data-nhom="{html.escape(khoa.split(" · ")[0])}"><time datetime="{luc:%Y-%m-%dT%H:%M}"><b>{luc:%d}</b>Th{luc:%m}</time>'
-                f'<div><h2>{inline(ten)}</h2><p>{inline(khoa)} · {thu[luc.weekday()]}, {luc:%d/%m/%Y} · {luc:%H:%M}</p>{ds}</div>'
+        the += (f'<li class="buoi" data-nhom="{html.escape(khoa.split(" · ")[0])}"><time datetime="{luc:%Y-%m-%d}"><b>{luc:%d}</b>Th{luc:%m}</time>'
+                f'<div><h2>{inline(ten)}</h2><p>{inline(khoa)} · {thu[luc.weekday()]}, {luc:%d/%m/%Y}{' · ' + gio if gio else ''}</p>{ds}</div>'
                 f'<a class="xem-ngay" href="{html.escape(link)}" target="_blank" rel="noopener"{dl} aria-label="Xem ngay: {html.escape(ten)}">Xem ngay</a></li>')
     chon = ""
     if len(nhom) > 1:
