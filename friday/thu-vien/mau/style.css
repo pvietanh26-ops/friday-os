@@ -311,6 +311,7 @@ main:has(>.nha:not([hidden])) .cuoi{max-width:940px}
   .nut-menu,.dau .ten{display:none!important}
   .dau .nut-tim{margin-right:auto;min-width:300px}
 }
+@media (max-width:900px){.san-khau{margin:0 -24px}}
 @media (max-width:640px){
   body{font-size:16px}
   main{padding:0 18px}
