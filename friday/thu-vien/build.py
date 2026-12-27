@@ -121,7 +121,7 @@ def video(d):
     phu = f"<span>{inline(mo_ta[0])}</span>" if mo_ta else ""
     lien = html.escape(link)
     doc = " doc" if "/shorts/" in link else ""
-    return (f'<figure class="video{doc}"><a class="man" href="{lien}" target="_blank" rel="noopener" data-nhung="{html.escape(nhung)}">'
+    return (f'<figure class="video{doc}"><a class="phat" href="{lien}" target="_blank" rel="noopener" data-nhung="{html.escape(nhung)}">'
             '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31"/><path d="M26 20.5v23l19-11.5z"/></svg>'
             f'<b>{html.escape(ten)}</b></a><figcaption>{phu}<a href="{lien}" target="_blank" rel="noopener">Mở trên {nguon}</a></figcaption></figure>')
 

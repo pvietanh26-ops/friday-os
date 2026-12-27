@@ -150,7 +150,7 @@
   };
 
   // Video: bấm mới tải trình phát, sang bài khác thì tắt.
-  $$(".video .man").forEach((a) => {
+  $$(".video .phat").forEach((a) => {
     a.onclick = (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey) return;
       e.preventDefault();
