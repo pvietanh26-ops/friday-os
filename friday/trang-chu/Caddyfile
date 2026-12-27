@@ -1,0 +1,17 @@
+# Khối thêm vào cuối /etc/caddy/Caddyfile trên máy chủ. Cách dùng: README.md cùng thư mục.
+www.fridayos.vn {
+	redir https://fridayos.vn{uri} permanent
+}
+
+fridayos.vn {
+	root * /usr/share/friday-web/web
+	encode gzip
+	header X-Content-Type-Options nosniff
+	@trang not path /fonts/* /img/*
+	header @trang Cache-Control "no-cache"
+	header /fonts/* Cache-Control "public, max-age=2592000"
+	header /img/* Cache-Control "public, max-age=86400"
+	@an path *.md *.sh /Caddyfile
+	respond @an 404
+	file_server
+}
