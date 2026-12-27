@@ -52,7 +52,17 @@ Lệnh dựng dừng lại nếu khu Friday OS thiếu câu gốc nào, link n�
 ## Hỏi đáp và Buổi học
 
 - Trang Hỏi đáp tự gom từ các mục có số câu gốc (`[1.4]`) trong khu Friday OS. Sửa ở bài thì trang này đổi theo, không viết hai lần.
-- Buổi học ghi ở `noi-dung/buoi-hoc.md`, mẫu nằm đầu tệp, tự xếp buổi mới lên đầu. Video YouTube, Google Drive phát ngay trên trang, link khác mở thẻ mới. Có ít nhất một buổi thì trang và nút Buổi học mới hiện.
+- Buổi học chỉ dành cho thành viên. Danh sách nằm trên máy chủ ở `/etc/friday-library/buoi-hoc.md`, không để trong kho mã công khai này. Trang chỉ có ô mật khẩu, đúng mật khẩu Caddy mới trả danh sách.
+- Đặt hoặc đổi mật khẩu: gõ `friday-mat-khau` trên máy chủ. Chưa đặt thì không ai vào được.
+- Thêm buổi: sửa tệp trên rồi chạy lại lệnh đưa lên. Buổi mới tự lên đầu. Video YouTube, Google Drive phát ngay trên trang, link khác mở thẻ mới. Mẫu:
+
+```
+## 27/12/2026 20:00|K1 · Buổi 1|Tên buổi học|https://youtu.be/...
+- Ý chính thứ nhất
+- Ý chính thứ hai
+```
+
+Mật khẩu chỉ khóa trang này. Ai đã có link Google Drive vẫn mở thẳng video được, muốn chặn thì đổi quyền chia sẻ trên Drive.
 
 ## Hiệu ứng cuộn
 

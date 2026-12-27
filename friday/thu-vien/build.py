@@ -263,10 +263,10 @@ def hoi_dap(phan):
             f'<ul class="the-nhom">{the}</ul><p class="so-cau" role="status"></p>{nhom}</article>')
 
 
-def buoi_hoc():
-    """Trang ghi lại buổi học, buổi mới nhất lên đầu. Chưa có buổi nào thì không hiện trang và nút trên thanh bên."""
+def buoi_hoc(tep):
+    """Danh sách buổi học, buổi mới nhất lên đầu."""
     buoi = []
-    for d in (NOI_DUNG / "buoi-hoc.md").read_text("utf-8").splitlines():
+    for d in open(tep, encoding="utf-8").read().splitlines():
         if d.startswith("## "):
             luc, khoa, ten, link = [x.strip() for x in d[3:].split("|")]
             if not link.startswith("https://"):
@@ -276,7 +276,7 @@ def buoi_hoc():
         elif buoi and d.startswith("- "):
             buoi[-1][4].append(d[2:])
     if not buoi:
-        return ""
+        return "<p>Chưa có buổi nào.</p>"
     buoi.sort(key=lambda x: x[0], reverse=True)
     thu = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]
     nhom = list(dict.fromkeys(b[1].split(" · ")[0] for b in buoi))
@@ -292,10 +292,19 @@ def buoi_hoc():
     if len(nhom) > 1:
         chon = ('<select aria-label="Chọn khóa"><option value="">Tất cả</option>'
                 + "".join(f"<option>{html.escape(n)}</option>" for n in nhom) + "</select>")
-    return (f'<article class="trang co-loc" data-trang="buoi-hoc" data-ten="Buổi học" hidden><header><p class="mat">{len(buoi)} buổi · mới nhất {buoi[0][0]:%d/%m/%Y}</p>'
-            '<h1 tabindex="-1">Buổi học</h1><p class="dan">Lỡ buổi nào, xem lại buổi đó.</p>'
+    return (f'<p class="mat">{len(buoi)} buổi · mới nhất {buoi[0][0]:%d/%m/%Y}</p>'
             f'<div class="loc"><input type="search" placeholder="Tìm ngày, khóa hoặc chủ đề" aria-label="Lọc buổi học" autocomplete="off">{chon}</div>'
-            f'<p class="so-cau" role="status"></p></header><ul class="ds-buoi">{the}</ul></article>')
+            f'<p class="so-cau" role="status"></p><ul class="ds-buoi">{the}</ul>')
+
+
+def cua_buoi_hoc():
+    """Trang Buổi học ai cũng thấy: chỉ có ô mật khẩu. Danh sách nằm ở /thanh-vien/, máy chủ giữ khóa."""
+    return ('<article class="trang" data-trang="buoi-hoc" data-ten="Buổi học" hidden><header><h1 tabindex="-1">Buổi học</h1>'
+            '<p class="dan">Lỡ buổi nào, xem lại buổi đó.</p></header>'
+            '<form class="cua-khoa"><label for="mk-thanh-vien">Mật khẩu thành viên</label>'
+            '<input id="mk-thanh-vien" name="mk" type="password" autocomplete="current-password" required aria-describedby="loi-mk">'
+            '<button type="submit">Vào xem</button><p id="loi-mk" role="status">Phần này dành cho thành viên. Chưa có mật khẩu thì nhắn Việt Anh.</p></form>'
+            '<div class="ds-khoa" hidden></div></article>')
 
 
 def dung(phan, bai):
@@ -337,9 +346,8 @@ def dung(phan, bai):
                          f'<p class="dan">{inline(b["dan"])}</p></header>{trong_bai}{muc}'
                          f'<button type="button" class="da-hoc" aria-pressed="false">Đánh dấu đã học</button>'
                          f'<nav class="chuyen" aria-label="Chuyển bài">{nut}</nav></article>')
-    bh = buoi_hoc()
-    trang += [hoi_dap(phan), bh]
-    phu = '<a href="#hoi-dap">Hỏi đáp</a>' + ('<a href="#buoi-hoc">Buổi học</a>' if bh else "")
+    trang += [hoi_dap(phan), cua_buoi_hoc()]
+    phu = '<a href="#hoi-dap">Hỏi đáp</a><a href="#buoi-hoc">Buổi học</a>'
     if DIST.exists():
         shutil.rmtree(DIST)
     shutil.copytree(MAU, DIST, ignore=shutil.ignore_patterns("khung.html"))
@@ -358,6 +366,11 @@ def dung(phan, bai):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--buoi-hoc"]:
+        ds = buoi_hoc(sys.argv[2])
+        with open(sys.argv[3], "w", encoding="utf-8") as f:
+            f.write(ds)
+        sys.exit()
     phan = [p for k in KHU for p in doc(k)]
     loi, bai = kiem(phan)
     if loi:

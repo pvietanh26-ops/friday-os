@@ -261,6 +261,16 @@ th:last-child,td:last-child{padding-right:0}
 .dap .xem{font-size:15px}
 
 /* Buổi học */
+.cua-khoa{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;max-width:520px;margin-top:28px;padding:24px;border:1px solid var(--vien);border-radius:16px;background:var(--mat)}
+.cua-khoa[hidden]{display:none}
+.cua-khoa label,.cua-khoa p{grid-column:1/-1}
+.cua-khoa label{font-weight:600}
+.cua-khoa input{font-size:16px;min-height:50px;min-width:0;padding:0 14px;border:1px solid var(--vien);border-radius:12px;background:var(--nen);color:var(--chu)}
+.cua-khoa button{min-height:50px;padding:0 20px;border:0;border-radius:12px;background:var(--nut);color:var(--nut-chu);font-weight:600}
+.cua-khoa button:disabled{opacity:.6}
+.cua-khoa p{font-size:15px;color:var(--chu2)}
+.cua-khoa .loi{color:var(--chu);font-weight:600}
+.ds-khoa .ds-buoi{margin-top:18px}
 .ds-buoi{list-style:none;padding:0;margin:0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .buoi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px 20px;align-items:center;background:var(--mat);border:1px solid var(--vien);border-radius:16px;padding:18px 20px}
 .buoi time{display:grid;place-items:center;min-width:64px;padding:9px 8px;border-radius:12px;background:var(--ma);color:var(--nhan);font-size:14px;font-weight:600;line-height:1.3}

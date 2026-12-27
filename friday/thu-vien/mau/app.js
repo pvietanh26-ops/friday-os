@@ -99,7 +99,7 @@
   }
 
   // Hỏi đáp, Buổi học: lọc theo chữ và theo nhóm.
-  $$(".co-loc").forEach((t) => {
+  const ganLoc = (t) => {
     const vat = $$("[data-nhom]", t).map((d) => [d, bodau(d.textContent)]);
     const chu = $(".loc input", t), nhom = $(".loc select", t);
     const loc = () => {
@@ -122,7 +122,8 @@
       };
     });
     if (nhom) nhom.onchange = loc;
-  });
+  };
+  $$(".co-loc").forEach(ganLoc);
 
   // Vạch tiến độ đọc ở mép dưới thanh đầu.
   const vach = $(".doc");
@@ -178,7 +179,7 @@
   // Video: bấm mới tải trình phát, sang bài khác thì tắt. Ở Buổi học, trình phát mở ngay dưới buổi đó.
   let tatVideo = () => {};
   addEventListener("hashchange", () => tatVideo());
-  $$("a[data-nhung]").forEach((a) => {
+  const ganVideo = (g) => $$("a[data-nhung]", g).forEach((a) => {
     a.onclick = (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey) return;
       e.preventDefault();
@@ -198,6 +199,42 @@
       };
     };
   });
+  ganVideo(document);
+
+  // Buổi học: máy chủ giữ khóa, đúng mật khẩu mới trả danh sách. Máy đã vào một lần thì nhớ, đổi mật khẩu là phải nhập lại.
+  const cua = $(".cua-khoa"), dsKhoa = $(".ds-khoa"), loiMk = $("#loi-mk"), KHOA = "fr-tv-khoa";
+  const bao = (chu) => { loiMk.textContent = chu; loiMk.classList.add("loi"); };
+  async function moBuoiHoc(mk, tuNho) {
+    const nut = $("button", cua);
+    nut.disabled = true;
+    try {
+      const ma = btoa(String.fromCharCode(...new TextEncoder().encode("thanh-vien:" + mk)));
+      const r = await fetch("/thanh-vien/buoi-hoc.html", { headers: { Authorization: "Basic " + ma }, credentials: "omit", cache: "no-store" });
+      if (r.status === 401) {
+        try { localStorage.removeItem(KHOA); } catch (e) { /* trình duyệt chặn lưu */ }
+        bao(tuNho ? "Mật khẩu đã đổi. Nhập mật khẩu mới để xem tiếp." : "Mật khẩu chưa đúng. Xem lại chữ hoa, chữ thường rồi thử lại.");
+        return;
+      }
+      if (!r.ok) throw new Error(r.status);
+      dsKhoa.innerHTML = await r.text();
+      ganLoc(dsKhoa);
+      ganVideo(dsKhoa);
+      cua.hidden = true;
+      dsKhoa.hidden = false;
+      luu(KHOA, mk);
+      if (!tuNho) $("input", dsKhoa).focus({ preventScroll: true });
+    } catch (e) {
+      bao("Chưa mở được danh sách. Kiểm tra mạng rồi bấm lại.");
+    } finally {
+      nut.disabled = false;
+    }
+  }
+  cua.onsubmit = (e) => { e.preventDefault(); moBuoiHoc(cua.elements.mk.value, false); };
+  let nho = "";
+  try { nho = localStorage.getItem(KHOA) || ""; } catch (e) { /* trình duyệt chặn lưu */ }
+  const thuNho = () => { if (nho && location.hash === "#buoi-hoc") { const mk = nho; nho = ""; moBuoiHoc(mk, true); } };
+  addEventListener("hashchange", thuNho);
+  thuNho();
 
   // Chép.
   $$(".chep").forEach((b) => {
