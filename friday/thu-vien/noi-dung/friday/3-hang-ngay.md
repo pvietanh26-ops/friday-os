@@ -38,6 +38,12 @@ Không. Mở địa chỉ Friday bằng trình duyệt điện thoại là dùng
 
 ## bo-nao|Bộ não (Second Brain)|Friday đọc chỗ này trước khi trả lời. Bỏ vào đủ thì trả lời đúng.|2
 ### [2.1] Second Brain và Wiki là gì?
+::: canh bo-nao
+Đưa tài liệu vào|Sản phẩm, khách hàng, giọng của bạn.
+Friday đọc|Rút ý chính, nối lại với nhau.
+Có câu hỏi|Friday tìm trong bộ não trước.
+Trả lời|Theo đúng tài liệu của bạn.
+:::
 Là một **thư mục ghi chú** trên máy bạn. Không có Friday bạn vẫn mở đọc được.
 ::: flow
 **Sources**|Tài liệu gốc bạn đưa vào. Giữ nguyên.

@@ -1,6 +1,14 @@
 # Chatbot cho khách|Bot trả lời thay bạn, còn bạn vẫn cầm lái
 
 ## tao-chatbot|Tạo chatbot trả lời khách|Bot giống nhân viên mới: dặn kỹ thì làm tốt.|2
+### Bot trả lời khách thế nào?
+::: canh chatbot
+Khách hỏi|Trên Zalo hoặc Telegram.
+Bot tra bộ não|Chỉ tra bộ não riêng của bot.
+Bot trả lời|Có trong tài liệu thì trả lời ngay.
+Khách muốn mua nhiều|Việc này cần người quyết.
+Bạn vào thay|Mở [hòm thư khách](#/hom-thu) và tự trả lời.
+:::
 ### [3.7] Tạo chatbot trên Zalo hoặc Telegram thế nào?
 ::: flow
 **Bộ não riêng**|Chỉ bỏ vào thứ người ngoài được xem.

@@ -45,6 +45,12 @@ Nếu chạy sau 12h trưa, ghi rõ là bản tin chạy trễ.
 4. Chọn chạy hằng ngày, ví dụ 7 giờ sáng. Bấm **Create**.
 5. Bấm **Run now** một lần để duyệt quyền.
 ### Chạy trên máy hay trên mây?
+::: canh ban-tin
+7 giờ, máy mở|Ứng dụng mở, máy thức. Việc bắt đầu chạy.
+Có bản tin|Bản tin nằm trong thư mục.
+Hôm máy ngủ|Đến giờ mà máy ngủ thì việc không chạy.
+9 giờ mở máy|Việc chạy bù đúng một lần.
+:::
 
 | | Trên máy | Trên mây |
 |---|---|---|

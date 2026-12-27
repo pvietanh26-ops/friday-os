@@ -3,6 +3,12 @@
 ## bo-nho|Bộ nhớ: để Claude khỏi quên|Điều gì phải nhắc tới lần thứ hai thì ghi xuống.|3
 ### Mỗi cuộc trò chuyện là một ngày mới
 @cau Claude giỏi, nhưng sáng nào cũng ==như ngày đầu đi làm==.
+::: canh bo-nho
+Hôm nay bạn dặn|"Báo giá làm tròn tới nghìn đồng."
+Ngày mai|Cuộc trò chuyện mới, Claude không còn nhớ câu đó.
+Ghi vào sổ|Bạn bảo Claude ghi vào `CLAUDE.md`.
+Từ đó về sau|Sáng nào Claude cũng đọc sổ trước rồi mới làm.
+:::
 Muốn nó nhớ, bạn để sẵn sổ bàn giao. Có hai cuốn:
 
 | | `CLAUDE.md` | Bộ nhớ tự động |
@@ -33,14 +39,11 @@ Gõ `/memory` để xem, sửa, xóa những gì Claude đang nhớ.
 
 ## cua-so-ngu-canh|Cửa sổ ngữ cảnh: cái bàn làm việc|Bàn chật thì làm chậm và dễ nhầm. Dọn bàn đúng lúc.|3
 ### Cái bàn chứa những gì?
-::: vaora
-vao|CLAUDE.md và bộ nhớ
-vao|Các tệp đã đọc
-vao|Mọi câu bạn và Claude đã nói
-vao|Kết quả từ công cụ
-giua|Cái bàn|Có hạn. Đầy thì phải dọn
-ra|Bàn gọn: nhớ đúng, làm sát
-ra|Bàn đầy: chậm, tốn, dễ quên ý đầu
+::: canh ban
+Mở cuộc mới|Trên bàn có sẵn `CLAUDE.md` và bộ nhớ.
+Đọc tệp|Mỗi tệp Claude đọc là thêm giấy trên bàn.
+Nói chuyện dài|Câu của bạn, câu của Claude đều nằm lại. Bàn gần đầy, dễ quên ý đầu.
+Dọn bàn|`/compact` thay chồng giấy cũ bằng một bản tóm tắt.
 :::
 ### Bốn lệnh dọn bàn
 
@@ -64,12 +67,12 @@ Quay lại việc hôm qua|`/resume`
 Chữ được cắt thành mẩu nhỏ. Mỗi mẩu là một token. Đọc cũng tính, viết cũng tính.
 @cau Mỗi lần bạn nhắn, ==cả cuộc trò chuyện được gửi lại==.
 ### Vì sao cuộc dài lại tốn?
-::: chay
+::: canh token
 Câu 1|Gửi 1 câu.
-Câu 2|Gửi câu 1, câu trả lời và câu 2.
-Câu 10|Gửi lại chín lượt trước cộng câu 10.
-Có bộ đệm|Phần cũ không đổi thì được tính rẻ hơn nhiều.
-Bộ đệm nguội|Nghỉ quá lâu hoặc đổi model giữa chừng, phải tính lại từ đầu.
+Câu 2|Gửi lại câu 1, thêm câu 2.
+Câu 3, câu 4|Cuộc càng dài, phần gửi lại càng nhiều.
+Có bộ đệm|Phần cũ không đổi được đọc lại với giá rẻ hơn nhiều.
+Bộ đệm mất|Đổi model hoặc nghỉ quá lâu, phần cũ phải tính lại đủ giá.
 :::
 ### Việc gì làm nguội bộ đệm?
 

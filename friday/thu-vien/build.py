@@ -13,6 +13,8 @@ import sys
 import unicodedata
 from pathlib import Path
 
+import canh
+
 GOC = Path(__file__).resolve().parent
 NOI_DUNG, MAU, DIST = GOC / "noi-dung", GOC / "mau", GOC / "dist"
 KHO = "https://github.com/pvietanh26-ops/friday-os"
@@ -91,6 +93,10 @@ def so_do(loai, dong):
     if loai == "chon":
         nhanh = "".join(f'<li><span class="neu">{inline(k[0])}</span><span class="thi">{inline(k[1])}</span></li>' for k in o[1:])
         return f'<div class="chon"><p class="hoi">{inline(o[0][0])}</p><ul>{nhanh}</ul></div>'
+    if loai.startswith("canh "):
+        buoc = "".join(f'<li><button type="button"><b>{tran(k[0])}</b><span>{inline(k[1])}</span></button></li>' for k in o)
+        return (f'<figure class="canh"><div class="san-khau">{canh.ve(loai[5:], len(o))}</div><ol>{buoc}</ol>'
+                '<button type="button" class="lai" hidden>Xem lại từ đầu</button></figure>')
     if loai == "chay":
         buoc = "".join(f"<li><b>{tran(k[0])}</b><span>{inline(k[1])}</span></li>" for k in o)
         return f'<div class="chay"><ol>{buoc}</ol><button type="button" class="lai" hidden>Xem lại từ đầu</button></div>'

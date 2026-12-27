@@ -57,6 +57,11 @@ Có Gemini|Dùng được, nhưng khó hơn. Xem mục dưới
 
 ## may-hay-vps|Máy tính hay VPS|Mới bắt đầu thì cài trên máy tính. Cần chạy ngày đêm thì thuê VPS.|1
 ### [1.9] Nên cài ở đâu?
+::: canh ngay-dem
+Ban ngày|Cài ở đâu Friday cũng chạy.
+Ban đêm|Bạn tắt máy tính, Friday trên máy đó nghỉ theo. VPS vẫn bật.
+Khách nhắn lúc 2 giờ|Friday trên VPS trả lời được.
+:::
 VPS là một máy tính thuê trên mạng, luôn bật.
 ::: chon
 Tắt máy tính rồi, bạn có cần Friday chạy tiếp không?

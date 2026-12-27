@@ -54,6 +54,7 @@ code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-s
 .bo-qua:focus{top:12px}
 
 /* Thanh đầu */
+.doc{position:absolute;left:0;bottom:-1px;width:100%;height:3px;background:var(--dong);transform:scaleX(0);transform-origin:left}
 .dau{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;height:64px;padding:0 20px;background:var(--nen);border-bottom:1px solid var(--vien)}
 .dau svg,.nut-tim svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;flex:none}
 .dau button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;background:none;border:1px solid var(--vien);border-radius:10px}
@@ -118,6 +119,7 @@ main{padding:0 24px}
 .cham li::before{content:"";position:absolute;left:4px;top:15px;width:8px;height:8px;border-radius:50% 50% 50% 0;background:var(--dong);transform:rotate(-45deg)}
 
 /* Câu lớn có chỗ tô */
+.muc :is(p,.buoc div,.cham div,td) strong{background:linear-gradient(var(--to),var(--to)) 0 92%/100% 38% no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .cau{font-size:clamp(23px,3.6vw,31px);font-weight:600;line-height:1.4;letter-spacing:-.015em;text-wrap:balance;padding:8px 0}
 mark{color:inherit;background:linear-gradient(var(--to),var(--to)) 0 88%/100% 42% no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 
@@ -149,11 +151,12 @@ mark{color:inherit;background:linear-gradient(var(--to),var(--to)) 0 88%/100% 42
 
 /* Chọn nhánh */
 .chon .hoi{display:inline-block;background:var(--hop);color:var(--hop-chu);font-weight:600;border-radius:12px;padding:10px 18px;line-height:1.45}
-.chon ul{margin-left:22px;border-left:2px solid var(--dong);padding-top:8px}
+.chon ul{margin-left:22px;padding-top:8px}
 .chon li{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:6px 34px;padding:9px 0 9px 26px;line-height:1.5;font-size:16px}
 .chon li::before{content:"";position:absolute;left:0;top:22px;width:18px;height:2px;background:var(--dong)}
+.chon li::after{content:"";position:absolute;left:0;top:-8px;bottom:0;width:2px;background:var(--dong)}
 .chon li:last-child{padding-bottom:0}
-.chon li:last-child::after{content:"";position:absolute;left:-2px;top:24px;bottom:0;width:2px;background:var(--nen)}
+.chon li:last-child::after{bottom:auto;height:32px}
 .neu{position:relative;font-weight:600}
 .neu::after{content:"";position:absolute;right:-20px;top:8px;width:8px;height:8px;border:solid var(--dong);border-width:2.5px 2.5px 0 0;transform:rotate(45deg)}
 
@@ -171,6 +174,35 @@ mark{color:inherit;background:linear-gradient(var(--to),var(--to)) 0 88%/100% 42
 .chay li.cho::after,.chay li.dang::after{transform:scaleY(0)}
 .chay li.dang::before{box-shadow:0 0 0 5px var(--to)}
 .lai{min-height:44px;padding:0 14px;margin:6px 0 0 -14px;border:0;background:none;color:var(--link);font-size:15px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+
+/* Hoạt cảnh: sân khấu tối, rộng hơn cột chữ, chạy khi cuộn tới */
+.canh{--giay:#f8f5ee;--mau:#c9a77c;--chu-mau:#14201c;--do-c:#e08a63;--go:#5a4327;--san:#032d23;--ne:#46675d}
+[data-khu="claude"] .canh{--giay:#faf0e8;--mau:#d97757;--chu-mau:#231009;--do-c:#f4c15d;--go:#6b3a26;--san:#231009;--ne:#6a4738}
+[data-khu="claude"][data-theme="dark"] .canh{--san:#2b1711}
+.san-khau{background:var(--san);border-radius:20px;padding:clamp(10px,2.4vw,28px);margin:0 -40px;overflow:hidden}
+.san-khau svg{display:block;width:100%;height:auto;font-family:inherit;font-weight:600}
+.canh .giay{fill:var(--giay)}.canh .mau{fill:var(--mau)}.canh .do{fill:var(--do-c)}.canh .go{fill:var(--go)}
+.canh .giay-mo{fill:var(--giay);opacity:.22}.canh .mo-dac{fill:var(--ne)}.canh .may-tat,.canh .vach,.canh .man{fill:#ffffff14}
+.canh .vien,.canh .vien-man{fill:#ffffff0a;stroke:var(--mau);stroke-width:3}.canh .vien-nen,.canh .trong{fill:none}.canh .may-dt{fill:none;stroke:var(--giay);stroke-width:4}
+.canh .tam{fill:var(--san)}.canh .tuong{fill:#ffffff0d;stroke:var(--giay);stroke-width:4;stroke-linejoin:round}
+.canh .toi{fill:#17231f}.canh .sang{fill:var(--giay)}.canh .tren-mau,.canh .tren-do{fill:var(--chu-mau)}.canh .do-chu{fill:var(--do-c)}
+.canh path[class^="net"],.canh path[class^="ke"]{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.canh .net{stroke:var(--giay)}.canh .net-mo{stroke:var(--ne)}.canh .net-dam{stroke:var(--chu-mau);stroke-width:4!important}.canh .net-toi{stroke:var(--san)}
+.canh .net-go{stroke:var(--go);stroke-width:12!important}.canh .net-dan{stroke:var(--mau);stroke-width:12!important}.canh .dut{stroke-dasharray:4 9}
+.canh .ke{stroke:#17231f;opacity:.35}.canh .ke-dam{stroke:#17231f;opacity:.7;stroke-width:5!important}
+.vat{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r));transform-box:fill-box;transform-origin:center;transition:opacity .28s ease-out,transform .55s cubic-bezier(.34,1.4,.64,1)}
+.vat.hien{opacity:1;transform:none}
+.nhay{animation:nhay 1.6s ease-in-out infinite}
+@keyframes nhay{50%{opacity:.35}}
+.canh ol{counter-reset:k;margin-top:12px}
+.canh li{counter-increment:k}
+.canh li button{display:grid;grid-template-columns:30px 150px 1fr;gap:0 12px;width:100%;min-height:44px;align-items:baseline;padding:9px 12px;border:0;border-radius:10px;background:none;text-align:left;line-height:1.5}
+.canh li button::before{content:counter(k,decimal-leading-zero);color:var(--nhan);font-weight:600;font-size:15px}
+.canh li span{font-size:16px;color:var(--chu2)}
+.canh li button:hover{background:var(--ma)}
+.canh li button[aria-current]{background:var(--to)}
+.canh li button[aria-current]::before,.canh li button[aria-current] span{color:var(--chu)}
+.canh .lai{margin-left:-2px}
 
 /* Bảng */
 .bang{overflow-x:auto}
@@ -296,11 +328,14 @@ main:has(>.nha:not([hidden])) .cuoi{max-width:940px}
   .flow li:not(:last-child)::after{right:auto;left:24px;top:auto;bottom:-16px;transform:rotate(135deg)}
   .flow.n5,.flow.n6,.flow.n7{grid-template-columns:1fr;gap:10px}
   .vaora{grid-template-columns:1fr}
-  .vaora i{width:2px;height:26px;margin:6px auto;background:repeating-linear-gradient(var(--dong) 0 6px,transparent 6px 10px);animation-name:troi-doc}
+  .vaora i{width:2px;height:26px;margin:6px auto;background:repeating-linear-gradient(var(--dong) 0 6px,transparent 6px 10px);animation-name:troi-doc!important}
   .vaora i::after{right:-3px;top:auto;bottom:0;transform:rotate(135deg)}
   .chon ul{margin-left:14px}
   .chon li{grid-template-columns:1fr}
   .neu::after{content:none}
+  .san-khau{margin:0 -18px;border-radius:0}
+  .canh li button{grid-template-columns:26px 1fr;padding:8px 6px}
+  .canh li span{grid-column:2}
   .chay{padding:16px 14px 12px}
   .chay li{grid-template-columns:34px 1fr;gap:0 12px}
   .chay li span{grid-column:2;padding-top:0}
@@ -317,12 +352,16 @@ main:has(>.nha:not([hidden])) .cuoi{max-width:940px}
   td[data-cot=""]::before{content:none}
 }
 @keyframes troi-doc{to{background-position:0 10px}}
-/* Hiện dần khi cuộn tới */
+/* Bật lên lần lượt khi cuộn tới. --tre: thời gian chờ, app.js đặt theo thứ tự. */
+@keyframes bat{from{opacity:0;transform:translateY(26px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes quet{from{background-size:0 var(--day)}}
+mark{--day:42%}.muc strong{--day:38%}
 @media (prefers-reduced-motion:no-preference){
-  .muc,.muc-luc section{transition:opacity .45s ease-out,transform .45s ease-out}
-  .an{opacity:0;transform:translateY(18px)}
-  .cau mark,.mo-dau mark{background-size:0 42%}
-  .thay mark{background-size:100% 42%;transition:background-size .9s .25s cubic-bezier(.3,.7,.3,1)}
+  .an{opacity:0}
+  .thay{animation:bat .46s cubic-bezier(.34,1.56,.64,1) var(--tre,0ms) backwards}
+  .an mark,.an strong{background-size:0 var(--day)}
+  .thay mark,.thay strong{animation:quet .7s cubic-bezier(.3,.7,.3,1) calc(var(--tre,0ms) + 320ms) backwards}
+  i.thay{animation:bat .3s ease-out var(--tre,0ms) backwards,troi 1s linear infinite}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
-@media print{.dau,.menu,.chuyen,.chep,.da-hoc,.lai{display:none!important}main{margin:0!important}.an{opacity:1;transform:none}}
+@media print{.dau,.menu,.chuyen,.chep,.da-hoc,.lai{display:none!important}main{margin:0!important}.an{opacity:1}}

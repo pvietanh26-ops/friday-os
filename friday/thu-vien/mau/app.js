@@ -50,42 +50,59 @@
     hieuUng(t);
   }
 
-  // Hiệu ứng: sơ đồ sáng dần từng bước, câu lớn được tô, mục hiện lên khi cuộn tới.
-  // Chỉ ẩn thứ nằm dưới màn hình, nên tắt hiệu ứng thì trang vẫn đủ chữ.
+  // Hiệu ứng cuộn. Mỗi vật ẩn khi mở trang, tới lúc lọt vào màn hình thì bật lên, vật cùng đợt lần lượt nối nhau.
+  // Hoạt cảnh và sơ đồ từng bước chỉ chạy khi thấy được một nửa, cuộn qua thì dừng, quay lại thì chạy tiếp.
   const it = matchMedia("(prefers-reduced-motion: reduce)");
-  const hen = new WeakMap();
-  function chay(o) {
-    clearTimeout(hen.get(o));
-    const buoc = $$("li", o), nut = $(".lai", o);
-    if (it.matches) return;
-    nut.hidden = false;
-    nut.style.visibility = "hidden"; // giữ chỗ để trang không nhảy khi nút hiện ra
-    buoc.forEach((x) => { x.className = "cho"; });
-    let i = 0;
-    const tiep = () => {
-      if (i) buoc[i - 1].className = "xong";
-      if (i < buoc.length) { buoc[i].className = "dang"; i += 1; hen.set(o, setTimeout(tiep, 1100)); } else nut.style.visibility = "";
+  const co = "IntersectionObserver" in window;
+  const VAT = ".cards > li, .flow > li, .vaora li, .vaora .giua, .vaora > i, .chon .hoi, .chon li, .buoc > li, .cham > li, .bang tr, .hang > li";
+  const GOP = ".cards, .flow, .vaora, .chon, .buoc, .cham, .bang, .duoc, .muc-luc section, .hai-cua, .can";
+  const vat = (t) => $$(".trang > header > *, .trong-bai, .muc > *, .da-hoc, .chuyen, .cua, .nha > section > h2, .muc-luc section > div, " + VAT, t).filter((x) => !x.matches(GOP));
+  const batLen = co && new IntersectionObserver((ds) => ds.filter((x) => x.isIntersecting).forEach((x, i) => {
+    batLen.unobserve(x.target);
+    x.target.style.setProperty("--tre", Math.min(i * 65, 780) + "ms");
+    x.target.classList.replace("an", "thay");
+  }), { rootMargin: "0px 0px -9% 0px" });
+
+  // Bộ chạy từng bước, dùng chung cho .canh (hoạt cảnh) và .chay (sơ đồ).
+  const may = new Map();
+  $$(".canh, .chay").forEach((k) => {
+    const buoc = $$("ol > li", k), nut = $(".lai", k), vats = $$(".vat", k), laCanh = k.matches(".canh");
+    let i = buoc.length - 1, hen = 0, thay = false;
+    const ve = () => {
+      vats.forEach((v) => v.classList.toggle("hien", +v.dataset.tu <= i + 1 && i + 1 <= +v.dataset.den));
+      buoc.forEach((b, n) => {
+        if (laCanh) n === i ? b.firstChild.setAttribute("aria-current", "step") : b.firstChild.removeAttribute("aria-current");
+        else b.className = n < i ? "xong" : n > i ? "cho" : i === buoc.length - 1 ? "" : "dang";
+      });
+      nut.style.visibility = i === buoc.length - 1 ? "" : "hidden"; // giữ chỗ để trang không nhảy
     };
-    tiep();
-  }
-  $$(".chay .lai").forEach((b) => { b.onclick = () => chay(b.parentElement); });
-  const mat = "IntersectionObserver" in window && new IntersectionObserver((ds) => ds.forEach((x) => {
-    if (!x.isIntersecting) return;
-    mat.unobserve(x.target);
-    x.target.classList.remove("an");
-    x.target.classList.add("thay");
-    if (x.target.matches(".chay")) chay(x.target);
-  }), { rootMargin: "0px 0px -12% 0px" });
+    const tiep = () => { clearTimeout(hen); if (thay && i < buoc.length - 1) hen = setTimeout(() => { i += 1; ve(); tiep(); }, laCanh ? 2100 : 1100); };
+    const m = {
+      dau() { if (it.matches) return; i = 0; ve(); tiep(); },
+      nhin(co) { thay = co; if (co) tiep(); else clearTimeout(hen); },
+    };
+    nut.onclick = m.dau;
+    nut.hidden = it.matches;
+    if (laCanh) buoc.forEach((b, n) => { b.firstChild.onclick = () => { clearTimeout(hen); i = n; ve(); }; });
+    ve();
+    may.set(k, m);
+  });
+  const nhin = co && new IntersectionObserver((ds) => ds.forEach((x) => may.get(x.target.closest(".canh, .chay")).nhin(x.intersectionRatio >= .5)), { threshold: [0, .5] });
   function hieuUng(t) {
-    if (!mat) return;
-    mat.disconnect();
-    $$(".an", t).forEach((x) => x.classList.remove("an"));
-    $$(".chay, .cau, .mo-dau h1, .muc, .muc-luc section, .cua", t).forEach((x) => {
-      if (x.classList.contains("thay")) return;
-      if (!it.matches && x.matches(".muc, .muc-luc section") && x.getBoundingClientRect().top > innerHeight) x.classList.add("an");
-      mat.observe(x);
-    });
+    if (!co) return;
+    batLen.disconnect();
+    nhin.disconnect();
+    may.forEach((m) => m.nhin(false));
+    $$(".canh, .chay", t).forEach((k) => { may.get(k).dau(); nhin.observe($(".san-khau", k) || k); });
+    if (it.matches) return;
+    vat(t).forEach((x) => { x.classList.remove("thay"); x.classList.add("an"); batLen.observe(x); });
   }
+
+  // Vạch tiến độ đọc ở mép dưới thanh đầu.
+  const vach = $(".doc");
+  let cho = false;
+  const veVach = () => { cho = false; const h = goc.scrollHeight - innerHeight; vach.style.transform = "scaleX(" + (h > 0 ? Math.min(1, scrollY / h) : 0) + ")"; };
+  addEventListener("scroll", () => { if (!cho) { cho = true; requestAnimationFrame(veVach); } }, { passive: true });
 
   // Bài đã học, chỉ lưu trên máy người đọc.
   let hoc = new Set();
@@ -146,7 +163,7 @@
   const hop = $(".tim"), o = $("#o-tim"), kq = $(".kq"), so = $(".so-kq");
   function chu(m) {
     const ra = [], di = document.createTreeWalker(m, NodeFilter.SHOW_TEXT);
-    while (di.nextNode()) if (!di.currentNode.parentElement.closest("h2, button, figcaption, thead")) ra.push(di.currentNode.textContent);
+    while (di.nextNode()) if (!di.currentNode.parentElement.closest("h2, .chep, .lai, svg, figcaption, thead")) ra.push(di.currentNode.textContent);
     return ra.join(" ").replace(/\s+/g, " ").replace(/ ([,.;:?!)])/g, "$1").trim();
   }
   const kho = $$(".muc").map((m) => {

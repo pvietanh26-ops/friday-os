@@ -3,11 +3,11 @@
 ## duet-la-gi|Claude Duet là gì|Một trợ lý biết tự để ý. Có việc cần bạn thì nó nhắn trước.|2
 ### Khác trợ lý thường ở chỗ nào?
 @cau Trợ lý thường chờ bạn hỏi. Duet ==tự xem rồi nhắn bạn==.
-::: chay
+::: canh duet
 Xem|Cứ vài giờ, Duet xem qua email, lịch và những nguồn bạn đã nối.
-Lọc|Bỏ thứ không cần. Giữ lại việc dính tới bạn.
-Chuẩn bị|Soạn sẵn thư trả lời, gom tài liệu cho cuộc họp.
-Hỏi|Nhắn bạn: việc này, em làm thế này được không?
+Lọc|Bỏ thứ không cần. Giữ lại thư dính tới bạn.
+Chuẩn bị|Soạn sẵn câu trả lời.
+Hỏi|Nhắn bạn: em làm thế này được không?
 Làm|Bạn gật thì mới gửi.
 :::
 ### Duet gồm những phần nào?

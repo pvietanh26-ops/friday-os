@@ -32,10 +32,15 @@ Mỗi tệp là một phần, xếp theo số ở đầu tên. Số bài tự đ
 | `::: cards` ... `:::` | Thẻ. Mỗi dòng `Tên\|Chữ` |
 | `::: flow` | Các bước nối nhau. Mỗi dòng `Tên\|Chữ` |
 | `::: chay` | Các bước sáng dần, có nút xem lại. Mỗi dòng `Tên\|Chữ` |
+| `::: canh tên` | Hoạt cảnh vẽ sẵn trong `canh.py`, chạy khi cuộn tới. Mỗi dòng `Tên bước\|Chữ`, số dòng bằng số bước của cảnh |
 | `::: vaora` | Vào, xử lý, ra. Dòng `vao\|chữ`, `giua\|tên\|chữ`, `ra\|chữ` |
 | `::: chon` | Chọn nhánh. Dòng đầu là câu hỏi, các dòng sau `nếu\|thì` |
 
 Lệnh dựng dừng lại nếu khu Friday OS thiếu câu gốc nào, link nội bộ hỏng, có gạch ngang dài, hoặc có tên đã bỏ khỏi trang (`CAM` trong `build.py`).
+
+## Hiệu ứng cuộn
+
+Vật trên trang bật lên lần lượt khi cuộn tới, chữ đậm được quét màu, hoạt cảnh chạy khi thấy được một nửa và dừng khi cuộn qua. Máy bật "giảm chuyển động" thì trang hiện đủ ngay, không chạy gì. Phần chạy nằm trong `mau/app.js` (`hieuUng`), hình vẽ trong `canh.py`.
 
 ## Nguồn
 

@@ -50,7 +50,13 @@ Việc nào không nên giao thì nói thẳng.
 
 ## tep-thu-muc-quyen|Tệp, thư mục và quyền|Cho Claude vào phòng nào, và được làm gì trong phòng đó.|3
 ### Thư mục là ranh giới
-Mở nhà cho thợ sửa bếp, bạn đưa chìa khóa bếp. Phòng ngủ thì khóa lại. Chọn thư mục cũng vậy: **chọn đúng thư mục việc cần làm**, đừng chọn cả ổ đĩa.
+::: canh quyen
+Cả căn nhà|Máy của bạn có nhiều phòng: ảnh, giấy tờ, tệp khách hàng.
+Mở một phòng|Bạn chọn thư mục `tap-claude`. Như đưa đúng một chìa khóa.
+Claude vào|Claude đọc và sửa tệp trong phòng đó.
+Phòng khác vẫn khóa|Muốn sang phòng khác, Claude phải hỏi bạn.
+:::
+**Chọn đúng thư mục việc cần làm**, đừng chọn cả ổ đĩa.
 ### Các mức quyền
 
 | Chế độ | Claude được làm gì | Khi nào dùng |
@@ -99,15 +105,12 @@ Vào [claude.ai/settings/data-privacy-controls](https://claude.ai/settings/data-
 ## giao-viec-5-phan|Giao việc đủ 5 phần|Giao thiếu thì Claude đoán. Giao đủ thì Claude làm.|3
 ### Năm phần
 @cau Kết quả dở, ==xem lại lời giao việc trước==.
-::: vaora
-vao|1. Bối cảnh: bạn là ai, làm cho ai
-vao|2. Việc: làm ra thứ gì
-vao|3. Nguyên liệu: đọc tệp nào
-vao|4. Tiêu chuẩn: thế nào là đạt
-vao|5. Giới hạn: điều không được làm
-giua|Claude|
-ra|Bản nháp gần đúng ý
-ra|Ít phải sửa hơn
+::: canh giao-viec
+Bối cảnh|Bạn là ai, làm cho ai.
+Việc|Làm ra thứ gì.
+Nguyên liệu|Đọc tệp nào.
+Tiêu chuẩn|Thế nào là đạt.
+Giới hạn|Điều không được làm. Đủ năm phần, bản nháp gần đúng ý.
 :::
 ### Mẫu để chép
 ```
@@ -130,12 +133,12 @@ Giới hạn: Không bịa số. Thiếu gì thì hỏi tôi, đừng đoán.
 
 ## skills|Skill: gói cách làm để dùng lại|Dạy một lần, lần sau chỉ cần gọi tên.|2
 ### Skill là gì?
-Giống tờ công thức dán trên tủ bếp. Hôm nay ai nấu cũng ra đúng vị đó.
-::: flow
-**Làm tay**|Làm với Claude tới khi ưng
-**Gói lại**|Nhờ Claude viết thành skill
-**Gọi tên**|Gõ `/ten-skill` hoặc nói việc
-**Sửa dần**|Sai chỗ nào, sửa skill chỗ đó
+Giống **tờ công thức** dán trên tủ bếp. Hôm nay ai nấu cũng ra đúng vị đó.
+::: canh skill
+Làm tay|Làm với Claude tới khi ưng. Lần thứ ba vẫn cách đó thì gói lại.
+Viết công thức|Nhờ Claude ghi lại cách làm thành skill.
+Dán lên tủ bếp|Skill nằm sẵn trong thư mục.
+Gọi tên|Gõ tên skill, món ra đúng vị đó.
 :::
 ### Khi nào nên gói?
 ::: chon
