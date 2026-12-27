@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thư viện Friday</title>
+<meta name="claude:search" content="Thư viện Friday: {{SO_BAI}} bài ngắn, hai mục lớn là Friday OS (xanh đậm) và Claude Duet & Code (cam). Mục lục bên trái, ô tìm kiếm, sơ đồ từng bước, bảng, câu mẫu để chép, đánh dấu bài đã học. Tên khác: cẩm nang, khóa học, tài liệu, trung tâm trợ giúp.">
+<meta name="description" content="Hai mục lớn: Friday OS và Claude (Duet &amp; Code). Bài ngắn, nhiều sơ đồ, làm được ngay.">
+<meta property="og:title" content="Thư viện Friday">
+<meta property="og:description" content="Hai mục lớn: Friday OS và Claude (Duet &amp; Code). Bài ngắn, nhiều sơ đồ, làm được ngay.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#032D23">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script>(function(){var t;try{t=localStorage.getItem("fr-tv-nen")}catch(e){}document.documentElement.dataset.theme=t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")})()</script>
+<noscript><style>.trang[hidden]{display:block!important}</style></noscript>
+</head>
+<body>
+<a class="bo-qua" href="#noi-dung">Tới nội dung</a>
+<header class="dau">
+  <button type="button" class="nut-menu" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Mục lục</span></button>
+  <a class="ten" href="#trang-chu">{{HOA}}<span>Thư viện Friday</span></a>
+  <button type="button" class="nut-tim" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>Tìm trong thư viện</span></button>
+  <button type="button" class="nut-nen" aria-label="Đổi nền sáng, tối"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+  <div class="doc" aria-hidden="true"></div>
+</header>
+<nav id="menu" class="menu" aria-label="Mục lục">
+  <a class="ten" href="#trang-chu">{{HOA}}<span>Thư viện Friday</span></a>
+  <div class="doi-khu"><a href="#friday-os" data-khu="friday">Friday OS</a><a href="#claude" data-khu="claude">Claude</a></div>
+  <div class="phu">{{PHU}}</div>
+  <div class="cuon">{{MENU}}</div>
+</nav>
+<div class="man" hidden></div>
+<main id="noi-dung">
+<article class="trang nha goc" data-trang="trang-chu" data-ten="Trang chủ">
+  <header class="mo-dau">
+    <h1 tabindex="-1">Bạn muốn AI làm việc giúp mình. <mark>Bắt đầu ở đây.</mark></h1>
+    <p class="dan">Có hai mục lớn. Chọn một, đọc bài đầu, làm một việc nhỏ. Vậy là đã bắt đầu.</p>
+    <button type="button" class="nut-tim to"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>Bạn muốn hỏi gì? Ví dụ: quên mật khẩu</span></button>
+  </header>
+  <div class="hai-cua">
+    <a class="cua" href="#friday-os" data-khu="friday"><b>Friday OS</b><span>Đội trợ lý AI trên máy của bạn. Có bộ não, lịch chạy, chatbot trả lời khách.</span><em>Vào Friday OS</em></a>
+    <a class="cua" href="#claude" data-khu="claude"><b>Claude <small>Duet &amp; Code</small></b><span>Học giao việc cho Claude từ con số không. Không cần biết lập trình.</span><em>Vào Claude</em></a>
+  </div>
+  <section class="can">
+    <h2>Đang có câu hỏi?</h2>
+    <p class="cua-phu">Xem nhanh từng câu ở trang <a href="#hoi-dap">Hỏi đáp</a>, bấm vào là có trả lời.</p>
+  </section>
+  <section class="can">
+    <h2>Chưa biết chọn mục nào?</h2>
+    <div class="chon"><p class="hoi">Bạn đang ở đâu?</p><ul>
+      <li><span class="neu">Chưa dùng AI bao giờ</span><span class="thi"><a href="#claude-lo-trinh">Claude, bài 01</a></span></li>
+      <li><span class="neu">Muốn làm báo cáo, làm web với AI</span><span class="thi"><a href="#claude-code-la-gi">Claude Code</a></span></li>
+      <li><span class="neu">Muốn có trợ lý lo email và lịch</span><span class="thi"><a href="#duet-la-gi">Claude Duet</a></span></li>
+      <li><span class="neu">Muốn bot trả lời khách</span><span class="thi"><a href="#tao-chatbot">Friday, bài chatbot</a></span></li>
+      <li><span class="neu">Đã cài Friday, đang gặp lỗi</span><span class="thi"><a href="#khong-tra-loi">Tra theo triệu chứng</a></span></li>
+    </ul></div>
+  </section>
+  <section class="can">
+    <h2>Hai mục nối với nhau thế nào?</h2>
+    <ol class="flow n4">
+      <li><h3>Hiểu</h3><p>AI giỏi gì, hay sai chỗ nào</p></li>
+      <li><h3>Giao việc</h3><p>Làm một mình với Claude</p></li>
+      <li><h3>Đóng gói</h3><p>Việc lặp lại thành quy trình</p></li>
+      <li><h3>Chạy ngày đêm</h3><p>Friday lo việc nền và trả lời khách</p></li>
+    </ol>
+  </section>
+</article>
+{{TRANG}}
+<footer class="cuoi">
+  <p>FRIDAY OS của Phạm Việt Anh. Mã nguồn theo <a href="https://github.com/pvietanh26-ops/friday-os/blob/friday/LICENSE" target="_blank" rel="noopener">giấy phép MIT</a>. Claude là sản phẩm của Anthropic, thư viện này không thuộc Anthropic.</p>
+  <p><a href="https://github.com/pvietanh26-ops/friday-os" target="_blank" rel="noopener">Mã nguồn Friday trên GitHub</a> · <a href="https://github.com/pvietanh26-ops/friday-os/issues" target="_blank" rel="noopener">Báo lỗi, góp ý</a></p>
+</footer>
+</main>
+<dialog class="tim" aria-label="Tìm trong thư viện">
+  <form method="dialog"><input type="search" id="o-tim" placeholder="Gõ có dấu hay không dấu đều được" autocomplete="off" aria-label="Từ khóa"><button type="submit">Đóng</button></form>
+  <p class="so-kq" role="status"></p>
+  <ul class="kq"></ul>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
