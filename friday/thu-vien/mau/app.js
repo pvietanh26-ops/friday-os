@@ -31,7 +31,11 @@
     const [bai, muc] = location.hash.slice(1).split("--");
     const t = trang.get(bai) || trang.get("trang-chu");
     const nha = t.dataset.trang === "trang-chu";
+    const khu = t.dataset.khu || "";
     const cu = $(".trang:not([hidden])");
+    goc.dataset.khu = khu;
+    $('meta[name="theme-color"]').content = khu === "claude" ? "#D97757" : "#032D23";
+    $$(".doi-khu a").forEach((a) => a.toggleAttribute("data-chon", a.dataset.khu === khu));
     trang.forEach((x) => { x.hidden = x !== t; });
     document.title = nha ? "Thư viện Friday" : t.dataset.ten + " · Thư viện Friday";
     $$("a", menu).forEach((a) => {
@@ -43,7 +47,77 @@
     if (dich) dich.scrollIntoView();
     else { scrollTo(0, 0); if (!dau && cu !== t) $("h1", t).focus({ preventScroll: true }); }
     dau = false;
+    hieuUng(t);
   }
+
+  // Hiệu ứng: sơ đồ sáng dần từng bước, câu lớn được tô, mục hiện lên khi cuộn tới.
+  // Chỉ ẩn thứ nằm dưới màn hình, nên tắt hiệu ứng thì trang vẫn đủ chữ.
+  const it = matchMedia("(prefers-reduced-motion: reduce)");
+  const hen = new WeakMap();
+  function chay(o) {
+    clearTimeout(hen.get(o));
+    const buoc = $$("li", o), nut = $(".lai", o);
+    if (it.matches) return;
+    nut.hidden = false;
+    nut.style.visibility = "hidden"; // giữ chỗ để trang không nhảy khi nút hiện ra
+    buoc.forEach((x) => { x.className = "cho"; });
+    let i = 0;
+    const tiep = () => {
+      if (i) buoc[i - 1].className = "xong";
+      if (i < buoc.length) { buoc[i].className = "dang"; i += 1; hen.set(o, setTimeout(tiep, 1100)); } else nut.style.visibility = "";
+    };
+    tiep();
+  }
+  $$(".chay .lai").forEach((b) => { b.onclick = () => chay(b.parentElement); });
+  const mat = "IntersectionObserver" in window && new IntersectionObserver((ds) => ds.forEach((x) => {
+    if (!x.isIntersecting) return;
+    mat.unobserve(x.target);
+    x.target.classList.remove("an");
+    x.target.classList.add("thay");
+    if (x.target.matches(".chay")) chay(x.target);
+  }), { rootMargin: "0px 0px -12% 0px" });
+  function hieuUng(t) {
+    if (!mat) return;
+    mat.disconnect();
+    $$(".an", t).forEach((x) => x.classList.remove("an"));
+    $$(".chay, .cau, .mo-dau h1, .muc, .muc-luc section, .cua", t).forEach((x) => {
+      if (x.classList.contains("thay")) return;
+      if (!it.matches && x.matches(".muc, .muc-luc section") && x.getBoundingClientRect().top > innerHeight) x.classList.add("an");
+      mat.observe(x);
+    });
+  }
+
+  // Bài đã học, chỉ lưu trên máy người đọc.
+  let hoc = new Set();
+  try { hoc = new Set(JSON.parse(localStorage.getItem("fr-tv-hoc") || "[]")); } catch (e) { /* bỏ qua dữ liệu hỏng */ }
+  function veHoc() {
+    $$(".menu li a, .hang a").forEach((a) => a.classList.toggle("hoc", hoc.has(a.hash.slice(1))));
+    $$(".da-hoc").forEach((b) => {
+      const co = hoc.has(b.closest(".trang").dataset.trang);
+      b.setAttribute("aria-pressed", String(co));
+      b.textContent = co ? "Đã học" : "Đánh dấu đã học";
+    });
+    $$(".trang.nha[data-khu]").forEach((t) => {
+      const ds = $$(".hang a", t), xong = ds.filter((a) => hoc.has(a.hash.slice(1))).length;
+      const sau = ds.find((a) => !hoc.has(a.hash.slice(1))) || ds[0], td = $(".tien-do", t);
+      td.hidden = !xong;
+      $("span", td).textContent = "Đã học " + xong + " trên " + ds.length + " bài";
+      $("progress", td).value = xong;
+      const n = $(".hoc-tiep", t);
+      n.href = sau.hash;
+      n.textContent = (xong === ds.length ? "Xem lại bài " : xong ? "Học tiếp bài " : "Bắt đầu bài ") + $(".so", sau).textContent;
+    });
+  }
+  $$(".da-hoc").forEach((b) => {
+    b.onclick = () => {
+      const s = b.closest(".trang").dataset.trang;
+      if (!hoc.delete(s)) hoc.add(s);
+      luu("fr-tv-hoc", JSON.stringify([...hoc]));
+      veHoc();
+    };
+  });
+  veHoc();
+
   addEventListener("hashchange", di);
   di();
   // Bấm lại đúng link đang mở vẫn phải cuộn tới mục đó.
@@ -54,8 +128,7 @@
 
   // Nền sáng, tối.
   $(".nut-nen").onclick = () => {
-    const toi = goc.dataset.theme ? goc.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-    goc.dataset.theme = toi ? "light" : "dark";
+    goc.dataset.theme = goc.dataset.theme === "dark" ? "light" : "dark";
     luu("fr-tv-nen", goc.dataset.theme);
   };
 
@@ -71,13 +144,18 @@
 
   // Tìm: không phân biệt dấu, ưu tiên khớp ở câu hỏi.
   const hop = $(".tim"), o = $("#o-tim"), kq = $(".kq"), so = $(".so-kq");
+  function chu(m) {
+    const ra = [], di = document.createTreeWalker(m, NodeFilter.SHOW_TEXT);
+    while (di.nextNode()) if (!di.currentNode.parentElement.closest("h2, button, figcaption, thead")) ra.push(di.currentNode.textContent);
+    return ra.join(" ").replace(/\s+/g, " ").replace(/ ([,.;:?!)])/g, "$1").trim();
+  }
   const kho = $$(".muc").map((m) => {
     const t = m.closest(".trang"), h = $("h2", m).firstChild.textContent;
-    const than = $$("p, li, td, pre, blockquote", m).filter((x) => !x.querySelector("p, li, td")).map((x) => x.textContent.trim()).join(" ");
+    const than = chu(m);
     return { h, than, bai: t.dataset.ten, phan: t.dataset.phan, url: "#" + m.id,
       hk: bodau(h), bk: bodau(t.dataset.ten), tk: bodau(than) };
   });
-  const goiY = ["quên mật khẩu", "cài đặt", "Zalo", "chi phí", "sao lưu", "hết hạn mức"];
+  const goiY = ["quên mật khẩu", "Duet", "skill", "Zalo", "chi phí", "hết hạn mức"];
   const tao = (tag, chu, lop) => { const e = document.createElement(tag); e.textContent = chu; if (lop) e.className = lop; return e; };
   function tim() {
     const cau = bodau(o.value.trim()), tu = cau.split(/\s+/).filter(Boolean);

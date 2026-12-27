@@ -12,7 +12,12 @@ python3 -m http.server 8099 -d friday/thu-vien/dist   # xem thử ở http://loc
 
 ## Sửa nội dung
 
-Mỗi tệp trong `noi-dung/` là một phần, xếp theo số ở đầu tên. Số bài tự đánh lại khi dựng.
+Trang có hai khu, mỗi khu một thư mục, một màu và một mục lục riêng (khai báo ở `KHU` trong `build.py`):
+
+- `noi-dung/friday/`: Friday OS, màu xanh.
+- `noi-dung/claude/`: Claude (Duet & Code), màu cam.
+
+Mỗi tệp là một phần, xếp theo số ở đầu tên. Số bài tự đánh lại khi dựng. Viết ngắn, xưng "tôi", gọi "bạn", ưu tiên sơ đồ và bảng.
 
 | Viết | Ra |
 |---|---|
@@ -21,13 +26,20 @@ Mỗi tệp trong `noi-dung/` là một phần, xếp theo số ở đầu tên.
 | `### [1.4] Câu hỏi` | Mục. `[1.4]` là số câu trong cẩm nang gốc (nhóm thứ hai, câu thứ năm), mục viết mới thì bỏ |
 | `1. ` và `- ` | Các bước, danh sách |
 | `> LƯU Ý: `, `> MẸO: `, `> RỦI RO: ` | Khung ghi nhớ |
-| `@noi câu` | Câu mẫu để nhắn Friday, có nút chép |
-| `@video mã\|tên`, `@doc tệp.md\|tên` | Video YouTube, tài liệu trong `docs/` |
+| `@noi câu` | Câu mẫu để nhắn Friday hoặc Claude, có nút chép |
+| `@cau câu dài ==chỗ tô==` | Câu lớn, chỗ tô được quét màu khi cuộn tới |
 | `[chữ](#/duong-dan)`, `[chữ](#/duong-dan/muc)` | Link sang bài khác, hoặc tới đúng một mục |
-| `::: cards` hoặc `::: flow` ... `:::` | Thẻ ngang, dòng các bước |
+| `::: cards` ... `:::` | Thẻ. Mỗi dòng `Tên\|Chữ` |
+| `::: flow` | Các bước nối nhau. Mỗi dòng `Tên\|Chữ` |
+| `::: chay` | Các bước sáng dần, có nút xem lại. Mỗi dòng `Tên\|Chữ` |
+| `::: vaora` | Vào, xử lý, ra. Dòng `vao\|chữ`, `giua\|tên\|chữ`, `ra\|chữ` |
+| `::: chon` | Chọn nhánh. Dòng đầu là câu hỏi, các dòng sau `nếu\|thì` |
 
-Lệnh dựng dừng lại nếu thiếu câu nào trong 92 câu gốc, link nội bộ hỏng, hoặc tài liệu không tồn tại.
+Lệnh dựng dừng lại nếu khu Friday OS thiếu câu gốc nào, link nội bộ hỏng, có gạch ngang dài, hoặc có tên đã bỏ khỏi trang (`CAM` trong `build.py`).
 
 ## Nguồn
 
-Nội dung viết lại từ cẩm nang hỏi đáp Javis OS (92 câu, đọc ngày 27/12/2026) và `docs/` của kho này, đối chiếu với bản FRIDAY. Phông Be Vietnam Pro theo giấy phép OFL (`mau/phong/OFL.txt`).
+- Friday OS: viết lại từ cẩm nang hỏi đáp Javis OS (đọc ngày 27/12/2026, 79 trong 92 câu, bỏ 13 câu về khóa học, video, cộng đồng) và `docs/` của kho này, đối chiếu với bản FRIDAY.
+- Claude: tự viết theo tài liệu chính thức của Anthropic (code.claude.com/docs, claude.com, đọc ngày 27/12/2026). Thứ tự chủ đề và cách trình bày tham khảo nhatanh.ai/claude-zero, không chép chữ, câu mẫu hay hình của khóa đó.
+- Giá, tên model và tên nút hay đổi, xem lại trước khi công bố.
+- Phông Be Vietnam Pro theo giấy phép OFL (`mau/phong/OFL.txt`).

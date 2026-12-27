@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dựng trang thư viện library.fridayos.vn từ noi-dung/*.md.
+"""Dựng trang thư viện library.fridayos.vn từ noi-dung/<khu>/*.md.
 
     python3 friday/thu-vien/build.py            # ra friday/thu-vien/dist/
     python3 friday/thu-vien/build.py --kiem     # chỉ kiểm nội dung
@@ -16,11 +16,27 @@ from pathlib import Path
 GOC = Path(__file__).resolve().parent
 NOI_DUNG, MAU, DIST = GOC / "noi-dung", GOC / "mau", GOC / "dist"
 KHO = "https://github.com/pvietanh26-ops/friday-os"
-TAI_LIEU = KHO + "/blob/friday/docs/"
-# Cẩm nang gốc có 5 nhóm, số câu mỗi nhóm như dưới. Mỗi câu phải có đúng một chỗ trong thư viện.
-CAU_GOC = {f"{n}.{i}" for n, so in enumerate((23, 12, 21, 20, 16)) for i in range(so)}
+# Cẩm nang gốc có 5 nhóm, số câu mỗi nhóm như dưới. Mỗi câu phải có đúng một chỗ trong khu Friday OS,
+# trừ 13 câu về khóa học, video và cộng đồng của bên khác đã bỏ khỏi thư viện.
+CAU_BO = {f"0.{i}" for i in (0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14, 22)}
+CAU_GOC = {f"{n}.{i}" for n, so in enumerate((23, 12, 21, 20, 16)) for i in range(so)} - CAU_BO
+CAM = re.compile("javis", re.I)  # tên không được xuất hiện trên trang
+# Hai khu lớn. Mỗi khu có thư mục nội dung, màu, mục lục và số bài riêng.
+KHU = [
+    {"ma": "friday", "trang": "friday-os", "ten": "Friday OS", "phu": "Cài đặt, dùng, chatbot, gỡ lỗi", "goi": "Friday",
+     "tua": "Đội trợ lý AI ngay trên máy của bạn",
+     "dan": "Từ lúc chưa cài tới khi Friday trả lời khách thay bạn. Cần gì mở bài đó, không phải đọc từ đầu.",
+     "duoc": [("Cài xong và dùng được", "Nhờ AI cài giúp, trên máy tính hoặc VPS"),
+              ("Có đội trợ lý hiểu việc của bạn", "Bộ não, kỹ năng, nhắc hẹn, việc nền"),
+              ("Tự xử lý khi có lỗi", "Tra theo triệu chứng, làm theo từng bước")]},
+    {"ma": "claude", "trang": "claude", "ten": "Claude", "phu": "Duet & Code", "goi": "Claude",
+     "tua": "Giao việc cho Claude, từ con số không",
+     "dan": "Bạn không cần biết lập trình. Học lần lượt, mỗi bài làm một việc nhỏ ngay trên máy.",
+     "duoc": [("Một trợ lý lo email và lịch", "Claude Duet, bật trong 10 phút"),
+              ("Ba việc thật làm xong", "Báo cáo từ Excel, bản tin sáng, một trang web"),
+              ("Một hệ thống của riêng bạn", "Tài liệu, quy tắc, quy trình, lịch chạy")]},
+]
 NHAN = {"LƯU Ý": "luu-y", "MẸO": "meo", "RỦI RO": "rui-ro"}
-PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>'
 
 
 def khong_dau(s):
@@ -61,8 +77,32 @@ def bang(dong):
     return f'<div class="bang"><table><thead><tr>{th}</tr></thead><tbody>{tr}</tbody></table></div>'
 
 
-def than_bai(dong):
-    ra, tai_lieu, i = [], [], 0
+def so_do(loai, dong):
+    """Các khối ::: loại ... ::: trong nội dung."""
+    o = [[x.strip() for x in k.split("|")] for k in dong if k.strip()]
+    tran = lambda x: inline(x.replace("**", ""))
+    if loai == "vaora":
+        def cot(ten):
+            return "".join(f"<li>{inline(k[1])}</li>" for k in o if k[0] == ten)
+        giua = next(k for k in o if k[0] == "giua")
+        phu = f"<span>{inline(giua[2])}</span>" if len(giua) > 2 and giua[2] else ""
+        return (f'<div class="vaora"><ul aria-label="Đầu vào">{cot("vao")}</ul><i aria-hidden="true"></i>'
+                f'<p class="giua"><b>{inline(giua[1])}</b>{phu}</p><i aria-hidden="true"></i><ul aria-label="Kết quả">{cot("ra")}</ul></div>')
+    if loai == "chon":
+        nhanh = "".join(f'<li><span class="neu">{inline(k[0])}</span><span class="thi">{inline(k[1])}</span></li>' for k in o[1:])
+        return f'<div class="chon"><p class="hoi">{inline(o[0][0])}</p><ul>{nhanh}</ul></div>'
+    if loai == "chay":
+        buoc = "".join(f"<li><b>{tran(k[0])}</b><span>{inline(k[1])}</span></li>" for k in o)
+        return f'<div class="chay"><ol>{buoc}</ol><button type="button" class="lai" hidden>Xem lại từ đầu</button></div>'
+    if loai not in ("flow", "cards"):
+        raise SystemExit(f"LỖI: không có loại sơ đồ {loai}")
+    tag = "ol" if loai == "flow" else "ul"
+    muc = "".join(f"<li><h3>{tran(k[0])}</h3><p>{inline(k[1])}</p></li>" for k in o)
+    return f'<{tag} class="{loai} n{len(o)}">{muc}</{tag}>'
+
+
+def than_bai(dong, goi):
+    ra, i = [], 0
     while i < len(dong):
         d = dong[i]
         if not d.strip():
@@ -73,11 +113,8 @@ def than_bai(dong):
             ra.append(f'<div class="ma"><button type="button" class="chep">Chép</button><pre tabindex="0"><code>{ma}</code></pre></div>')
             i = j + 1
         elif d.startswith(":::"):
-            loai, j = d[3:].strip(), dong.index(":::", i + 1)
-            o = "".join("<li><h3>{}</h3><p>{}</p></li>".format(*(inline(x.replace("**", "")) for x in k.split("|", 1)))
-                        for k in dong[i + 1:j])
-            tag = "ol" if loai == "flow" else "ul"
-            ra.append(f'<{tag} class="{loai}">{o}</{tag}>')
+            j = dong.index(":::", i + 1)
+            ra.append(so_do(d[3:].strip(), dong[i + 1:j]))
             i = j + 1
         elif d.startswith("|"):
             j = i
@@ -90,26 +127,11 @@ def than_bai(dong):
             ra.append(f'<aside class="nho {NHAN[nhan]}"><strong>{nhan.capitalize()}</strong><p>{inline(chu)}</p></aside>')
             i += 1
         elif d.startswith("@noi "):
-            ra.append(f'<figure class="noi"><figcaption>Nhắn thử với Friday</figcaption><blockquote>{inline(d[5:])}</blockquote>'
+            ra.append(f'<figure class="noi"><figcaption>Nhắn thử với {goi}</figcaption><blockquote>{inline(d[5:])}</blockquote>'
                       '<button type="button" class="chep">Chép</button></figure>')
             i += 1
-        elif d.startswith("@video "):
-            ma, ten = d[7:].split("|", 1)
-            ra.append(f'<a class="video" href="https://www.youtube.com/watch?v={ma}" target="_blank" rel="noopener">'
-                      f'<span class="nut">{PLAY}</span><span><b>{inline(ten)}</b><small>Xem trên YouTube, do đội ngũ Javis OS làm</small></span></a>')
-            i += 1
-        elif d.startswith("@list "):
-            o = []
-            while i < len(dong) and dong[i].startswith("@list "):
-                ma, so, ten, khi = dong[i][6:].split("|")
-                o.append(f'<li><a href="https://www.youtube.com/watch?v={ma}" target="_blank" rel="noopener"><span class="so">{so}</span>'
-                         f'<span><b>{inline(ten)}</b><small>{inline(khi)}</small></span><span class="nut">{PLAY}</span></a></li>')
-                i += 1
-            ra.append(f'<ol class="ds-video">{"".join(o)}</ol>')
-        elif d.startswith("@doc "):
-            duong, ten = d[5:].split("|", 1)
-            url = KHO + "/blob/friday/" + duong[3:] if duong.startswith("../") else TAI_LIEU + duong
-            tai_lieu.append((duong, f'<li><a href="{url}" target="_blank" rel="noopener">{inline(ten)}</a></li>'))
+        elif d.startswith("@cau "):
+            ra.append('<p class="cau">' + re.sub("==(.+?)==", r"<mark>\1</mark>", inline(d[5:])) + "</p>")
             i += 1
         elif re.match(r"(\d+\.|-) ", d):
             so, o = d[0].isdigit(), []
@@ -121,12 +143,12 @@ def than_bai(dong):
         else:
             ra.append(f"<p>{inline(d)}</p>")
             i += 1
-    return "\n".join(ra), tai_lieu
+    return "\n".join(ra)
 
 
-def doc():
+def doc(khu):
     phan, dem = [], 0
-    for f in sorted(NOI_DUNG.glob("*.md"), key=lambda p: int(p.name.split("-")[0])):
+    for f in sorted((NOI_DUNG / khu["ma"]).glob("*.md"), key=lambda p: int(p.name.split("-")[0])):
         p = b = m = trong_ma = None
         for d in f.read_text("utf-8").splitlines():
             if d.startswith("```"):
@@ -138,7 +160,7 @@ def doc():
             elif not trong_ma and d.startswith("## "):
                 sl, ten, dan, phut = d[3:].split("|")
                 dem += 1
-                b = {"so": f"{dem:02d}", "slug": sl, "ten": ten, "dan": dan, "phut": phut, "muc": [], "phan": p}
+                b = {"so": f"{dem:02d}", "slug": sl, "ten": ten, "dan": dan, "phut": phut, "muc": [], "phan": p, "khu": khu}
                 p["bai"].append(b)
             elif not trong_ma and d.startswith("### "):
                 k = re.match(r"### (?:\[([\d. ]+)\] )?(.+)", d)
@@ -167,41 +189,52 @@ def kiem(phan):
                 bai_dich, _, muc_dich = s.partition("/")
                 if bai_dich not in slugs or (muc_dich and muc_dich not in [x["id"] for y in bai if y["slug"] == bai_dich for x in y["muc"]]):
                     loi.append(f"{b['slug']}: link nội bộ hỏng #/{s}")
-            for t in re.findall(r"^@doc ([^|]+)", chu, re.M):
-                if not (GOC.parents[1] / "docs" / t).resolve().is_file():
-                    loi.append(f"{b['slug']}: không có tài liệu {t}")
+            if CAM.search(chu + m["ten"] + b["ten"] + b["dan"]):
+                loi.append(f"{b['slug']}: có tên không dùng trên trang")
             if "\u2014" in chu + m["ten"]:
                 loi.append(f"{b['slug']}: có gạch ngang dài")
     return loi, bai
 
 
 def dung(phan, bai):
-    menu, trang, muc_luc = [], [], []
-    for p in phan:
-        ds = "".join(f'<li><a href="#{b["slug"]}"><span>{b["so"]}</span>{inline(b["ten"])}</a></li>' for b in p["bai"])
-        menu.append(f'<section><h2><small>Phần {p["so"]}</small>{p["ten"]}</h2><ul>{ds}</ul></section>')
-        the = "".join(f'<li><a href="#{b["slug"]}"><span class="so">{b["so"]}</span><span>{inline(b["ten"])}</span></a></li>' for b in p["bai"])
-        muc_luc.append(f'<section><div><small>Phần {p["so"]}</small><h3>{p["ten"]}</h3><p>{p["mo_ta"]}</p></div><ul>{the}</ul></section>')
-    for i, b in enumerate(bai):
-        muc, tl = [], {}
-        for m in b["muc"]:
-            than, t = than_bai(m["dong"])
-            tl.update(t)
-            muc.append(f'<section class="muc" id="{b["slug"]}--{m["id"]}"><h2>{inline(m["ten"])}'
-                       f'<a class="neo" href="#{b["slug"]}--{m["id"]}" aria-label="Link tới mục này">#</a></h2>{than}</section>')
-        trong = ""
-        if len(b["muc"]) > 2:
-            o = "".join(f'<li><a href="#{b["slug"]}--{m["id"]}">{inline(m["ten"])}</a></li>' for m in b["muc"])
-            trong = f'<nav class="trong-bai" aria-label="Trong bài này"><b>Trong bài này</b><ul>{o}</ul></nav>'
-        them = f'<aside class="doc-them"><b>Đọc sâu hơn</b><ul>{"".join(tl.values())}</ul><p>Tài liệu gốc do tác giả Javis OS viết. Chỗ ghi "Javis", bạn hiểu là Friday.</p></aside>' if tl else ""
-        nut = ""
-        if i:
-            nut += f'<a href="#{bai[i-1]["slug"]}"><small>Bài trước</small>{inline(bai[i-1]["ten"])}</a>'
-        if i + 1 < len(bai):
-            nut += f'<a class="sau" href="#{bai[i+1]["slug"]}"><small>Bài tiếp theo</small>{inline(bai[i+1]["ten"])}</a>'
-        trang.append(f'<article class="trang" data-trang="{b["slug"]}" data-ten="{html.escape(b["ten"])}" data-phan="{b["phan"]["ten"]}" hidden>'
-                     f'<header><p class="mat">Bài {b["so"]} · {b["phan"]["ten"]} · {b["phut"]} phút đọc</p><h1 tabindex="-1">{inline(b["ten"])}</h1>'
-                     f'<p class="dan">{inline(b["dan"])}</p></header>{trong}{"".join(muc)}{them}<nav class="chuyen" aria-label="Chuyển bài">{nut}</nav></article>')
+    menu, trang = [], []
+    for k in KHU:
+        ma, trong = k["ma"], [b for b in bai if b["khu"] is k]
+        nhom_menu, nhom = "", ""
+        for p in (p for p in phan if p["bai"][0]["khu"] is k):
+            ds = "".join(f'<li><a href="#{b["slug"]}"><span>{b["so"]}</span>{inline(b["ten"])}</a></li>' for b in p["bai"])
+            nhom_menu += f'<section><h2><small>Phần {p["so"]}</small>{p["ten"]}</h2><ul>{ds}</ul></section>'
+            hang = "".join(f'<li><a href="#{b["slug"]}"><span class="so">{b["so"]}</span><span><b>{inline(b["ten"])}</b>'
+                           f'<small>{inline(b["dan"])}</small></span><span class="phut">{b["phut"]} phút</span></a></li>' for b in p["bai"])
+            nhom += f'<section><div><small>Phần {p["so"]}</small><h3>{p["ten"]}</h3><p>{p["mo_ta"]}</p></div><ul class="hang">{hang}</ul></section>'
+        menu.append(f'<div class="nhom" data-khu="{ma}"><p class="ten-khu"><a href="#{k["trang"]}">{k["ten"]}</a></p>{nhom_menu}</div>')
+        duoc = "".join(f"<li><h3>{t}</h3><p>{c}</p></li>" for t, c in k["duoc"])
+        phut = sum(int(b["phut"]) for b in trong)
+        trang.append(f'<article class="trang nha" data-trang="{k["trang"]}" data-khu="{ma}" data-ten="{k["ten"]}" hidden>'
+                     f'<header class="chao"><p class="mat">{k["ten"]} · {k["phu"]}</p><h1 tabindex="-1">{k["tua"]}</h1><p class="dan">{k["dan"]}</p>'
+                     f'<p class="so-lieu">{len(trong)} bài · đọc khoảng {phut} phút</p>'
+                     f'<a class="hoc-tiep" href="#{trong[0]["slug"]}">Bắt đầu bài 01</a>'
+                     f'<p class="tien-do" hidden><span></span><progress max="{len(trong)}" value="0" aria-label="Số bài đã học"></progress></p></header>'
+                     f'<section class="duoc"><h2>Học xong bạn có gì</h2><ul class="cards">{duoc}</ul></section>'
+                     f'<section class="muc-luc"><h2>Các bài</h2>{nhom}</section></article>')
+        for i, b in enumerate(trong):
+            muc = "".join(f'<section class="muc" id="{b["slug"]}--{m["id"]}"><h2>{inline(m["ten"])}'
+                          f'<a class="neo" href="#{b["slug"]}--{m["id"]}" aria-label="Link tới mục này">#</a></h2>'
+                          f'{than_bai(m["dong"], k["goi"])}</section>' for m in b["muc"])
+            trong_bai = ""
+            if len(b["muc"]) > 3:
+                o = "".join(f'<li><a href="#{b["slug"]}--{m["id"]}">{inline(m["ten"])}</a></li>' for m in b["muc"])
+                trong_bai = f'<nav class="trong-bai" aria-label="Trong bài này"><b>Trong bài này</b><ul>{o}</ul></nav>'
+            nut = ""
+            if i:
+                nut += f'<a href="#{trong[i-1]["slug"]}"><small>Bài trước</small>{inline(trong[i-1]["ten"])}</a>'
+            if i + 1 < len(trong):
+                nut += f'<a class="sau" href="#{trong[i+1]["slug"]}"><small>Bài tiếp theo</small>{inline(trong[i+1]["ten"])}</a>'
+            trang.append(f'<article class="trang" data-trang="{b["slug"]}" data-khu="{ma}" data-ten="{html.escape(b["ten"])}" data-phan="{k["ten"]} · {b["phan"]["ten"]}" hidden>'
+                         f'<header><p class="mat"><a href="#{k["trang"]}">{k["ten"]}</a> · Bài {b["so"]} · {b["phut"]} phút đọc</p><h1 tabindex="-1">{inline(b["ten"])}</h1>'
+                         f'<p class="dan">{inline(b["dan"])}</p></header>{trong_bai}{muc}'
+                         f'<button type="button" class="da-hoc" aria-pressed="false">Đánh dấu đã học</button>'
+                         f'<nav class="chuyen" aria-label="Chuyển bài">{nut}</nav></article>')
     if DIST.exists():
         shutil.rmtree(DIST)
     shutil.copytree(MAU, DIST, ignore=shutil.ignore_patterns("khung.html"))
@@ -210,15 +243,17 @@ def dung(phan, bai):
     logo = (GOC.parent / "brand/nguon/FRIDAY-Symbol-Ivory.svg").read_text("utf-8")
     hoa = re.sub(r"<svg [^>]*>", '<svg viewBox="0 0 1000 1000" aria-hidden="true" class="hoa">', logo, count=1)
     hoa = re.sub(r"<\?xml.*?\?>", "", hoa).replace('fill="#F8F5EE"', 'fill="currentColor"')
-    for k, v in {"MENU": "".join(menu), "TRANG": "\n".join(trang), "MUC_LUC": "".join(muc_luc), "HOA": hoa.strip(),
-                 "SO_BAI": str(len(bai)), "SO_MUC": str(so_muc), "SO_PHAN": str(len(phan))}.items():
+    for k, v in {"MENU": "".join(menu), "TRANG": "\n".join(trang), "HOA": hoa.strip(),
+                 "SO_BAI": str(len(bai))}.items():
         ra = ra.replace("{{" + k + "}}", v)
+    if CAM.search(ra) or "{{" in ra:
+        raise SystemExit("LỖI: trang còn tên không dùng, hoặc còn chỗ trống {{...}} chưa điền")
     (DIST / "index.html").write_text(ra, "utf-8")
     print(f"{len(phan)} phần, {len(bai)} bài, {so_muc} mục -> {DIST}")
 
 
 if __name__ == "__main__":
-    phan = doc()
+    phan = [p for k in KHU for p in doc(k)]
     loi, bai = kiem(phan)
     if loi:
         sys.exit("LỖI:\n" + "\n".join(loi))
