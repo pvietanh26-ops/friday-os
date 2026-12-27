@@ -4,14 +4,14 @@ www.fridayos.vn {
 }
 
 fridayos.vn {
-	root * /usr/share/friday-web
+	root * /usr/share/friday-web/web
 	encode gzip
 	header X-Content-Type-Options nosniff
 	@trang not path /fonts/* /img/*
 	header @trang Cache-Control "no-cache"
 	header /fonts/* Cache-Control "public, max-age=2592000"
 	header /img/* Cache-Control "public, max-age=86400"
-	@an path *.md /Caddyfile
+	@an path *.md *.sh /Caddyfile
 	respond @an 404
 	file_server
 }

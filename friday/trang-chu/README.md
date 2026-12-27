@@ -18,6 +18,7 @@ Trang tĩnh, không cần dựng: chép cả thư mục này (trừ tệp README
 Máy chủ dùng Caddy cài thẳng, đang chạy cả trang của khách. Chỉ thêm khối trong tệp `Caddyfile` ở đây, không sửa các khối khác.
 
 1. Bản ghi A của `fridayos.vn` và `www` ở Tenten đã trỏ về máy chủ (27/12/2026).
-2. Chép thư mục này vào `/usr/share/friday-web` (mọi người đọc được).
-3. Sao lưu `/etc/caddy/Caddyfile`, thêm khối vào cuối, chạy `caddy validate --config /etc/caddy/Caddyfile`. Đạt rồi mới `systemctl reload caddy`.
-4. Mở https://fridayos.vn và một trang của khách để chắc cả hai còn chạy. Hỏng thì chép lại bản sao lưu và reload.
+2. Trên máy chủ (hPanel > VPS > Web console), chạy bằng quyền root:
+   `curl -fsSL https://raw.githubusercontent.com/pvietanh26-ops/friday-os/friday/friday/trang-chu/dua-len.sh | bash`
+3. Tập lệnh chép trang vào `/usr/share/friday-web`, sao lưu Caddyfile, thêm khối, kiểm tra rồi mới reload. Cấu hình lỗi thì tự trả lại như cũ. Sửa trang xong, gộp vào `friday` rồi chạy lại lệnh này để cập nhật.
+4. Mở https://fridayos.vn và một trang của khách để chắc cả hai còn chạy.
