@@ -8,7 +8,15 @@ python3 friday/thu-vien/build.py --kiem   # chỉ kiểm nội dung
 python3 -m http.server 8099 -d friday/thu-vien/dist   # xem thử ở http://localhost:8099
 ```
 
-Đưa lên mạng: chép toàn bộ `dist/` vào thư mục web của `library.fridayos.vn`. Đường dẫn dùng dấu `#` nên không cần cấu hình chuyển hướng.
+## Đưa lên library.fridayos.vn
+
+`docker-compose.yml` dùng cho máy chủ Hostinger có Traefik. Khi khởi động, máy chủ tải mã từ nhánh `friday` trên GitHub, tự dựng trang rồi phát bằng nginx. Lúc thư viện chưa được gộp vào `friday` thì lấy nhánh đang làm.
+
+1. Ở Tenten, tạo bản ghi A tên `library` trỏ về IP máy chủ.
+2. hPanel > VPS > Docker Manager > Compose > URL: `https://raw.githubusercontent.com/pvietanh26-ops/friday-os/friday/friday/thu-vien/docker-compose.yml`
+3. Deploy, rồi mở https://library.fridayos.vn.
+
+Sửa bài xong thì gộp vào `friday` và khởi động lại dự án `fridayos-library` trong Docker Manager. Tải hoặc dựng lỗi thì giữ bản đang có. Máy chủ khác: chép toàn bộ `dist/` vào thư mục web, đường dẫn dùng dấu `#` nên không cần cấu hình chuyển hướng.
 
 ## Sửa nội dung
 

@@ -1,0 +1,56 @@
+# Thư viện library.fridayos.vn trên máy chủ Hostinger có Traefik. Cách dùng: README.md cùng thư mục.
+name: fridayos-library
+services:
+  # Tải mã, dựng trang rồi thoát. Lỗi thì giữ bản đang có.
+  dung:
+    image: python:3.13-alpine
+    restart: "no"
+    volumes:
+      - trang:/srv
+    command:
+      - sh
+      - -c
+      - |
+        # Lấy nhánh friday; khi thư viện chưa được gộp vào đó thì lấy nhánh đang làm.
+        for nhanh in friday claude/project-thread-o9uj4o; do
+          ma=$$(mktemp -d)
+          wget -qO- https://codeload.github.com/pvietanh26-ops/friday-os/tar.gz/refs/heads/$$nhanh | tar xz -C $$ma --strip-components=1
+          thu=$$ma/friday/thu-vien
+          if [ -s $$thu/build.py ] && python3 $$thu/build.py && [ -s $$thu/dist/index.html ]; then
+            moi=ban-$$(date +%s)
+            cp -r $$thu/dist /srv/$$moi && chmod -R a+rX /srv/$$moi && ln -sfn $$moi /srv/web
+            echo "Da dung ban moi tu nhanh $$nhanh"; exit 0
+          fi
+        done
+        [ -s /srv/web/index.html ] && echo "Khong dung duoc, giu ban dang co" && exit 0
+        echo "Khong dung duoc trang"; exit 1
+  web:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    depends_on:
+      dung:
+        condition: service_completed_successfully
+    volumes:
+      - trang:/srv:ro
+    command:
+      - sh
+      - -c
+      - |
+        cat > /etc/nginx/conf.d/default.conf <<'N'
+        map $$uri $$cache { default "no-cache"; ~^/phong/ "public, max-age=2592000"; }
+        server {
+          listen 80; root /srv/web; index index.html; charset utf-8; server_tokens off;
+          gzip on; gzip_types text/css application/javascript text/javascript;
+          add_header X-Content-Type-Options nosniff always;
+          add_header Cache-Control $$cache always;
+        }
+        N
+        exec nginx -g 'daemon off;'
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.fridayos-library.rule=Host(`library.fridayos.vn`)
+      - traefik.http.routers.fridayos-library.entrypoints=websecure
+      - traefik.http.routers.fridayos-library.tls.certresolver=letsencrypt
+      - traefik.http.services.fridayos-library.loadbalancer.server.port=80
+volumes:
+  trang:
