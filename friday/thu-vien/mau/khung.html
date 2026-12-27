@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thư viện Friday</title>
+<meta name="claude:search" content="Thư viện hướng dẫn Friday: 44 bài ngắn chia 11 phần, có mục lục bên trái và ô tìm kiếm. Người đọc tra cách cài đặt, dùng hằng ngày, kết nối, làm chatbot, giữ an toàn và gỡ lỗi. Nền ngà, xanh đậm, chữ đồng. Tên khác: cẩm nang, tài liệu, trung tâm trợ giúp.">
+<meta name="description" content="Mọi thứ về Friday ở một chỗ: cài đặt, dùng hằng ngày, kết nối, chatbot, an toàn và gỡ lỗi.">
+<meta property="og:title" content="Thư viện Friday">
+<meta property="og:description" content="Mọi thứ về Friday ở một chỗ: cài đặt, dùng hằng ngày, kết nối, chatbot, an toàn và gỡ lỗi.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#032D23">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem("fr-tv-nen");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<noscript><style>.trang[hidden]{display:block!important}</style></noscript>
+</head>
+<body>
+<a class="bo-qua" href="#noi-dung">Tới nội dung</a>
+<header class="dau">
+  <button type="button" class="nut-menu" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Mục lục</span></button>
+  <a class="ten" href="#trang-chu">{{HOA}}<span>Thư viện Friday</span></a>
+  <button type="button" class="nut-tim" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>Tìm trong thư viện</span></button>
+  <button type="button" class="nut-nen" aria-label="Đổi nền sáng, tối"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+</header>
+<nav id="menu" class="menu" aria-label="Mục lục">
+  <a class="ten" href="#trang-chu">{{HOA}}<span>Thư viện Friday</span></a>
+  <div class="cuon">{{MENU}}</div>
+</nav>
+<div class="man" hidden></div>
+<main id="noi-dung">
+<article class="trang nha" data-trang="trang-chu" data-ten="Trang chủ">
+  <header class="chao">
+    <h1 tabindex="-1">Mọi thứ về Friday, xếp theo việc bạn cần làm</h1>
+    <p class="dan">{{SO_BAI}} bài ngắn, từ lúc chưa cài tới khi Friday trả lời khách thay bạn.</p>
+    <button type="button" class="nut-tim to"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>Bạn muốn hỏi gì? Ví dụ: quên mật khẩu</span></button>
+  </header>
+  <section class="can">
+    <h2>Bạn đang ở đâu?</h2>
+    <ul>
+      <li><a href="#friday-la-gi"><b>Mới nghe tới Friday</b><span>Friday là gì, làm được gì, tốn bao nhiêu</span></a></li>
+      <li><a href="#cai-tren-may"><b>Muốn cài ngay</b><span>Nhờ AI cài giúp, không phải gõ lệnh</span></a></li>
+      <li><a href="#bo-nao"><b>Đã cài, chưa biết giao gì</b><span>Đưa tài liệu vào bộ não trước đã</span></a></li>
+      <li><a href="#tao-chatbot"><b>Muốn bot trả lời khách</b><span>Dựng chatbot Zalo hoặc Telegram</span></a></li>
+      <li><a href="#khong-tra-loi"><b>Đang gặp lỗi</b><span>Tra theo triệu chứng</span></a></li>
+      <li><a href="#bao-mat"><b>Lo về dữ liệu, tài khoản</b><span>Dữ liệu nằm đâu, cần khóa gì</span></a></li>
+    </ul>
+  </section>
+  <section class="muc-luc">
+    <h2>Toàn bộ thư viện</h2>
+    {{MUC_LUC}}
+  </section>
+</article>
+{{TRANG}}
+<footer class="cuoi">
+  <p>FRIDAY OS của Phạm Việt Anh, tách từ <a href="https://github.com/blogminhquy/javis-os" target="_blank" rel="noopener">Javis OS</a> của Nguyễn Minh Quý, giấy phép MIT. Nội dung thư viện biên soạn lại từ cẩm nang và tài liệu của Javis OS, chỉnh theo bản Friday.</p>
+  <p><a href="https://github.com/pvietanh26-ops/friday-os" target="_blank" rel="noopener">Kho Friday trên GitHub</a> · <a href="https://github.com/pvietanh26-ops/friday-os/issues" target="_blank" rel="noopener">Báo lỗi, góp ý</a></p>
+</footer>
+</main>
+<dialog class="tim" aria-label="Tìm trong thư viện">
+  <form method="dialog"><input type="search" id="o-tim" placeholder="Gõ có dấu hay không dấu đều được" autocomplete="off" aria-label="Từ khóa"><button type="submit">Đóng</button></form>
+  <p class="so-kq" role="status"></p>
+  <ul class="kq"></ul>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
