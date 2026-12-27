@@ -149,6 +149,24 @@
     luu("fr-tv-nen", goc.dataset.theme);
   };
 
+  // Video: bấm mới tải trình phát, sang bài khác thì tắt.
+  $$(".video .man").forEach((a) => {
+    a.onclick = (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      const k = document.createElement("iframe");
+      k.src = a.dataset.nhung;
+      k.title = a.textContent;
+      k.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+      k.allowFullscreen = true;
+      k.referrerPolicy = "strict-origin-when-cross-origin";
+      a.replaceWith(k);
+      k.focus();
+      const tat = () => { if (!k.offsetParent) { k.replaceWith(a); removeEventListener("hashchange", tat); } };
+      addEventListener("hashchange", tat);
+    };
+  });
+
   // Chép.
   $$(".chep").forEach((b) => {
     b.onclick = async () => {

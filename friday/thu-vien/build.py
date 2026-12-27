@@ -107,6 +107,25 @@ def so_do(loai, dong):
     return f'<{tag} class="{loai} n{len(o)}">{muc}</{tag}>'
 
 
+def video(d):
+    """`link|tên|mô tả` thành khung video. Bấm mới tải trình phát, để trang nhẹ."""
+    link, ten, *mo_ta = [x.strip() for x in d.split("|")]
+    yt = re.search(r"(?:youtu\.be/|youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/|embed/))([\w-]{11})(?![\w-])", link)
+    dr = re.search(r"drive\.google\.com/(?:file/d/|open\?id=)([\w-]{20,})", link)
+    if yt:
+        nhung, nguon = f"https://www.youtube-nocookie.com/embed/{yt[1]}?autoplay=1&rel=0", "YouTube"
+    elif dr:
+        nhung, nguon = f"https://drive.google.com/file/d/{dr[1]}/preview", "Google Drive"
+    else:
+        raise SystemExit(f"LỖI: @video chỉ nhận link YouTube hoặc Google Drive: {link}")
+    phu = f"<span>{inline(mo_ta[0])}</span>" if mo_ta else ""
+    lien = html.escape(link)
+    doc = " doc" if "/shorts/" in link else ""
+    return (f'<figure class="video{doc}"><a class="man" href="{lien}" target="_blank" rel="noopener" data-nhung="{html.escape(nhung)}">'
+            '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31"/><path d="M26 20.5v23l19-11.5z"/></svg>'
+            f'<b>{html.escape(ten)}</b></a><figcaption>{phu}<a href="{lien}" target="_blank" rel="noopener">Mở trên {nguon}</a></figcaption></figure>')
+
+
 def than_bai(dong, goi):
     ra, i = [], 0
     while i < len(dong):
@@ -135,6 +154,9 @@ def than_bai(dong, goi):
         elif d.startswith("@noi "):
             ra.append(f'<figure class="noi"><figcaption>Nhắn thử với {goi}</figcaption><blockquote>{inline(d[5:])}</blockquote>'
                       '<button type="button" class="chep">Chép</button></figure>')
+            i += 1
+        elif d.startswith("@video "):
+            ra.append(video(d[7:]))
             i += 1
         elif d.startswith("@cau "):
             ra.append('<p class="cau">' + re.sub("==(.+?)==", r"<mark>\1</mark>", inline(d[5:])) + "</p>")

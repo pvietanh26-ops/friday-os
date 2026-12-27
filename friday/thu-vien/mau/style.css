@@ -217,6 +217,15 @@ th:last-child,td:last-child{padding-right:0}
 .nho.rui-ro{background:var(--do-nen);border-color:transparent}
 .nho.rui-ro>strong{color:var(--do)}
 
+/* Video */
+.video .man,.video iframe{display:flex;width:100%;aspect-ratio:16/9;border:0;border-radius:16px;background:var(--hop)}
+.video.doc .man,.video.doc iframe{aspect-ratio:9/16;max-width:340px}
+.video .man{flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;color:var(--hop-chu);text-align:center;text-decoration:none;font-size:clamp(17px,2.6vw,22px);line-height:1.4}
+.video svg{width:68px;fill:var(--hop-chu);transition:transform .2s}
+.video svg path{fill:var(--hop)}
+.video .man:hover svg{transform:scale(1.07)}
+.video figcaption{display:flex;flex-wrap:wrap;gap:2px 18px;justify-content:space-between;margin-top:8px;font-size:15px;color:var(--chu2)}
+
 /* Nhắn thử, mã lệnh */
 .noi{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center;background:var(--hop);color:var(--hop-chu);border-radius:14px 14px 14px 3px;padding:16px 18px}
 .noi figcaption{grid-column:1/-1;font-size:14px;color:var(--hop-chu2)}

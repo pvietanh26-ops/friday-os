@@ -10,13 +10,15 @@ python3 -m http.server 8099 -d friday/thu-vien/dist   # xem thử ở http://loc
 
 ## Đưa lên library.fridayos.vn
 
-`docker-compose.yml` dùng cho máy chủ Hostinger có Traefik. Khi khởi động, máy chủ tải mã từ nhánh `friday` trên GitHub, tự dựng trang rồi phát bằng nginx. Lúc thư viện chưa được gộp vào `friday` thì lấy nhánh đang làm.
+Máy chủ đang chạy Caddy, không có Docker. Mở dòng lệnh của máy chủ (hPanel > VPS > Web console) rồi chạy:
 
-1. Ở Tenten, tạo bản ghi A tên `library` trỏ về IP máy chủ.
-2. hPanel > VPS > Docker Manager > Compose > URL: `https://raw.githubusercontent.com/pvietanh26-ops/friday-os/friday/friday/thu-vien/docker-compose.yml`
-3. Deploy, rồi mở https://library.fridayos.vn.
+```bash
+curl -fsSL https://raw.githubusercontent.com/pvietanh26-ops/friday-os/friday/friday/thu-vien/dua-len.sh | bash
+```
 
-Sửa bài xong thì gộp vào `friday` và khởi động lại dự án `fridayos-library` trong Docker Manager. Tải hoặc dựng lỗi thì giữ bản đang có. Máy chủ khác: chép toàn bộ `dist/` vào thư mục web, đường dẫn dùng dấu `#` nên không cần cấu hình chuyển hướng.
+Lệnh này tải mã, dựng trang vào thư mục mới trong `/usr/share/friday-library`, rồi mới chuyển sang bản mới. Lần đầu nó thêm một khối `library.fridayos.vn` vào Caddyfile, có sao lưu và kiểm tra trước. Sửa bài xong thì chạy lại lệnh đó. Muốn lấy nhánh khác: thêm tên nhánh, `bash -s -- ten-nhanh`.
+
+Quay lại bản cũ: `ln -sfn <tên bản> /usr/share/friday-library/web`. Máy chủ khác: chép toàn bộ `dist/` vào thư mục web, đường dẫn dùng dấu `#` nên không cần cấu hình chuyển hướng.
 
 ## Sửa nội dung
 
@@ -37,6 +39,7 @@ Mỗi tệp là một phần, xếp theo số ở đầu tên. Số bài tự đ
 | `@noi câu` | Câu mẫu để nhắn Friday hoặc Claude, có nút chép |
 | `@cau câu dài ==chỗ tô==` | Câu lớn, chỗ tô được quét màu khi cuộn tới |
 | `[chữ](#/duong-dan)`, `[chữ](#/duong-dan/muc)` | Link sang bài khác, hoặc tới đúng một mục |
+| `@video link\|tên\|mô tả` | Khung video YouTube (cả Shorts) hoặc Google Drive, bấm mới tải. Mô tả có thể bỏ |
 | `::: cards` ... `:::` | Thẻ. Mỗi dòng `Tên\|Chữ` |
 | `::: flow` | Các bước nối nhau. Mỗi dòng `Tên\|Chữ` |
 | `::: chay` | Các bước sáng dần, có nút xem lại. Mỗi dòng `Tên\|Chữ` |
