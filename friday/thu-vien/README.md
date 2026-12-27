@@ -49,6 +49,11 @@ Mỗi tệp là một phần, xếp theo số ở đầu tên. Số bài tự đ
 
 Lệnh dựng dừng lại nếu khu Friday OS thiếu câu gốc nào, link nội bộ hỏng, có gạch ngang dài, hoặc có tên đã bỏ khỏi trang (`CAM` trong `build.py`).
 
+## Hỏi đáp và Buổi học
+
+- Trang Hỏi đáp tự gom từ các mục có số câu gốc (`[1.4]`) trong khu Friday OS. Sửa ở bài thì trang này đổi theo, không viết hai lần.
+- Buổi học ghi ở `noi-dung/buoi-hoc.md`, mẫu nằm đầu tệp. Có ít nhất một buổi thì trang và nút Buổi học mới hiện.
+
 ## Hiệu ứng cuộn
 
 Vật trên trang bật lên lần lượt khi cuộn tới, chữ đậm được quét màu, hoạt cảnh chạy khi thấy được một nửa và dừng khi cuộn qua. Máy bật "giảm chuyển động" thì trang hiện đủ ngay, không chạy gì. Phần chạy nằm trong `mau/app.js` (`hieuUng`), hình vẽ trong `canh.py`.

@@ -224,6 +224,44 @@ def kiem(phan):
     return loi, bai
 
 
+def hoi_dap(phan):
+    """Gom mọi mục có số câu gốc của khu Friday OS thành một trang hỏi đáp, trả lời lấy thẳng từ bài."""
+    nhom, dem, loi_di = "", 0, ""
+    for p in phan:
+        if p["bai"][0]["khu"]["ma"] != "friday":
+            continue
+        cau = [(b, m) for b in p["bai"] for m in b["muc"] if m["goc"]]
+        if not cau:
+            continue
+        dem += len(cau)
+        o = "".join(f'<details><summary>{inline(m["ten"])}</summary><div class="dap">{than_bai(m["dong"], "Friday")}'
+                    f'<p class="xem"><a href="#{b["slug"]}--{m["id"]}">Xem trong bài {b["so"]}: {inline(b["ten"])}</a></p></div></details>' for b, m in cau)
+        loi_di += f'<option value="{p["so"]}">{p["ten"]}</option>'
+        nhom += f'<section class="hd" data-nhom="{p["so"]}"><h2>{p["ten"]} <small>{len(cau)} câu</small></h2>{o}</section>'
+    return (f'<article class="trang hoi-dap" data-trang="hoi-dap" data-ten="Hỏi đáp" hidden><header><p class="mat">Friday OS · {dem} câu</p>'
+            '<h1 tabindex="-1">Hỏi đáp</h1><p class="dan">Bấm vào câu hỏi để xem trả lời. Gõ vài chữ để lọc.</p>'
+            '<div class="loc"><input type="search" placeholder="Ví dụ: VPS, mật khẩu, Telegram" aria-label="Lọc câu hỏi" autocomplete="off">'
+            f'<select aria-label="Chọn nhóm"><option value="">Tất cả nhóm</option>{loi_di}</select></div>'
+            '<p class="so-cau" role="status"></p></header>' + nhom + '</article>')
+
+
+def buoi_hoc():
+    """Trang ghi lại buổi học. Chưa có buổi nào thì không hiện trang và mục trên thanh bên."""
+    buoi = []
+    for d in (NOI_DUNG / "buoi-hoc.md").read_text("utf-8").splitlines():
+        if d.startswith("## "):
+            ngay, ten, link, mo_ta = d[3:].split("|")
+            buoi.append([ngay, ten, link, mo_ta, []])
+        elif buoi:
+            buoi[-1][4].append(d)
+    if not buoi:
+        return ""
+    o = "".join(f'<section class="muc" id="buoi-hoc--{slug(ten)}"><h2>{inline(ten)}<small class="ngay">{ngay}</small></h2>'
+                f'{video(f"{link}|{ten}|{mo_ta}")}{than_bai(dong, "Friday")}</section>' for ngay, ten, link, mo_ta, dong in buoi)
+    return (f'<article class="trang" data-trang="buoi-hoc" data-ten="Buổi học" data-phan="Ghi lại buổi học" hidden><header><p class="mat">{len(buoi)} buổi</p>'
+            f'<h1 tabindex="-1">Buổi học</h1><p class="dan">Lỡ buổi nào, xem lại buổi đó.</p></header>{o}</article>')
+
+
 def dung(phan, bai):
     menu, trang = [], []
     for k in KHU:
@@ -263,6 +301,9 @@ def dung(phan, bai):
                          f'<p class="dan">{inline(b["dan"])}</p></header>{trong_bai}{muc}'
                          f'<button type="button" class="da-hoc" aria-pressed="false">Đánh dấu đã học</button>'
                          f'<nav class="chuyen" aria-label="Chuyển bài">{nut}</nav></article>')
+    bh = buoi_hoc()
+    trang += [hoi_dap(phan), bh]
+    phu = '<a href="#hoi-dap">Hỏi đáp</a>' + ('<a href="#buoi-hoc">Buổi học</a>' if bh else "")
     if DIST.exists():
         shutil.rmtree(DIST)
     shutil.copytree(MAU, DIST, ignore=shutil.ignore_patterns("khung.html"))
@@ -271,7 +312,7 @@ def dung(phan, bai):
     logo = (GOC.parent / "brand/nguon/FRIDAY-Symbol-Ivory.svg").read_text("utf-8")
     hoa = re.sub(r"<svg [^>]*>", '<svg viewBox="0 0 1000 1000" aria-hidden="true" class="hoa">', logo, count=1)
     hoa = re.sub(r"<\?xml.*?\?>", "", hoa).replace('fill="#F8F5EE"', 'fill="currentColor"')
-    for k, v in {"MENU": "".join(menu), "TRANG": "\n".join(trang), "HOA": hoa.strip(),
+    for k, v in {"MENU": "".join(menu), "TRANG": "\n".join(trang), "HOA": hoa.strip(), "PHU": phu,
                  "SO_BAI": str(len(bai))}.items():
         ra = ra.replace("{{" + k + "}}", v)
     if CAM.search(ra) or "{{" in ra:

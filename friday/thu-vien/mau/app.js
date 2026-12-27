@@ -56,7 +56,7 @@
   const co = "IntersectionObserver" in window;
   const VAT = ".cards > li, .flow > li, .vaora li, .vaora .giua, .vaora > i, .chon .hoi, .chon li, .buoc > li, .cham > li, .bang tr, .hang > li";
   const GOP = ".cards, .flow, .vaora, .chon, .buoc, .cham, .bang, .duoc, .muc-luc section, .hai-cua, .can";
-  const vat = (t) => $$(".trang > header > *, .trong-bai, .muc > *, .da-hoc, .chuyen, .cua, .nha > section > h2, .muc-luc section > div, " + VAT, t).filter((x) => !x.matches(GOP));
+  const vat = (t) => $$(".trang > header > *, .trong-bai, .muc > *, .da-hoc, .chuyen, .cua, .hd > *, .nha > section > h2, .muc-luc section > div, " + VAT, t).filter((x) => !x.matches(GOP));
   const batLen = co && new IntersectionObserver((ds) => ds.filter((x) => x.isIntersecting).forEach((x, i) => {
     batLen.unobserve(x.target);
     x.target.style.setProperty("--tre", Math.min(i * 65, 780) + "ms");
@@ -97,6 +97,23 @@
     if (it.matches) return;
     vat(t).forEach((x) => { x.classList.remove("thay"); x.classList.add("an"); batLen.observe(x); });
   }
+
+  // Hỏi đáp: lọc theo chữ và theo nhóm.
+  const hd = $(".hoi-dap");
+  const cau = $$("details", hd).map((d) => [d, bodau(d.textContent)]);
+  const locChu = $(".loc input", hd), locNhom = $(".loc select", hd);
+  function loc() {
+    const tu = bodau(locChu.value).split(/\s+/).filter(Boolean);
+    let dem = 0;
+    cau.forEach(([d, c]) => {
+      const co = (!locNhom.value || d.parentElement.dataset.nhom === locNhom.value) && tu.every((x) => c.includes(x));
+      d.hidden = !co;
+      dem += co;
+    });
+    $$(".hd", hd).forEach((s) => { s.hidden = !$("details:not([hidden])", s); });
+    $(".so-cau", hd).textContent = tu.length || locNhom.value ? (dem ? "Có " + dem + " câu" : "Không có câu nào khớp. Thử chữ ngắn hơn.") : "";
+  }
+  locChu.oninput = locNhom.onchange = loc;
 
   // Vạch tiến độ đọc ở mép dưới thanh đầu.
   const vach = $(".doc");
