@@ -5,10 +5,12 @@ set -euo pipefail
 CADDY=${CADDY:-/etc/caddy/Caddyfile}
 KHOA=${KHOA:-/etc/caddy/thu-vien-thanh-vien.caddy}
 
-read -rsp "Mật khẩu thành viên mới (từ 8 ký tự, chữ gõ không hiện ra): " mk </dev/tty; echo
-read -rsp "Gõ lại lần nữa: " lai </dev/tty; echo
-[ "$mk" = "$lai" ] || { echo "Hai lần gõ không giống nhau. Chưa đổi gì."; exit 1; }
-[ "${#mk}" -ge 8 ] || { echo "Mật khẩu cần từ 8 ký tự. Chưa đổi gì."; exit 1; }
+# Chữ gõ hiện ra để nhìn được, vì đây là mật khẩu chung sẽ gửi cho cả lớp.
+while :; do
+  read -rp "Mật khẩu thành viên mới (từ 6 ký tự): " mk </dev/tty
+  [ "${#mk}" -ge 6 ] && break
+  echo "Mới có ${#mk} ký tự, cần từ 6 ký tự. Gõ lại nhé."
+done
 
 bam=$(printf '%s\n' "$mk" | caddy hash-password)
 cu=$(cat "$KHOA")
