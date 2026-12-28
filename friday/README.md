@@ -29,6 +29,10 @@ về vẫn giữ được FRIDAY.
 
 Tính năng mới đặt trong plugin vì `update.sh` thay NGUYÊN mã lõi bằng bản của tác giả: sửa thẳng vào `server/` hay `dashboard/` sẽ mất ở lần cập nhật sau.
 
+Tên hiển thị (28/12/2026, anh Việt Anh giao): gói `javis.gate` hiện tên **Friday Gate** ở Store, trang Plugin, thông báo
+bản mới và trang riêng của gói (`packs.friday_ten`). Chỉ đổi chữ lúc hiện: mã gói, đường `/ext/javis-gate/` và lời gọi MCP
+giữ nguyên để kết nối của Claude, ChatGPT không hỏng. Test: `.venv/bin/python friday/tests/test_ten_friday_gate.py`.
+
 Vài sửa nhỏ trong lõi không tách được thành plugin thì ghi vào `PATCHES` của `rebrand.py` (áp lại sau mỗi lần cập
 nhật), bài kiểm thử đi kèm ghi vào `tests.patch`. Hai sửa đã chạy trên máy chủ từ trước, đưa vào repo ngày 22/12/2026:
 

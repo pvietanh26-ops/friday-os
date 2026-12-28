@@ -9895,6 +9895,11 @@ async def _goi_plugin_http(request: Request, lp, handler, bo_cookie: bool):
     except Exception as e:
         print(f"[plugin-http] {lp.slug}: {type(e).__name__}: {e}", file=__import__('sys').stderr)
         return JSONResponse({"error": localefmt.chu(f"plugin {lp.slug} lỗi: {type(e).__name__}", f"plugin {lp.slug} failed: {type(e).__name__}")}, status_code=500)
+    # FRIDAY OS 2026-12-28: the Gate's own pages (settings, sign in, Allow) say Friday. HTML only, so what an outside AI
+    # exchanges with the Gate (JSON, tokens, redirects) goes out untouched.
+    if (type(kq) is HTMLResponse and lp.slug in packs.FRIDAY_TEN and kq.charset == "utf-8"):
+        kq.body = packs.friday_ten(lp.slug, kq.body.decode("utf-8")).encode("utf-8")
+        kq.headers["content-length"] = str(len(kq.body))
     if isinstance(kq, Response):
         return kq
     if isinstance(kq, (dict, list)):

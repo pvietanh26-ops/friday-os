@@ -428,7 +428,8 @@ def soi(du_lieu: bytes, ten_tep: str = "") -> dict:
         "error": ban["error"] if not ban["ok"] else "",
         "warning": ban["error"] if ban["ok"] else "",
         "staging_id": sha, "sha256": sha, "filename": ten_tep,
-        "id": pid, "name": ban["name"], "description": ban["description"],
+        "id": pid, "name": packs.friday_ten(pid, ban["name"]),   # FRIDAY OS: Friday Gate
+        "description": packs.friday_ten(pid, ban["description"]),
         "version": ban["version"], "author": ban.get("author") or {},
         "tier": ban["tier"], "connectors": ban["connectors"], "plugins": plugin_slugs,
         # Inbox channels the pack adds (`provides.channels`). The consent screen spells out what a channel may do:

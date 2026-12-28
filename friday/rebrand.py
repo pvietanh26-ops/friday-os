@@ -279,6 +279,93 @@ def apply_colors() -> None:
 # Va nho dung cho: (file, chuoi cu, chuoi moi, ly do). Ban goc doi dong nay thi script bao
 # "KHONG TIM THAY" de nguoi cap nhat sua lai, khong am tham bo qua.
 PATCHES = [
+    # Ten hien thi cua goi Gate (anh Viet Anh giao 28/12/2026: "doi ten Javis Gate thanh Friday Gate"). Ten nam trong goi
+    # va danh muc Store cua tac gia, moi lan cap nhat goi la ghi de, nen doi luc DOC ra chu khong sua trong goi. Ma goi
+    # `javis.gate`, duong /ext/javis-gate/ va loi goi MCP giu nguyen: ket noi cua Claude/ChatGPT dua vao chung.
+    # Test: friday/tests/test_ten_friday_gate.py.
+    ("server/packs.py",
+     'def installed() -> list:\n'
+     '    """Danh sách gói đã cài, kèm lý do nếu cái nào không nạp được."""\n'
+     '    return [dict(p) for p in _quet()[0]]\n',
+     '# FRIDAY OS 2026-12-28: packs whose shown name and description say Friday instead of Javis (pack id and plugin slug).\n'
+     '# Display only: ids, addresses, data and the pack files stay as the Store ships them.\n'
+     'FRIDAY_TEN = {"javis.gate", "javis-gate"}\n'
+     '_FRIDAY_JAVIS = re.compile(r"(?<![/\\\\\\-_.\\w])Javis(?![/\\\\\\-_:\\w]|\\.\\w| Core| Business)")\n'
+     '\n'
+     '\n'
+     'def friday_ten(ma: str, v):\n'
+     '    """The text (or the {language: text} map) to show for pack or plugin `ma`; unchanged when `ma` is not in the list."""\n'
+     '    if ma not in FRIDAY_TEN:\n'
+     '        return v\n'
+     '    if isinstance(v, dict):\n'
+     '        return {k: friday_ten(ma, x) for k, x in v.items()}\n'
+     '    return _FRIDAY_JAVIS.sub("Friday", v) if isinstance(v, str) else v\n'
+     '\n'
+     '\n'
+     'def installed() -> list:\n'
+     '    """Danh sách gói đã cài, kèm lý do nếu cái nào không nạp được."""\n'
+     '    return [{**p, **{k: friday_ten(p.get("id"), p[k]) for k in ("name", "description") if k in p}} for p in _quet()[0]]\n',
+     "ten Friday Gate: ham doi ten va goi da cai"),
+    ("server/routes/packs.py",
+     '        for g in d.get("packs") or []:\n'
+     '            hang = da_cai.get(g["id"])\n',
+     '        for g in d.get("packs") or []:\n'
+     '            g.update({k: packs.friday_ten(g["id"], g[k]) for k in ("name", "description") if k in g})   # FRIDAY OS: Friday Gate\n'
+     '            hang = da_cai.get(g["id"])\n',
+     "ten Friday Gate: the trong Store"),
+    ("server/pack_updates.py",
+     '    names = g.get("name") or {}\n',
+     '    import packs\n'
+     '    names = packs.friday_ten(g.get("id"), g.get("name")) or {}   # FRIDAY OS: Friday Gate\n',
+     "ten Friday Gate: thong bao ban moi"),
+    ("server/pack_install.py",
+     '        "id": pid, "name": ban["name"], "description": ban["description"],\n',
+     '        "id": pid, "name": packs.friday_ten(pid, ban["name"]),   # FRIDAY OS: Friday Gate\n'
+     '        "description": packs.friday_ten(pid, ban["description"]),\n',
+     "ten Friday Gate: man hinh dong y cai"),
+    ("server/plugins_host.py",
+     '            "slug": slug, "name": _theo_ngon_ngu(manifest, "name", name), "source": source,\n'
+     '            "description": _theo_ngon_ngu(manifest, "description", manifest.get("description", "")),\n',
+     '            "slug": slug, "name": _friday_ten(slug, _theo_ngon_ngu(manifest, "name", name)), "source": source,\n'
+     '            "description": _friday_ten(slug, _theo_ngon_ngu(manifest, "description", manifest.get("description", ""))),\n',
+     "ten Friday Gate: trang Plugin"),
+    ("server/plugins_host.py",
+     'def _theo_ngon_ngu(manifest: dict, khoa: str, goc: str) -> str:\n',
+     'def _friday_ten(slug: str, v):\n'
+     '    """FRIDAY OS: the shown name of the Gate says Friday (packs.friday_ten)."""\n'
+     '    import packs\n'
+     '    return packs.friday_ten(slug, v)\n'
+     '\n'
+     '\n'
+     'def _theo_ngon_ngu(manifest: dict, khoa: str, goc: str) -> str:\n',
+     "ten Friday Gate: ham cho trang Plugin"),
+    ("server/main.py",
+     '    if isinstance(kq, Response):\n'
+     '        return kq\n'
+     '    if isinstance(kq, (dict, list)):\n'
+     '        return JSONResponse(kq)\n'
+     '    if isinstance(kq, str):\n',
+     '    # FRIDAY OS 2026-12-28: the Gate\'s own pages (settings, sign in, Allow) say Friday. HTML only, so what an outside AI\n'
+     '    # exchanges with the Gate (JSON, tokens, redirects) goes out untouched.\n'
+     '    if (type(kq) is HTMLResponse and lp.slug in packs.FRIDAY_TEN and kq.charset == "utf-8"):\n'
+     '        kq.body = packs.friday_ten(lp.slug, kq.body.decode("utf-8")).encode("utf-8")\n'
+     '        kq.headers["content-length"] = str(len(kq.body))\n'
+     '    if isinstance(kq, Response):\n'
+     '        return kq\n'
+     '    if isinstance(kq, (dict, list)):\n'
+     '        return JSONResponse(kq)\n'
+     '    if isinstance(kq, str):\n',
+     "ten Friday Gate: trang rieng cua Gate"),
+    ("server/chat_bridge.py",
+     'The owner can raise it on the Javis Gate page in Javis "\n'
+     '                "(Plugins, Javis Gate, Open page).")',
+     'The owner can raise it on the Friday Gate page in Friday "\n'
+     '                "(Plugins, Friday Gate, Open page).")',
+     "ten Friday Gate: loi bao thieu quyen"),
+    ("server/gate_brain.py",
+     '    return ("(Javis Gate could not tell',
+     '    return ("(Friday Gate could not tell',
+     "ten Friday Gate: loi bao chua ro brain"),
     # Giay phep MIT: giu nguyen dong cua tac gia goc, them dong cho phan FRIDAY OS (anh chon cach 1, 15/11/2026).
     ("LICENSE",
      "Copyright (c) 2026 Nguyễn Minh Quý (blogminhquy)\n",

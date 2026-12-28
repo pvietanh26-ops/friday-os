@@ -614,9 +614,24 @@ def compat_with(version: str, lang: str = "vi") -> list:
     return out
 
 
+# FRIDAY OS 2026-12-28: packs whose shown name and description say Friday instead of Javis (pack id and plugin slug).
+# Display only: ids, addresses, data and the pack files stay as the Store ships them.
+FRIDAY_TEN = {"javis.gate", "javis-gate"}
+_FRIDAY_JAVIS = re.compile(r"(?<![/\\\-_.\w])Javis(?![/\\\-_:\w]|\.\w| Core| Business)")
+
+
+def friday_ten(ma: str, v):
+    """The text (or the {language: text} map) to show for pack or plugin `ma`; unchanged when `ma` is not in the list."""
+    if ma not in FRIDAY_TEN:
+        return v
+    if isinstance(v, dict):
+        return {k: friday_ten(ma, x) for k, x in v.items()}
+    return _FRIDAY_JAVIS.sub("Friday", v) if isinstance(v, str) else v
+
+
 def installed() -> list:
     """Danh sách gói đã cài, kèm lý do nếu cái nào không nạp được."""
-    return [dict(p) for p in _quet()[0]]
+    return [{**p, **{k: friday_ten(p.get("id"), p[k]) for k in ("name", "description") if k in p}} for p in _quet()[0]]
 
 
 def plugin_dirs() -> list:
