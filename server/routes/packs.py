@@ -411,6 +411,7 @@ def _make_router() -> APIRouter:
         bi_thay = {o for g in d.get("packs") or [] for o in (g.get("replaces") or [])}
         d["packs"] = [g for g in d.get("packs") or [] if g["id"] not in bi_thay]
         for g in d.get("packs") or []:
+            g.update({k: packs.friday_ten(g["id"], g[k]) for k in ("name", "description") if k in g})   # FRIDAY OS: Friday Gate
             hang = da_cai.get(g["id"])
             if not hang:
                 cu = next((o for o in (g.get("replaces") or []) if o in da_cai), "")

@@ -291,6 +291,12 @@ def _slug_bundled() -> set:
         return set()
 
 
+def _friday_ten(slug: str, v):
+    """FRIDAY OS: the shown name of the Gate says Friday (packs.friday_ten)."""
+    import packs
+    return packs.friday_ten(slug, v)
+
+
 def _theo_ngon_ngu(manifest: dict, khoa: str, goc: str) -> str:
     """Tên/mô tả HIỂN THỊ trên trang Plugins theo ngôn ngữ giao diện của thiết bị đang xem.
 
@@ -388,8 +394,8 @@ def describe(vault_root: Optional[str] = None) -> List[dict]:
         loaded = want and (env_ok or source in ("bundled", "pack")) and plugin_api.supports(manifest)
         mm = manifest.get("min_mode", "readonly")
         out.append({
-            "slug": slug, "name": _theo_ngon_ngu(manifest, "name", name), "source": source,
-            "description": _theo_ngon_ngu(manifest, "description", manifest.get("description", "")),
+            "slug": slug, "name": _friday_ten(slug, _theo_ngon_ngu(manifest, "name", name)), "source": source,
+            "description": _friday_ten(slug, _theo_ngon_ngu(manifest, "description", manifest.get("description", ""))),
             "version": str(manifest.get("version", "")), "author": manifest.get("author", ""),
             "enabled": bool(want), "loaded": bool(loaded), "gated": gated,
             "min_mode": mm if mm in VALID_MIN_MODE else "readonly",

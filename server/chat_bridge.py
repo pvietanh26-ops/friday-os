@@ -1372,8 +1372,8 @@ async def goi_tool(ten: str, args: Optional[dict], mode: str, nguon: str, base_u
         return f"ERROR: unknown tool {ten}"
     if not _du_quyen(mode, t["muc"]):
         can = "Full access" if t["muc"] == "full" else "the Draft or Full access level"
-        return (f"ERROR: {ten} needs {can}. The owner can raise it on the Javis Gate page in Javis "
-                "(Plugins, Javis Gate, Open page).")
+        return (f"ERROR: {ten} needs {can}. The owner can raise it on the Friday Gate page in Friday "
+                "(Plugins, Friday Gate, Open page).")
     try:
         # #1726: the brain the AI named, resolved among the registered brains only; an unknown name stops the call.
         brain = None

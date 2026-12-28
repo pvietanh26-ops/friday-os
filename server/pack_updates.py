@@ -49,7 +49,8 @@ _BUSY = [False]
 
 
 def _name(g: dict) -> str:
-    names = g.get("name") or {}
+    import packs
+    names = packs.friday_ten(g.get("id"), g.get("name")) or {}   # FRIDAY OS: Friday Gate
     if not isinstance(names, dict):
         return str(names or g.get("id") or "")
     lang = localefmt.ngon_ngu_giao_dien()

@@ -191,7 +191,7 @@ def result_line(vault_root, how: str) -> str:
 
 
 def no_brain_hint() -> str:
-    return ("(Javis Gate could not tell which brain to use: this Javis has more than one brain and none was named. "
+    return ("(Friday Gate could not tell which brain to use: this Javis has more than one brain and none was named. "
             "Call javis_brains, ask the owner which brain they mean, then pass it as brain.)")
 
 
