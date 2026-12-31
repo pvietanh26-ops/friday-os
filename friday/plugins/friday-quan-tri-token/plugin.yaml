@@ -1,0 +1,19 @@
+name: "Quản trị token"
+name_en: "Token admin"
+slug: friday-quan-tri-token
+version: 1.1.0
+description: "Trang xem token của mọi bản Friday OS trên máy chủ, đặt ngưỡng mỗi tuần cho từng thành viên và ngưỡng mặc định cho thành viên mới. Tới 80% và khi chạm ngưỡng thì báo ở chuông, và lên nhóm Zalo nếu đã khai nhóm. Chỉ báo, không ngắt dịch vụ. Chỉ tài khoản chủ mở được."
+description_en: "Token use of every Friday OS install on this server, with a weekly threshold per member and a default for new ones. Notifies at 80% and 100% in the bell, and in a Zalo group when one is set. It only notifies, it never stops a service. Owner only."
+author: FRIDAY OS (Phạm Việt Anh)
+enabled: false
+min_mode: readonly
+page: ""
+menu:
+  label: ten
+  icon: chart-column
+  group: viec
+strings:
+  vi: {ten: "Quản trị token"}
+  en: {ten: "Token admin"}
+tools: []
+hooks: []

@@ -710,6 +710,108 @@ PATCHES = [
      '  "han_muc.mua_con": ", {con} million purchased left",\n'
      '  "han_muc.don_vi": "M",\n',
      "tu dien: muc Han muc va vien token (en)"),
+    # 31/12/2026: luot Codex noi tiep phien cu bao tong ca phien, khong phai token cua luot. Tru moc truoc luot, neu khong
+    # so token bi ghi vong hang chuc lan. Test: friday/tests/test_codex_token_luot.py.
+    ("server/subscription_usage.py",
+     (
+      'from __future__ import annotations\n'
+     ),
+     (
+      'from __future__ import annotations\n'
+      '\n'
+      'import glob\n'
+      'import json\n'
+      'import os\n'
+      'import re\n'
+     ),
+     'token Codex: thu vien'),
+    ("server/subscription_usage.py",
+     (
+      '                "complete": self.complete, "last_request_input": self.last_input}\n'
+     ),
+     (
+      '                "complete": self.complete, "last_request_input": self.last_input}\n'
+      '\n'
+      '\n'
+      '_USAGE_KEYS = ("input_tokens", "cached_input_tokens", "output_tokens")\n'
+      '\n'
+      '\n'
+      'def codex_thread_total(codex_home, thread_id) -> dict | None:\n'
+      '    """Running token total Codex saved for a thread, or None when it cannot be read.\n'
+      '\n'
+      '    `codex exec resume` reports the total of the WHOLE thread in `turn.completed`, so a turn is that minus this value\n'
+      '    taken before it starts. Reads the rollout from its end: a long thread\'s file runs to hundreds of MB."""\n'
+      '    if not re.fullmatch(r"[A-Za-z0-9-]{8,64}", str(thread_id or "")):\n'
+      '        return None\n'
+      '    try:\n'
+      '        root = glob.escape(os.path.join(str(codex_home), "sessions"))\n'
+      '        files = glob.glob(os.path.join(root, "**", f"rollout-*{thread_id}.jsonl"), recursive=True)\n'
+      '        if not files:\n'
+      '            return None\n'
+      '        with open(max(files, key=os.path.getmtime), "rb") as fh:\n'
+      '            pos = fh.seek(0, os.SEEK_END)\n'
+      '            tail = b""\n'
+      '            while pos > 0:\n'
+      '                step = min(pos, 1 << 20)\n'
+      '                pos = fh.seek(pos - step)\n'
+      '                lines = (fh.read(step) + tail).split(b"\\n")\n'
+      '                tail = lines[0]     # may be the end of a longer line: goes with the next block\n'
+      '                for line in reversed(lines[1:] if pos else lines):\n'
+      '                    if b\'"token_count"\' not in line:\n'
+      '                        continue\n'
+      '                    try:\n'
+      '                        payload = json.loads(line).get("payload") or {}\n'
+      '                        total = (payload.get("info") or {}).get("total_token_usage")\n'
+      '                    except (ValueError, AttributeError):\n'
+      '                        continue\n'
+      '                    if payload.get("type") == "token_count" and total:\n'
+      '                        return {key: max(0, int(total.get(key) or 0)) for key in _USAGE_KEYS}\n'
+      '    except (OSError, TypeError, ValueError):\n'
+      '        return None\n'
+      '    return None\n'
+      '\n'
+      '\n'
+      'def codex_turn_usage(usage: dict, baseline: dict | None) -> dict:\n'
+      '    """`turn.completed` usage of one turn. A total below the baseline means Codex restarted its count: kept as is."""\n'
+      '    if not baseline:\n'
+      '        return usage\n'
+      '    now = {key: max(0, int(usage.get(key) or 0)) for key in _USAGE_KEYS}\n'
+      '    if any(now[key] < baseline.get(key, 0) for key in _USAGE_KEYS):\n'
+      '        return usage\n'
+      '    return {**usage, **{key: now[key] - baseline.get(key, 0) for key in _USAGE_KEYS}}\n'
+     ),
+     'token Codex: doc moc va tru moc'),
+    ("server/claude_cli.py",
+     (
+      '        resume_requested = bool(self.session_id)\n'
+      '        t_bat_dau = time.time()\n'
+      '        import brain_wall\n'
+     ),
+     (
+      '        resume_requested = bool(self.session_id)\n'
+      '        t_bat_dau = time.time()\n'
+      "        # A resumed thread reports its running total, not this turn's tokens: remember where it stood.\n"
+      '        import subscription_usage\n'
+      '        usage_before = None\n'
+      '        if resume_requested:\n'
+      '            usage_before = await asyncio.to_thread(\n'
+      '                subscription_usage.codex_thread_total,\n'
+      '                codex_env(getattr(self, "codex_home", None)).get("CODEX_HOME") or _codex_home(), self.session_id)\n'
+      '        import brain_wall\n'
+     ),
+     'token Codex: nho moc truoc luot'),
+    ("server/claude_cli.py",
+     (
+      '            elif t == "turn.completed":\n'
+      '                ended = True\n'
+      '                u = ev.get("usage") or {}\n'
+     ),
+     (
+      '            elif t == "turn.completed":\n'
+      '                ended = True\n'
+      '                u = subscription_usage.codex_turn_usage(ev.get("usage") or {}, usage_before)\n'
+     ),
+     'token Codex: ghi token cua rieng luot'),
     # Vien han muc token canh vong Han muc goi trong khung chat (friday/brand/dashboard/friday-han-muc.js).
     # Chen TRUOC dong alpinejs, khong chen sat </body>: ban va man chao o tren neo vao "alpinejs ... </body>".
     ("dashboard/index.html",
