@@ -2659,6 +2659,13 @@ class CodexCLI:
             return
         resume_requested = bool(self.session_id)
         t_bat_dau = time.time()
+        # A resumed thread reports its running total, not this turn's tokens: remember where it stood.
+        import subscription_usage
+        usage_before = None
+        if resume_requested:
+            usage_before = await asyncio.to_thread(
+                subscription_usage.codex_thread_total,
+                codex_env(getattr(self, "codex_home", None)).get("CODEX_HOME") or _codex_home(), self.session_id)
         import brain_wall
         # A coworker's Codex does not reach the other brains.
         args = brain_wall.command(self._build_args(), self.cwd, own_sandbox=bool(self.sandbox))
@@ -2903,7 +2910,7 @@ class CodexCLI:
                     yield {"type": "item", "item": it}
             elif t == "turn.completed":
                 ended = True
-                u = ev.get("usage") or {}
+                u = subscription_usage.codex_turn_usage(ev.get("usage") or {}, usage_before)
                 final_text = codex_answer_text(messages)
                 # Dán lời giải thích vào chính bản báo cáo. Không dán thì thứ tới tay chủ là
                 # một bài dài model tự kể lại nỗi bối rối của nó, và không ai đọc ra được là
